@@ -1843,6 +1843,23 @@ body[data-state="empty"] .empty { border: 0; }
 /* Push keys: a finger-sized hit area without changing the look */
 .ct-pushset button { position: relative; }
 .ct-pushset button::after { content: ""; position: absolute; inset: -9px -4px; }
+/* Negative door: a strip of colour negative half pulled out of its glassine sleeve, lit like the carton */
+.nsl { position: relative; display: block; width: 190px; height: 150px; margin: 0 auto; pointer-events: none; }
+.nsl-film { position: absolute; left: 62px; top: 52px; width: 126px; height: 50px; transform: rotate(-4deg); border-radius: 1.5px;
+  background:
+    repeating-linear-gradient(90deg, transparent 0 4px, rgba(250, 236, 214, .85) 4px 8.5px, transparent 8.5px 11.5px) 0 3px / 100% 4.5px no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 4px, rgba(250, 236, 214, .85) 4px 8.5px, transparent 8.5px 11.5px) 0 calc(100% - 3px) / 100% 4.5px no-repeat,
+    linear-gradient(90deg, #6B2E10 0 2px, transparent 2px 39px, #6B2E10 39px 42px, transparent 42px 79px, #6B2E10 79px 82px, transparent 82px) 0 50% / 100% 30px no-repeat,
+    linear-gradient(100deg, #C8662A, #E08A3C 38%, #B9551F 62%, #D97B33) 0 50% / 100% 30px no-repeat,
+    #7A3410;
+  box-shadow: inset 0 1px 0 rgba(255, 220, 170, .35), 0 1px 1px rgba(0, 0, 0, .3), 0 10px 12px -6px rgba(20, 12, 2, .45); }
+.nsl-sleeve { position: absolute; left: 6px; top: 46px; width: 132px; height: 64px; transform: rotate(-4deg); border-radius: 2px;
+  background: var(--grain-soft, none), linear-gradient(175deg, rgba(255, 253, 244, .93), rgba(232, 226, 208, .9) 70%, rgba(214, 207, 188, .92)); background-size: 180px 180px, auto;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .8), inset -7px 0 6px -6px rgba(90, 70, 40, .35), inset 0 -1px 0 rgba(120, 100, 70, .3), 0 1px 1px rgba(0, 0, 0, .18), 0 12px 16px -8px rgba(20, 12, 2, .4); }
+.nsl-sleeve::before { content: ""; position: absolute; left: 10px; right: 26px; top: 14px; height: 1px; background: rgba(60, 45, 20, .28); box-shadow: 0 9px 0 rgba(60, 45, 20, .2), 0 18px 0 rgba(60, 45, 20, .14); }
+.nsl-sleeve::after { content: ""; position: absolute; right: 0; top: 0; bottom: 0; width: 34px; background: linear-gradient(90deg, transparent, rgba(160, 80, 30, .16)); }
+/* Photo screen on phones: a little less for the picture block, more for the controls below it */
+@media (max-width: 999px) and (orientation: portrait) { .print { height: 29vh; } .stage-names { margin-top: -10px; } .stage-names button { height: 34px; } }
 /*CRAFT2-END*/
 </style>
 </head>
@@ -1968,9 +1985,7 @@ body[data-state="empty"] .empty { border: 0; }
     <div class="empty">
       <div class="doors only-neg">
         <button class="door" type="button" id="pickb">
-          <svg class="door-art" viewBox="0 0 160 120" aria-hidden="true">
-            <g transform="rotate(-5 80 60)"><rect x="10" y="28" width="140" height="64" fill="#0E0E0E"/><rect x="18" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="30" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="42" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="54" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="66" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="78" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="90" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="102" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="114" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="126" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="138" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="18" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="30" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="42" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="54" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="66" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="78" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="90" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="102" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="114" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="126" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="138" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="16" y="42" width="40" height="36" fill="#E8742A"/><rect x="60" y="42" width="40" height="36" fill="#C95A1E"/><rect x="104" y="42" width="40" height="36" fill="#E8742A"/><path d="M60 78l12-14 9 8 8-6 11 12z" fill="#7A2F0C"/><circle cx="118" cy="54" r="6" fill="#7A2F0C"/></g>
-          </svg>
+          <span class="nsl" aria-hidden="true"><i class="nsl-film"></i><i class="nsl-sleeve"></i></span>
           <b>加入底片</b>
         </button>
       </div>

@@ -36,5 +36,5 @@ dialog.dlg:focus-visible { box-shadow: none !important; }   /* upstream sets the
    an upright finder leaves almost nothing on such a low screen. */
 @media (orientation: landscape) and (max-height: 520px) {
   body[data-state="shoot"][data-vert="1"]:not([data-fmt="120"]) .finder { width: auto; }
-  #nr #nrpair { position: sticky; bottom: 0; }   /* no need to scroll to the buttons */
+  #nr #nrpair { position: sticky; bottom: env(safe-area-inset-bottom); }   /* no need to scroll to the buttons */
 }

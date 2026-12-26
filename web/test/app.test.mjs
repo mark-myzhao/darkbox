@@ -217,7 +217,8 @@ test('an undeveloped roll survives and can be developed later', async t => {
 
 // Replaces the camera with a still picture: red grows from left to right, green downwards.
 const useGradientCamera = (page, width, height) => page.evaluate(([width, height]) => {
-  const canvas = window.cameraCanvas = Object.assign(document.createElement('canvas'), { width, height }), context = canvas.getContext('2d');
+  const canvas = Object.assign(document.createElement('canvas'), { width, height }), context = canvas.getContext('2d');
+  window.cameraCanvas = canvas;
   const pixels = context.createImageData(width, height);
   for (let i = 0; i < width * height; i++) pixels.data.set([i % width / width * 255, Math.floor(i / width) / height * 255, 0, 255], i * 4);
   setInterval(() => context.putImageData(pixels, 0, 0), 100);
@@ -270,17 +271,13 @@ test('the bright frame follows a phone turned sideways', async t => {
   await useGradientCamera(page, 900, 1600);
   await startRoll(page, 0);
   await page.setViewportSize({ width: 734, height: 343 });
-  const frame = () => page.evaluate(() => {
+  const frameIs = (minWidth, ratio) => page.waitForFunction(([minWidth, ratio]) => {
     const { width, height } = document.querySelector('.brite').getBoundingClientRect();
-    return { width, ratio: width / height };
-  });
-  await page.waitForTimeout(300);
-  assert.ok((await frame()).width > 100, 'before the camera picture has turned');
+    return width > minWidth && Math.abs(width / height - ratio) < .05;
+  }, [minWidth, ratio], { timeout: 5000 });
+  await frameIs(100, 2 / 3);                      // the camera picture has not turned yet
   await page.evaluate(() => { cameraCanvas.width = 1600; cameraCanvas.height = 900; });
-  await page.waitForFunction(() => document.getElementById('vf').videoWidth === 1600);
-  await page.waitForTimeout(300);
-  const { width, ratio } = await frame();
-  assert.ok(width > 300 && Math.abs(ratio - 1.5) < .05, `${width} wide, ratio ${ratio}`);
+  await frameIs(300, 3 / 2);
 });
 
 test('exports JPG in full detail, and video', async t => {
