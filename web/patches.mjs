@@ -140,6 +140,24 @@ export const patches = [
     find: 'async function addFiles(fs,mode){',
     replace: 'async function addFiles(fs,mode){if(busy)return;'
   },
+  // On the negative side upstream looks for an orange mask, and moves pictures without one to the
+  // digital side or pairs them with another picture. Everything added there is a negative, unless
+  // it clearly is the print of one added with it.
+  {
+    name: 'keep what is added on the negative side there',
+    find: "const imode=()=>mode==='digital'?'photo':'auto';",
+    replace: "const imode=()=>mode==='digital'?'photo':'neg';"
+  },
+  {
+    name: 'take every picture as a negative when none has a mask',
+    find: 'if(L.length===1)negs=L;else if(!negs.length)negs=[...L].sort((a,b)=>b.im.ring-a.im.ring).slice(0,Math.ceil(L.length/2));',
+    replace: 'if(!negs.length)negs=L;'
+  },
+  {
+    name: 'pair only a matching print',
+    find: 'attach(F[bi],R,o.b,ba)}',
+    replace: 'if(ba.score<.4||F[bi].ref){E.freeRef({ref:R});ids.push(await add(o.b,nameOf(o.b)));solve()}else attach(F[bi],R,o.b,ba)}'
+  },
   // Shots from the live camera already have the right shape. Encoding them again would cost
   // time, quality and storage.
   {

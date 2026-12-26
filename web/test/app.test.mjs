@@ -331,6 +331,56 @@ test('the roll menu opens from the camera while the film strip is away', async t
   assert.equal((await summary(page)).state, 'work');
 });
 
+test('everything added on the negative side stays there', async t => {
+  const page = await openApp(await newContext(t));
+  await click(page, '#kind [data-v=negative]');
+  // One with an orange mask, and three pictures without any that show something else.
+  const files = await page.evaluate(async () => {
+    const pictures = [];
+    for (let i = 0; i < 4; i++) {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 1500, height: 1000 }), context = canvas.getContext('2d');
+      context.fillStyle = i ? '#999' : 'rgb(220,140,80)';
+      context.fillRect(0, 0, 1500, 1000);
+      context.fillStyle = i ? '#444' : 'rgb(150,60,20)';
+      for (let k = 0; k < 9; k++) context.fillRect((i * 337 + k * 211) % 1300, (i * 173 + k * k * 97) % 800, 160 + 40 * i, 120);
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg'));
+      pictures.push([...new Uint8Array(await blob.arrayBuffer())]);
+    }
+    return pictures;
+  }).then(all => all.map((bytes, i) => ({ name: `n${i}.jpg`, mimeType: 'image/jpeg', buffer: Buffer.from(bytes) })));
+  const sides = () => page.evaluate(() => __app.F.map(frame => frame.sim ? 'digital' : 'negative'));
+  await page.setInputFiles('#file', files.slice(1));
+  await page.waitForFunction(() => __app.F.length === 3); await ready(page);
+  await page.setInputFiles('#file', files);
+  await page.waitForFunction(() => __app.F.length === 7); await ready(page);
+  await page.setInputFiles('#file', files.slice(1, 2));
+  await page.waitForFunction(() => __app.F.length === 8); await ready(page);
+  assert.deepEqual(await sides(), Array(8).fill('negative'));
+  assert.equal(await page.evaluate(() => document.body.dataset.kind), 'negative');
+  assert.deepEqual(page.errors, []);
+});
+
+test('a negative and its print added together become a pair', async t => {
+  const page = await openApp(await newContext(t));
+  await click(page, '#kind [data-v=negative]');
+  const files = await page.evaluate(async () => {
+    const pictures = [];
+    for (const negative of [true, false]) {
+      const canvas = Object.assign(document.createElement('canvas'), { width: 1500, height: 1000 }), context = canvas.getContext('2d');
+      const tone = level => negative ? `rgb(${[230, 150, 90].map(base => base * (1 - .5 * level)).join()})` : `rgb(${Array(3).fill(30 + 220 * level).join()})`;
+      context.fillStyle = tone(.2);
+      context.fillRect(0, 0, 1500, 1000);
+      for (let k = 0; k < 12; k++) { context.fillStyle = tone(.3 + k % 5 * .15); context.fillRect(k * 211 % 1300, k * k * 97 % 800, 200, 150); }
+      const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .95));
+      pictures.push([...new Uint8Array(await blob.arrayBuffer())]);
+    }
+    return pictures;
+  }).then(all => all.map((bytes, i) => ({ name: `n${i}.jpg`, mimeType: 'image/jpeg', buffer: Buffer.from(bytes) })));
+  await page.setInputFiles('#file', files);
+  await page.waitForFunction(() => __app.F.length); await ready(page);
+  assert.deepEqual(await page.evaluate(() => __app.F.map(frame => !!frame.ref)), [true]);
+});
+
 test('a long press selects nothing', async t => {
   const page = await openApp(await newContext(t));
   assert.deepEqual(await page.evaluate(() => ['shut', 'shfilm', 'bl'].map(id => getComputedStyle(document.getElementById(id)).userSelect)), ['none', 'none', 'text']);
