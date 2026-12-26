@@ -316,6 +316,18 @@ test('the focal length can be changed by touch, also after a shot', async t => {
   assert.equal(await page.textContent('#fl'), '28mm');
 });
 
+test('the roll menu opens from the camera while the film strip is away', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 1);
+  await startRoll(page, 1);
+  await page.locator('#shmemo').tap();
+  await page.locator('#rollmenu [role=menuitemradio]').first().tap();
+  assert.equal((await summary(page)).state, 'work');
+  await page.locator('#rollbtn').tap();
+  await page.locator('#rollmenu .live').tap();
+  assert.equal((await summary(page)).state, 'shoot');
+});
+
 test('a long press selects nothing', async t => {
   const page = await openApp(await newContext(t));
   assert.deepEqual(await page.evaluate(() => ['shut', 'shfilm', 'bl'].map(id => getComputedStyle(document.getElementById(id)).userSelect)), ['none', 'none', 'text']);

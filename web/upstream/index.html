@@ -1804,13 +1804,24 @@ body[data-state="empty"] .empty { border: 1px dashed color-mix(in srgb, var(--in
 details.paper-row { display: block; }
 /* The last stop of the developing line keeps clear of the screen edge on phones */
 @media (max-width: 999px) { .steps span:last-child, .steps button:last-child { padding-right: 6px; } }
-/* Phone, upright: the camera fills the screen below the strip and the finder takes all the height it can.
-   The bright frame is computed from the finder's real shape (frameOf), so a taller finder only shows more around the frame. */
+/* The finder has the shape of the frame and shows exactly what the shot keeps, at every focal length:
+   the live view is scaled up by 1/k inside it (k from frameOf), so there is no frame inside a larger view. */
+.finder video { transform: scale(calc(1 / var(--kz, 1))); transform-origin: 50% 50%; }
+.brite, body[data-cam="off"] .brite { width: 100%; height: 100%; border: 0; box-shadow: none; }
+.fl { left: 10px; top: 10px; }
+/* Phone, upright: the strip is put away while shooting (the film memo opens the roll menu) and the finder is as large as the screen allows */
 @media (max-width: 999px) and (orientation: portrait) {
+  body[data-state="shoot"] .strip { display: none; }
   body[data-state="shoot"] .table { padding: 10px 10px 12px; display: flex; flex-direction: column; }
-  body[data-state="shoot"] .cam, body[data-state="shoot"][data-fmt="120"] .cam { flex: 1; width: 100%; min-height: calc(100dvh - var(--band-h, 56px) - 110px); box-sizing: border-box; grid-template-rows: auto minmax(0, 1fr) auto; }
-  body[data-state="shoot"] .finder, body[data-state="shoot"][data-fmt="120"] .finder, body[data-state="shoot"][data-vert="1"]:not([data-fmt="120"]) .finder { aspect-ratio: auto; width: 100%; height: 100%; min-height: 240px; margin: 0; }
+  body[data-state="shoot"] .cam, body[data-state="shoot"][data-fmt="120"] .cam { flex: 1; width: 100%; min-height: calc(100dvh - var(--band-h, 56px) - 24px); box-sizing: border-box; grid-template-rows: auto minmax(0, 1fr) auto; }
+  body[data-state="shoot"] .finder { aspect-ratio: 3 / 2; width: 100%; height: auto; min-height: 0; margin: 0; align-self: center; justify-self: center; }
+  body[data-state="shoot"][data-vert="1"]:not([data-fmt="120"]) .finder { aspect-ratio: 2 / 3; width: min(100%, calc((100dvh - 262px) * .6667)); }
+  body[data-state="shoot"][data-fmt="120"] .finder { aspect-ratio: 1; width: min(100%, calc(100dvh - 262px)); }
 }
+/* No text selection or callout on long press; fields stay selectable */
+body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+input, textarea { -webkit-user-select: text; user-select: text; }
+button.memo { cursor: pointer; font: inherit; }
 /* Camera top row: memo and counter share one height; 冲扫 is a recessed dark key so the shutter stays the brightest control */
 .cam-top .memo, .cam-top .counter { height: 30px; line-height: 30px; border-radius: 6px; box-sizing: border-box; display: flex; align-items: center; }
 .cam .btn { background: linear-gradient(#3A3935, #2A2926); color: #EDE9DD; box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 0 0 1px #000, 0 2px 4px rgba(0,0,0,.5); }
@@ -1964,7 +1975,7 @@ body[data-state="empty"] .empty { border: 0; }
     <div class="shoot">
       <div class="cam" id="cam">
         <div class="cam-top">
-          <span class="memo"><b id="shfilm"></b><i id="shfmt"></i></span>
+          <button class="memo" type="button" id="shmemo" aria-haspopup="menu" aria-label="卷"><b id="shfilm"></b><i id="shfmt"></i></button>
           <span class="counter"><b id="shn">00</b><i>/</i><span id="shc">36</span></span>
         </div>
         <div class="finder" id="finder">
@@ -2385,6 +2396,8 @@ $('delx').onclick=()=>$('delq').close();$('delgo').onclick=()=>{$('delq').close(
   b.onclick=()=>{if(!m.hidden){shut();return}rollMenu();m.hidden=false;b.setAttribute('aria-expanded','true');const r=b.getBoundingClientRect();m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.min(r.bottom+6,innerHeight-m.offsetHeight-8)+'px';m.querySelector('[aria-checked=true]')?.focus()};
   m.addEventListener('click',shut);addEventListener('pointerdown',e=>{if(!m.hidden&&!m.contains(e.target)&&!b.contains(e.target))shut()});addEventListener('keydown',e=>{if(e.key==='Escape')shut()});addEventListener('resize',shut)}
 seg('kind',setMode);
+// While shooting on a phone the strip is put away; the film memo on the camera opens the same roll menu
+$('shmemo').onclick=()=>{const m=$('rollmenu');rollMenu();m.hidden=false;const r=$('shmemo').getBoundingClientRect();m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.min(r.bottom+6,innerHeight-m.offsetHeight-8)+'px';m.querySelector('[aria-checked=true]')?.focus()};
 const step=d=>{for(let i=cur+d;i>=0&&i<F.length;i+=d)if(inRoll(F[i])){sel(i);return}};
 {const m=$('more');m.querySelector('.menu').addEventListener('click',e=>{if(e.target.closest('button'))m.open=false});addEventListener('pointerdown',e=>{if(m.open&&!m.contains(e.target))m.open=false});addEventListener('keydown',e=>{if(e.key==='Escape')m.open=false})}
 
@@ -2466,7 +2479,7 @@ function frameOf(r,w,h){if(!w||!h){const up=innerHeight>innerWidth;w=up?9:16;h=u
   let fw,fh;if(sq)fw=fh=L*Math.hypot(1,1/1.5)/Math.SQRT2;else if(up){fh=L;fw=L/1.5}else{fw=L;fh=L/1.5}
   const fd=$('finder'),Av=!camOff&&fd.clientWidth&&fd.clientHeight?fd.clientWidth/fd.clientHeight:A;   // the finder shows the stream cropped to its own shape (object-fit: cover)
   let vw=w,vh=w/Av;if(vh>h){vh=h;vw=h*Av}const s=Math.min(1,vw/fw,vh/fh);fw*=s;fh*=s;return{fw:Math.round(fw),fh:Math.round(fh),kx:fw/vw,ky:fh/vh,up:up&&!sq}}
-function frameUi(){const r=roll();if(!r||r.kind!=='shoot')return;const v=$('vf'),g=frameOf(r,v.videoWidth,v.videoHeight),fd=$('finder');body.dataset.vert=g.up&&!camOff?'1':'0';fd.style.setProperty('--kx',camOff?1:g.kx);fd.style.setProperty('--ky',camOff?1:g.ky)}
+function frameUi(){const r=roll();if(!r||r.kind!=='shoot')return;const v=$('vf'),fd=$('finder');let g=frameOf(r,v.videoWidth,v.videoHeight);body.dataset.vert=g.up&&!camOff?'1':'0';g=frameOf(r,v.videoWidth,v.videoHeight);fd.style.setProperty('--kx',camOff?1:g.kx);fd.style.setProperty('--ky',camOff?1:g.ky);fd.style.setProperty('--kz',camOff?1:Math.max(g.kx,g.ky))}
 $('vf').addEventListener('resize',frameUi);$('vf').addEventListener('loadedmetadata',frameUi);addEventListener('resize',frameUi);
 $('fl').onclick=()=>{const r=roll();if(!r||r.state!=='shooting')return;r.fl=FLS[(FLS.indexOf(r.fl||35)+1)%FLS.length];shootUi()};
 async function camStart(){if(cam||camOff)return;try{cam=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:3840},height:{ideal:2160}},audio:false});$('vf').srcObject=cam;await $('vf').play().catch(()=>{})}catch(_){cam=null;camOff=true}}
