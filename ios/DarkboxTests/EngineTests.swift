@@ -162,4 +162,24 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(Timeline.clipTime(progress: 0, duration: 3, fromNegative: true), Timeline.negative)
         XCTAssertEqual(Timeline.clipTime(progress: 1, duration: 3, fromNegative: true), 1, accuracy: 1e-9)
     }
+
+    func testLensesMatchA135Camera() {
+        // A phone camera that sees what a 26 mm lens sees along 36 mm of film, with a 4:3 sensor.
+        let fieldOfView = 2 * atan(18.0 / 26) * 180 / .pi
+        func scale(_ lens: Int, _ format: FilmFormat, fieldOfView: Double = fieldOfView) -> Double {
+            Lens.scale(focalLength: lens, format: format, fieldOfView: fieldOfView, sensorAspect: 4.0 / 3)
+        }
+        XCTAssertEqual(scale(28, .f135), 26.0 / 28, accuracy: 1e-9)
+        XCTAssertEqual(scale(50, .f135), 26.0 / 50, accuracy: 1e-9)
+        XCTAssertEqual(scale(50, .f120), 26.0 / 50 * 30.594 / 36 * 4 / 3, accuracy: 1e-4)
+        XCTAssertEqual(scale(28, .f135, fieldOfView: 50), 1)        // never larger than the picture
+    }
+
+    func testEveryFilmIsOnTheShelfOnce() {
+        let catalog = FilmCatalog.shared
+        XCTAssertEqual(Set(catalog.boxes.map(\.id)).union(FilmStock.pushes), Set(catalog.films.map(\.id)))
+        XCTAssertEqual(catalog.boxes.count, catalog.films.count - 2)
+        XCTAssertEqual(Simulation(film: "kodak_vision3_500t").paper, "kodak_2383")
+        XCTAssertEqual(Simulation(film: "kodak_portra_400").paper, "kodak_portra_endura")
+    }
 }

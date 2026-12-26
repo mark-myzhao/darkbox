@@ -13,8 +13,10 @@ final class Previews {
 
     @ObservationIgnored private let disk: Disk
     @ObservationIgnored private let renderer: Renderer?
-    /// The latest version of each frame whose thumbnail is being drawn.
+    /// The latest version of each frame whose thumbnail has to be drawn, and the order to draw them in.
     @ObservationIgnored private var wanted: [UUID: Frame] = [:]
+    @ObservationIgnored private var queue: [UUID] = []
+    @ObservationIgnored private var isDrawingThumbnails = false
     @ObservationIgnored private var drawing: Task<Void, Never>?
 
     init(disk: Disk, renderer: Renderer?) {
@@ -23,20 +25,28 @@ final class Previews {
     }
 
     /// Draws the thumbnail again. The old one stays until the new one is ready.
+    /// Thumbnails are drawn one at a time: decoding a whole roll at once could use more memory than the app may have.
     func refreshThumbnail(of frame: Frame) {
-        let isDrawing = wanted[frame.id] != nil
+        if wanted[frame.id] == nil { queue.append(frame.id) }
         wanted[frame.id] = frame
-        guard let renderer, !isDrawing else { return }
-        let disk = disk
+        guard !isDrawingThumbnails else { return }
+        isDrawingThumbnails = true
         Task {
-            while let next = wanted[frame.id] {
-                let picture = await Task.detached(priority: .utility) {
-                    try? Lab.thumbnail(next, disk: disk, renderer: renderer)
-                }.value
-                guard wanted[frame.id] == next else { continue }        // edited or removed meanwhile
-                wanted[frame.id] = nil
-                if let picture { thumbnails[frame.id] = picture }
-            }
+            while !queue.isEmpty { await drawThumbnail(queue.removeFirst()) }
+            isDrawingThumbnails = false
+        }
+    }
+
+    private func drawThumbnail(_ id: UUID) async {
+        guard let renderer, let frame = wanted[id] else { return }
+        let disk = disk
+        let picture = await Task.detached(priority: .utility) { try? Lab.thumbnail(frame, disk: disk, renderer: renderer) }.value
+        guard let latest = wanted[id] else { return }       // removed meanwhile
+        if latest == frame {
+            wanted[id] = nil
+            if let picture { thumbnails[id] = picture }
+        } else {
+            queue.append(id)                                // edited meanwhile
         }
     }
 
@@ -45,15 +55,18 @@ final class Previews {
         thumbnails[id] = nil
     }
 
+    /// Stops drawing tiles. The ones that are there stay.
+    func pause() { drawing?.cancel() }
+
     func clearTiles() {
-        drawing?.cancel()
+        pause()
         films = [:]
         adjustments = [:]
     }
 
     /// Draws the tiles for the picture on the table, one after another.
     func refreshTiles(for job: RenderJob) {
-        drawing?.cancel()
+        pause()
         drawing = Task {
             if job.frame.simulation == nil {
                 await drawAdjustments(job)

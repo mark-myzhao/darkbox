@@ -9,12 +9,11 @@ struct FilmLook: View {
             let film = catalog.film(sim.film)
             VStack(spacing: 16) {
                 if room.isLocked {
-                    FilmBox(film: film, paper: catalog.paper(sim.paper), format: room.roll?.format ?? .f135, locked: true)
-                        .padding(.horizontal, 16)
+                    FilmBox(film: film, format: room.roll?.format ?? .f135).padding(.horizontal, 16)
                 } else {
                     wall(sim)
-                    if film.isNegative { papers(sim).padding(.horizontal, 16) }
                 }
+                if film.isNegative { papers(sim).padding(.horizontal, 16) }
                 ScaleSlider(title: "曝光", value: exposure, range: -2...1.5, step: 0.1, neutral: Simulation.defaultExposure,
                             format: { ($0 > 0.001 ? "+" : "") + String(format: "%.1f", $0) }) { room.finishEdit() }
                     .padding(.horizontal, 16)

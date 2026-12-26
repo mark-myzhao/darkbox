@@ -68,12 +68,6 @@ enum ImageLoading {
         return image.copy(colorSpace: sRGB) ?? image
     }
 
-    static func isPicture(_ data: Data) -> Bool {
-        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return false }
-        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 64]
-        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) != nil
-    }
-
     /// The small versions the analysis works on.
     static func analyseNegative(_ image: CGImage) throws -> (NegativeMath.Analysis, PixelBuffer) {
         let W = Double(image.width), H = Double(image.height)
@@ -87,11 +81,12 @@ enum ImageLoading {
     }
 
     /// Crops a shot to the format: 3:2 (or 2:3 when held upright) on 135, square on 120.
-    static func cropShot(at url: URL, to format: FilmFormat) throws -> Data {
+    /// `scale` is the size relative to the largest crop of that shape.
+    static func cropShot(at url: URL, to format: FilmFormat, scale: Double = 1) throws -> Data {
         let image = try image(at: url, longEdge: 8192, rawValues: false)
         let w = Double(image.width), h = Double(image.height)
         let a = format == .f120 ? 1 : w >= h ? 1.5 : 1 / 1.5
-        let cw = min(w, (h * a).rounded()), ch = min(h, (w / a).rounded())
+        let cw = (min(w, h * a) * scale).rounded(), ch = (min(h, w / a) * scale).rounded()
         guard let part = image.cropping(to: CGRect(x: ((w - cw) / 2).rounded(), y: ((h - ch) / 2).rounded(), width: cw, height: ch)) else {
             throw DarkboxError.unreadableImage
         }

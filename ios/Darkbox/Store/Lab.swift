@@ -25,14 +25,20 @@ enum Lab {
 
     /// Analyses a negative and keeps its small version, which `solve` needs again later.
     static func analyse(_ file: String, id: UUID, disk: Disk) throws -> NegativeMath.Analysis {
-        let (analysis, small) = try ImageLoading.analyseNegative(ImageLoading.image(at: disk.frame(file), rawValues: true))
+        let (analysis, small) = try autoreleasepool {
+            try ImageLoading.analyseNegative(ImageLoading.image(at: disk.frame(file), rawValues: true))
+        }
         try Data(small.bytes).write(to: disk.stat(id), options: .atomic)
         return analysis
     }
 
     /// Crops one exposed picture to the roll's format and stores it as a frame.
-    static func develop(shot: String, format: FilmFormat, to file: String, disk: Disk) throws {
-        try ImageLoading.cropShot(at: disk.shot(shot), to: format).write(to: disk.frame(file), options: .atomic)
+    /// `scale` is how much of the largest possible crop the finder showed.
+    static func develop(shot: String, format: FilmFormat, scale: Double, to file: String, disk: Disk) throws {
+        // A 24 megapixel picture takes 100 MB, so it has to be let go before the next one.
+        try autoreleasepool {
+            try ImageLoading.cropShot(at: disk.shot(shot), to: format, scale: scale).write(to: disk.frame(file), options: .atomic)
+        }
     }
 
     /// Works out the colour of every frame on a negative roll. Frames of one roll share their film's slopes.
@@ -49,7 +55,9 @@ enum Lab {
     }
 
     static func thumbnail(_ frame: Frame, disk: Disk, renderer: Renderer) throws -> CGImage {
-        let image = try ImageLoading.image(at: disk.frame(frame.file), longEdge: 480, rawValues: frame.simulation == nil)
-        return try renderer.thumbnail(RenderJob(frame: frame, image: renderer.texture(from: image)), longEdge: 240)
+        try autoreleasepool {
+            let image = try ImageLoading.image(at: disk.frame(frame.file), longEdge: 480, rawValues: frame.simulation == nil)
+            return try renderer.thumbnail(RenderJob(frame: frame, image: renderer.texture(from: image)), longEdge: 240)
+        }
     }
 }

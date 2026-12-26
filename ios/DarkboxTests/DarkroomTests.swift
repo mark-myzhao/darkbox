@@ -29,7 +29,7 @@ final class DarkroomTests: XCTestCase {
 
     /// Loads a camera and takes `count` pictures.
     private func shoot(_ count: Int, format: FilmFormat = .f135, in room: Darkroom) throws -> Roll {
-        room.loadCamera(film: "kodak_ektar_100", paper: "kodak_2383", format: format)
+        room.loadCamera(film: "kodak_ektar_100", format: format)
         let id = try XCTUnwrap(room.roll?.id), photo = try picture("photo")
         for _ in 0..<count { room.addShot(photo, to: id) }
         return try XCTUnwrap(room.roll)
@@ -61,7 +61,7 @@ final class DarkroomTests: XCTestCase {
         XCTAssertFalse(room.isShooting)
         XCTAssertTrue(room.isLocked)
         XCTAssertEqual(room.strip.count, 2)
-        XCTAssertEqual(room.frame?.simulation, Simulation(film: "kodak_ektar_100", paper: "kodak_2383"))
+        XCTAssertEqual(room.frame?.simulation, Simulation(film: "kodak_ektar_100", paper: "kodak_portra_endura"))
         for shot in shots { XCTAssertFalse(exists(disk.shot(shot))) }
 
         XCTAssertEqual(openDarkroom().strip.count, 2)
@@ -92,7 +92,8 @@ final class DarkroomTests: XCTestCase {
         await room.develop()
         XCTAssertEqual(room.strip.count, 2)
         XCTAssertEqual(room.problem, "有 1 张坏了，没有冲出来")
-        XCTAssertEqual(shots.map { exists(disk.shot($0)) }, [false, true, false])
+        XCTAssertEqual(shots.map { exists(disk.shot($0)) }, [false, false, false])
+        XCTAssertEqual(disk.files(in: disk.damaged), [shots[1]])
     }
 
     func testShotsAreKeptIfTheLibraryCannotBeSaved() async throws {
@@ -143,6 +144,17 @@ final class DarkroomTests: XCTestCase {
         room.deleteRoll(roll)
         XCTAssertTrue(exists(disk.shot(roll.shots[0])))
         XCTAssertNotNil(room.problem)
+    }
+
+    func testShotsAreCutToTheLensTheyWereTakenWith() async throws {
+        let room = openDarkroom()
+        room.loadCamera(film: "kodak_ektar_100", format: .f135)
+        let id = try XCTUnwrap(room.roll?.id), photo = try picture("photo")
+        room.addShot(photo, to: id)
+        room.addShot(photo, to: id, scale: 0.5)
+        await room.develop()
+        let widths = try room.strip.map { try ImageLoading.image(at: disk.frame($0.file), rawValues: false).width }
+        XCTAssertEqual(Double(widths[1]), Double(widths[0]) / 2, accuracy: 1)
     }
 
     func testRollStopsAtItsCapacity() throws {
@@ -219,11 +231,72 @@ final class DarkroomTests: XCTestCase {
         XCTAssertEqual(openDarkroom().roll?.shots, shots)
     }
 
+    /// The app can be stopped after a picture was written and before the library was.
+    func testShotMissingFromTheLibraryGoesBackToItsRoll() throws {
+        let roll = try shoot(1, in: openDarkroom())
+        let before = try Data(contentsOf: disk.index)
+        let room = openDarkroom()
+        room.addShot(try picture("photo"), to: roll.id)
+        let shots = room.roll?.shots
+        try before.write(to: disk.index)
+        XCTAssertEqual(openDarkroom().roll?.shots, shots)
+        XCTAssertEqual(shots?.count, 2)
+    }
+
+    func testNoPictureIsLostWithTheLibrary() async throws {
+        let first = openDarkroom()
+        await first.importPictures(try incoming("photo"), intoNewRoll: true)
+        let file = try XCTUnwrap(first.frame?.file)
+        let shots = try shoot(2, in: first).shots
+        try Data("{broken".utf8).write(to: disk.index)
+        let room = openDarkroom()
+        XCTAssertEqual(room.frames.map(\.file), [file])
+        XCTAssertEqual(Set(room.rolls.flatMap(\.shots)), Set(shots))
+        XCTAssertEqual(room.rolls.count, 2)
+        XCTAssertNotNil(room.problem)
+        XCTAssertEqual(openDarkroom().frames.map(\.file), [file])       // the recovered library was saved with everything
+    }
+
+    /// If the recovered library cannot be saved either, the next start has to find everything again.
+    func testRecoveryIsRepeatedIfItCouldNotBeSaved() async throws {
+        let first = openDarkroom()
+        await first.importPictures(try incoming("photo"), intoNewRoll: true)
+        let roll = try shoot(1, format: .f120, in: first)
+        try FileManager.default.removeItem(at: disk.index)
+        for _ in 0..<2 {
+            let room = openDarkroom()
+            XCTAssertEqual(room.frames.count, 1)
+            XCTAssertEqual(room.rolls.first { $0.id == roll.id }?.format, .f120)
+            XCTAssertEqual(room.rolls.flatMap(\.shots), roll.shots)
+            try FileManager.default.removeItem(at: disk.index)
+        }
+    }
+
+    func testImportMissingFromTheLibraryIsFoundAgain() async throws {
+        let room = openDarkroom()
+        await room.importPictures(try incoming("photo"), intoNewRoll: true)
+        let before = try Data(contentsOf: disk.index)
+        await room.importPictures(try incoming("photo"), intoNewRoll: true)
+        let files = Set(room.frames.map(\.file))
+        try before.write(to: disk.index)
+        XCTAssertEqual(Set(openDarkroom().frames.map(\.file)), files)
+        XCTAssertEqual(files.count, 2)
+    }
+
+    /// Developing that was cut short leaves pictures that no roll lists. The exposed ones are still there.
+    func testLeftoversOfDevelopingAreRemoved() throws {
+        let shots = try shoot(1, in: openDarkroom()).shots
+        try picture("photo").write(to: disk.frame("left.jpg"))
+        let room = openDarkroom()
+        XCTAssertEqual(disk.files(in: disk.frames), [])
+        XCTAssertEqual(room.roll?.shots, shots)
+    }
+
     /// The file is there but cannot be read now. Nothing may be shot or overwritten until it can.
     func testNothingIsShotWhileTheLibraryCannotBeRead() throws {
         try FileManager.default.createDirectory(at: disk.index, withIntermediateDirectories: false)
         let room = openDarkroom()
-        room.loadCamera(film: "kodak_ektar_100", paper: "kodak_2383", format: .f135)
+        room.loadCamera(film: "kodak_ektar_100", format: .f135)
         XCTAssertTrue(room.rolls.isEmpty)
         XCTAssertNotNil(room.problem)
         try FileManager.default.removeItem(at: disk.index)

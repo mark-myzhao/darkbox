@@ -8,7 +8,7 @@ SwiftUI and Metal, iOS 17 or later, no third-party packages. Everything stays on
 2. Select the Darkbox target, then Signing & Capabilities, and choose your Apple account as the team. A free Personal Team works. If the bundle identifier is taken, change it.
 3. Connect the iPhone, select it at the top and press ⌘R. The first time, turn on Developer Mode on the phone and trust your account under Settings > General > VPN & Device Management.
 
-Apps signed with a free account stop opening after 7 days. Press ⌘R again to renew. The rolls on the phone are kept, as long as the app is not deleted.
+Apps signed with a free account stop opening after 7 days. Press ⌘R again to renew, or to install a newer version after `git pull`. The rolls on the phone are kept, as long as the app is not deleted.
 
 ## What is where
 
@@ -19,19 +19,13 @@ Apps signed with a free account stop opening after 7 days. Press ⌘R again to r
 - `scripts/make-fixtures.js`: makes the test pictures again. They are drawn by the script; no photographs are used.
 - `scripts/screenshots.sh`: one screenshot per screen from a simulator.
 
-Saved rolls are one JSON file plus the pictures. When a saved type changes, older files must still open; `testOldLibraryStillOpens` checks this.
+Saved rolls are one JSON file plus the pictures. Pictures that the file does not know, or all of them if it is damaged, are found again at the next start. When a saved type changes, older files must still open; `testOldLibraryStillOpens` checks this.
 
 ## Tests
 
 Press ⌘U in Xcode, or run `xcodebuild test -project ios/Darkbox.xcodeproj -scheme Darkbox -destination 'platform=iOS Simulator,name=iPhone 17 Pro'`. GitHub runs them for every pull request that touches `ios/`.
 
-## Changing text in the display font
-
-`Font.display` uses a subset of ZCOOL QingKe HuangYou that only holds the characters it is used for. A character that is missing falls back to the system font without a warning. To add some, download the font from Google Fonts and rebuild the file with fontTools, listing every character that is needed:
-
-`pyftsubset ZCOOLQingKeHuangYou-Regular.ttf --text="..." --output-file=ios/Darkbox/Resources/Fonts/ZCOOLQingKeHuangYou-Subset.ttf`
-
 ## Licences
 
 - `Darkbox/Resources/Films`: derived from [spektrafilm](https://github.com/andreavolpato/spektrafilm) by Andrea Volpato, CC BY-SA 4.0. See `SPEKTRAFILM_LICENSE.txt` and `CHANGELOG.txt` there. Both ship in the app and are shown on its About page.
-- `Darkbox/Resources/Fonts`: SIL Open Font License 1.1, texts next to the fonts. ZCOOL QingKe HuangYou is subset to the words the app uses.
+- `Darkbox/Resources/Fonts`: SIL Open Font License 1.1, texts next to the fonts. ZCOOL QingKe HuangYou only holds the two characters of the app's name; everything else is set in the system font.

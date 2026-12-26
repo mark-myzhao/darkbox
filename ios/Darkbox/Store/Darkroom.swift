@@ -97,11 +97,17 @@ final class Darkroom {
         do {
             let result = try disk.load()
             isLoaded = true
-            switch result {
-            case .nothingSaved: break
-            case .loaded(let library): restore(library)
-            case .damaged: problem = "以前的卷读不出来，原来的文件已经另外留好"
+            var hasLibrary = false
+            if case .loaded(let library) = result {
+                restore(library)
+                hasLibrary = true
             }
+            let foundShots = recoverShots()
+            let foundFrames = recoverFrames(hasLibrary: hasLibrary)
+            // Saved only once: a library with half of the pictures would make the others look like leftovers.
+            if foundShots || foundFrames { save() }
+            rolls.removeAll { $0.isUnused && $0.id != roll?.id }
+            if case .damaged = result { problem = "以前的卷读不出来，照片都在「\(Self.recovered)」里" }
         } catch {
             problem = Self.notLoaded
         }
@@ -122,6 +128,53 @@ final class Darkroom {
             Task { await solve(id) }
         }
     }
+
+    /// Finds exposed pictures that the library does not know, because the app was stopped before it could be saved or
+    /// because the library was damaged. They go back to their own roll, or to a new one if that is gone.
+    /// Returns whether there were any.
+    private func recoverShots() -> Bool {
+        let listed = Set(rolls.flatMap(\.shots))
+        var found = false
+        let lost = UUID()       // the roll for pictures from versions that did not put the roll into the name
+        for file in disk.files(in: disk.shots) where !listed.contains(file) {
+            let origin = ShotName(file: file)
+            let rollID = origin?.roll ?? lost
+            if let i = rolls.firstIndex(where: { $0.id == rollID }) {
+                if rolls[i].isDeveloped {
+                    try? FileManager.default.removeItem(at: disk.shot(file))    // the developed picture is safely stored
+                    continue
+                }
+                rolls[i].shots.append(file)
+            } else {
+                rolls.append(Roll(id: rollID, kind: .shot, name: Self.recovered, film: settings.lastFilm,
+                                  paper: Simulation(film: settings.lastFilm).paper, format: origin?.format ?? .f135,
+                                  shots: [file], isDeveloped: false))
+            }
+            found = true
+        }
+        return found
+    }
+
+    /// Finds developed and imported pictures that the library does not know. Returns whether there were any.
+    private func recoverFrames(hasLibrary: Bool) -> Bool {
+        let listed = Set(frames.map(\.file))
+        var lost = disk.files(in: disk.frames).filter { !listed.contains($0) }
+        if hasLibrary {
+            // Developing was cut short. The exposed pictures are still on their roll.
+            for file in lost where !file.hasSuffix(Frame.importedSuffix) { try? FileManager.default.removeItem(at: disk.frame(file)) }
+            lost.removeAll { !$0.hasSuffix(Frame.importedSuffix) }
+        }
+        guard !lost.isEmpty else { return false }
+        let new = Roll(kind: .imported, name: Self.recovered)
+        rolls.append(new)
+        for (i, file) in lost.enumerated() {
+            frames.append(Frame(roll: new.id, name: "Darkbox_\(i + 1)", file: file, simulation: Simulation(film: settings.lastFilm)))
+        }
+        if roll == nil { open(new) }
+        return true
+    }
+
+    private static let recovered = "找回的照片"
 
     /// Called when the app goes to the background.
     func leave() {
@@ -169,15 +222,14 @@ final class Darkroom {
         save()
     }
 
-    /// Loads a camera roll. Film, paper and format stay as chosen here for good.
-    func loadCamera(film: String, paper: String, format: FilmFormat) {
+    /// Loads a camera roll. Film and format stay as chosen here for good.
+    func loadCamera(film: String, format: FilmFormat) {
         guard isLoaded else {
             problem = Self.notLoaded
             return
         }
         settings.lastFilm = film
-        settings.lastPaper = paper
-        let new = Roll(kind: .shot, name: FilmCatalog.shared.film(film).label, film: film, paper: paper,
+        let new = Roll(kind: .shot, name: FilmCatalog.shared.film(film).label, film: film, paper: Simulation(film: film).paper,
                        format: format, isDeveloped: false)
         rolls.append(new)
         open(new)
@@ -214,18 +266,15 @@ final class Darkroom {
     // MARK: Shooting
 
     /// Puts an exposed picture on a roll, whether or not that roll is still the open one.
-    func addShot(_ data: Data, to rollID: UUID) {
+    /// `scale` is how much of the picture the finder showed.
+    func addShot(_ data: Data, to rollID: UUID, scale: Double? = nil) {
         guard let i = rolls.firstIndex(where: { $0.id == rollID }), !rolls[i].isDeveloped, !rolls[i].isFull else { return }
         problem = nil
         guard developingRoll != rollID else {
             problem = "正在冲扫，这一张没有加进去"
             return
         }
-        guard ImageLoading.isPicture(data) else {
-            problem = "这一张不是图片"
-            return
-        }
-        let file = UUID().uuidString + ".jpg"
+        let file = ShotName(roll: rollID, format: rolls[i].format).newFile()
         do {
             try data.write(to: disk.shot(file), options: .atomic)
         } catch {
@@ -233,6 +282,13 @@ final class Darkroom {
             return
         }
         rolls[i].shots.append(file)
+        if let scale { rolls[i].shotScales = (rolls[i].shotScales ?? [:]).merging([file: scale]) { $1 } }
+        save()
+    }
+
+    func setLens(_ focalLength: Int) {
+        guard let i = rolls.firstIndex(where: { $0.id == roll?.id }) else { return }
+        rolls[i].focalLength = focalLength
         save()
     }
 
@@ -243,6 +299,10 @@ final class Darkroom {
               let film = exposed.film, let paper = exposed.paper else { return }
         problem = nil
         developingRoll = exposed.id
+        previews.pause()
+        textures?.empty()
+        let background = BackgroundTime()
+        defer { background.end() }
         let result = await makeFrames(from: exposed, simulation: Simulation(film: film, paper: paper))
         developingRoll = nil
         progress = nil
@@ -263,8 +323,12 @@ final class Darkroom {
             for frame in result.frames { discard(frame) }
             return
         }
-        for shot in exposed.shots where !result.damagedShots.contains(shot) {
-            try? FileManager.default.removeItem(at: disk.shot(shot))
+        for shot in exposed.shots {
+            if result.damagedShots.contains(shot) {
+                disk.setAside(shot: shot)
+            } else {
+                try? FileManager.default.removeItem(at: disk.shot(shot))
+            }
         }
         open(rolls[i])
         play()
@@ -282,7 +346,7 @@ final class Darkroom {
                               file: id.uuidString + ".jpg", simulation: simulation)
             do {
                 try await Task.detached(priority: .userInitiated) {
-                    try Lab.develop(shot: shot, format: roll.format, to: frame.file, disk: disk)
+                    try Lab.develop(shot: shot, format: roll.format, scale: roll.shotScales?[shot] ?? 1, to: frame.file, disk: disk)
                 }.value
                 made.append(frame)
             } catch DarkboxError.unreadableImage {
@@ -306,11 +370,13 @@ final class Darkroom {
         }
         playback.stop()
         problem = nil
+        let background = BackgroundTime()
+        defer { background.end() }
         let detectNegative = workspace == .negative
         var targets: [Roll.Kind: UUID] = [:], first: Frame?, failures = 0, isDiskFull = false
         for (i, picture) in pictures.enumerated() {
             progress = "正在载入 \(i + 1)/\(pictures.count)"
-            let id = UUID(), file = id.uuidString + ".img", disk = disk
+            let id = UUID(), file = id.uuidString + Frame.importedSuffix, disk = disk
             let analysis: NegativeMath.Analysis?        // nil for a digital photo
             do {
                 guard let data = await picture.load() else { throw DarkboxError.unreadableImage }
@@ -329,7 +395,7 @@ final class Darkroom {
             targets[kind] = roll
             var frame = Frame(id: id, roll: roll, name: picture.name, file: file)
             frame.analysis = analysis
-            if analysis == nil { frame.simulation = Simulation(film: settings.lastFilm, paper: settings.lastPaper) }
+            if analysis == nil { frame.simulation = Simulation(film: settings.lastFilm) }
             frames.append(frame)
             first = first ?? frame
             save()
@@ -449,12 +515,11 @@ final class Darkroom {
 
     func setFilm(_ film: String) {
         settings.lastFilm = film
-        edit { $0.simulation?.film = film }
+        edit { $0.simulation = Simulation(film: film, exposure: $0.simulation?.exposure ?? Simulation.defaultExposure) }
         finishEdit()
     }
 
     func setPaper(_ paper: String) {
-        settings.lastPaper = paper
         edit { $0.simulation?.paper = paper }
         finishEdit()
     }
@@ -478,7 +543,7 @@ final class Darkroom {
         let source = moved
         moved = Frame(id: source.id, roll: source.roll, name: source.name, file: source.file)
         if source.simulation == nil {
-            moved.simulation = Simulation(film: settings.lastFilm, paper: settings.lastPaper)
+            moved.simulation = Simulation(film: settings.lastFilm)
         } else {
             moved.analysis = await Task.detached { try? Lab.analyse(source.file, id: source.id, disk: disk) }.value
         }
@@ -531,6 +596,19 @@ final class Darkroom {
         editColour { if picked == .base { $0.pickedBase = colour } else { $0.pickedGray = colour } }
     }
 
+    /// A picture at full size that is not on the table, for exporting. It is not kept.
+    func texture(for frame: Frame) async throws -> MTLTexture {
+        guard let renderer else { throw DarkboxError.noGPU }
+        if let cached = textures?.cached(frame) { return cached }
+        let url = disk.frame(frame.file), isNegative = frame.simulation == nil
+        return try await Task.detached(priority: .userInitiated) {
+            try autoreleasepool { try renderer.texture(from: ImageLoading.image(at: url, rawValues: isNegative)) }
+        }.value
+    }
+
+    /// Lets go of everything that can be made again.
+    func freeMemory() { textures?.empty() }
+
     // MARK: Drawing
 
     func play() {
@@ -556,7 +634,12 @@ final class Darkroom {
 
     /// The finished picture, as it is exported.
     func finishedJob() -> RenderJob? {
-        guard let frame, let image, let renderer else { return nil }
+        guard let frame, let image else { return nil }
+        return finishedJob(for: frame, image: image)
+    }
+
+    func finishedJob(for frame: Frame, image: MTLTexture) -> RenderJob? {
+        guard let renderer else { return nil }
         let film = borders.border(for: frame, image: image, settings: settings.border, filmName: label(of: frame),
                                   number: number(of: frame), renderer: renderer)
         return RenderJob(frame: frame, image: image, border: film, dissolve: settings.video.dissolve)

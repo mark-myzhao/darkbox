@@ -6,27 +6,56 @@ import SwiftUI
 @MainActor @Observable
 final class Exporter {
     private(set) var isRunning = false
-    private(set) var progress = 0.0
+    /// How far a long export is, or nil if there is nothing worth showing.
+    private(set) var progress: Double?
     var result: String?
     private var task: Task<Void, Never>?
 
     func savePicture(_ job: RenderJob, name: String, longEdge: Int) {
         run {
             let renderer = try Self.renderer()
-            let url = try await Task.detached(priority: .userInitiated) {
+            try await Self.savePicture(job, name: name, longEdge: longEdge, renderer: renderer)
+            return "成片已存到相册"
+        }
+    }
+
+    /// Saves a whole roll, one picture at a time.
+    func saveRoll(_ frames: [Frame], from room: Darkroom) {
+        run { [weak self] in
+            self?.progress = 0
+            let renderer = try Self.renderer(), longEdge = room.settings.jpegLongEdge
+            var failures = 0
+            for (i, frame) in frames.enumerated() {
+                if Task.isCancelled { return "已取消，前面 \(i - failures) 张已存到相册" }
+                do {
+                    let texture = try await room.texture(for: frame)
+                    guard let job = room.finishedJob(for: frame, image: texture) else { throw DarkboxError.cannotRender }
+                    try await Self.savePicture(job, name: frame.name, longEdge: longEdge, renderer: renderer)
+                } catch DarkboxError.unreadableImage {
+                    failures += 1
+                }
+                self?.progress = Double(i + 1) / Double(frames.count)
+            }
+            return failures == 0 ? "\(frames.count) 张都存到了相册" : "存了 \(frames.count - failures) 张，有 \(failures) 张打不开"
+        }
+    }
+
+    private static func savePicture(_ job: RenderJob, name: String, longEdge: Int, renderer: Renderer) async throws {
+        let url = try await Task.detached(priority: .userInitiated) {
+            try autoreleasepool {
                 let (w, h) = job.outputSize(longEdge: longEdge)
                 guard let image = try renderer.render(job, width: w, height: h).cgImage() else { throw DarkboxError.cannotRender }
                 let url = Self.file(name + ".jpg")
                 try ImageLoading.jpeg(image, quality: 0.94).write(to: url, options: .atomic)
                 return url
-            }.value
-            try await Self.addToPhotos(url, type: .photo)
-            return "成片已存到相册"
-        }
+            }
+        }.value
+        try await addToPhotos(url, type: .photo)
     }
 
     func saveVideo(_ job: RenderJob, name: String, settings: VideoSettings) {
         run { [weak self] in
+            self?.progress = 0
             let renderer = try Self.renderer(), url = Self.file(name + "_develop.mp4")
             let report: @Sendable (Double) -> Void = { p in Task { @MainActor in self?.progress = p } }
             let work = Task.detached(priority: .userInitiated) {
@@ -44,7 +73,7 @@ final class Exporter {
     private func run(_ work: @escaping () async throws -> String) {
         guard !isRunning else { return }
         isRunning = true
-        progress = 0
+        progress = nil
         result = nil
         UIApplication.shared.isIdleTimerDisabled = true      // a locked phone cannot draw
         task = Task {

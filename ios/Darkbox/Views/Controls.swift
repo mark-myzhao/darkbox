@@ -25,15 +25,18 @@ struct KeyStyle: ButtonStyle {
     }
 }
 
-/// The one black button of a screen.
+/// The main button of a screen.
 struct PrimaryStyle: ButtonStyle {
+    /// Two equal choices side by side differ only in this.
+    var isFilled = true
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.display(22))
+            .font(.system(size: 18, weight: .bold))
             .frame(maxWidth: .infinity, minHeight: 50)
-            .foregroundStyle(Color.card)
-            .background(Color.ink, in: RoundedRectangle(cornerRadius: 4))
+            .foregroundStyle(isFilled ? Color.card : Color.ink)
+            .background(isFilled ? Color.ink : Color.card, in: RoundedRectangle(cornerRadius: 4))
+            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color.ink, lineWidth: 2))
             .offset(y: configuration.isPressed ? 2 : 0)
             .background(RoundedRectangle(cornerRadius: 4).fill(Color.ink.opacity(0.35)).offset(y: 4))
             .padding(.bottom, 4)
@@ -169,9 +172,7 @@ struct Perforation: View {
 /// A film box: the identity of a camera roll.
 struct FilmBox: View {
     var film: FilmStock
-    var paper: PrintPaper
     var format: FilmFormat
-    var locked = false
 
     var body: some View {
         HStack(spacing: 0) {
@@ -180,12 +181,8 @@ struct FilmBox: View {
                 Spacer()
                 HStack(spacing: 8) {
                     Text(film.isNegative ? "负片" : "反转片")
-                    if film.isNegative {
-                        Rectangle().frame(width: 2, height: 13)
-                        Text("\(paper.short) 相纸")
-                    }
                     Spacer()
-                    if locked { Image(systemName: "lock").accessibilityLabel("已锁定") }
+                    Image(systemName: "lock").accessibilityLabel("已锁定")
                 }
                 .font(.system(size: 13, weight: .semibold))
             }

@@ -39,7 +39,7 @@ struct PanelView: View {
                 let on = room.tab == t
                 Button { room.tab = t; room.setPick(nil) } label: {
                     Text(title(t))
-                        .font(.display(23))
+                        .font(.system(size: 18, weight: .bold))
                         .foregroundStyle(on ? Color.ink : Color.mute)
                         .frame(maxWidth: .infinity, minHeight: 52)
                         .overlay(alignment: .top) { if on { Rectangle().fill(Color.ink).frame(width: 46, height: 5) } }

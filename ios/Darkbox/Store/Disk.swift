@@ -6,12 +6,14 @@ struct Disk: Sendable {
 
     init(root: URL? = nil) {
         self.root = root ?? URL.applicationSupportDirectory.appending(path: "Darkbox")
-        for d in [frames, shots, stats] { try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true) }
+        for d in [frames, shots, stats, damaged] { try? FileManager.default.createDirectory(at: d, withIntermediateDirectories: true) }
     }
 
     var frames: URL { root.appending(path: "frames") }
     var shots: URL { root.appending(path: "shots") }
     var stats: URL { root.appending(path: "stats") }
+    /// Shots that could not be developed. They are kept in case they can still be repaired.
+    var damaged: URL { root.appending(path: "damaged") }
     var index: URL { root.appending(path: "library.json") }
 
     func frame(_ file: String) -> URL { frames.appending(path: file) }
@@ -21,6 +23,19 @@ struct Disk: Sendable {
     func remove(_ frame: Frame) {
         try? FileManager.default.removeItem(at: self.frame(frame.file))
         try? FileManager.default.removeItem(at: stat(frame.id))
+    }
+
+    /// Moves a shot that cannot be read out of the way.
+    func setAside(shot: String) {
+        try? FileManager.default.moveItem(at: self.shot(shot), to: damaged.appending(path: shot))
+    }
+
+    /// Names in a folder, oldest first.
+    func files(in folder: URL) -> [String] {
+        let keys: [URLResourceKey] = [.creationDateKey]
+        let urls = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: keys)) ?? []
+        func date(_ url: URL) -> Date { (try? url.resourceValues(forKeys: Set(keys)).creationDate) ?? .distantPast }
+        return urls.sorted { date($0) < date($1) }.map(\.lastPathComponent)
     }
 
     enum LoadResult {

@@ -13,15 +13,14 @@ struct EmptyTable: View {
                 ProgressView().tint(.ink)
                 Text(p).font(.system(size: 14)).foregroundStyle(Color.mute)
             } else {
-                HStack(spacing: 14) {
-                    if room.workspace == .digital {
-                        Door(title: "拍一卷", action: { sheet = .loadCamera }) { BoxArt() }
-                        Door(title: "导入照片", action: importPictures) { PrintsArt() }
-                    } else {
-                        Door(title: "放几张底片", action: importPictures) { NegativesArt() }
-                    }
+                if room.workspace == .digital {
+                    Door(title: "装一卷", action: { sheet = .loadFilm }) { BoxArt() }
+                } else {
+                    Door(title: "加入底片", action: importPictures) { NegativesArt() }
                 }
-                Text(room.problem ?? "图片只在本机处理，不会上传。").font(.system(size: 13)).foregroundStyle(Color.mute)
+                if let problem = room.problem {
+                    Text(problem).font(.system(size: 13)).foregroundStyle(Color.mute).multilineTextAlignment(.center)
+                }
             }
             Spacer()
         }
@@ -43,40 +42,13 @@ struct Door<Art: View>: View {
         Button(action: action) {
             VStack(spacing: 8) {
                 art.frame(width: 126, height: 96).accessibilityHidden(true)
-                Text(title).font(.display(24))
+                Text(title).font(.system(size: 19, weight: .bold))
             }
             .padding(.vertical, 18)
             .frame(maxWidth: 200)
         }
         .buttonStyle(KeyStyle(height: 168))
         .frame(maxWidth: 200)
-    }
-}
-
-struct PrintsArt: View {
-    private func photo(_ c: Color, sun: Color) -> some View {
-        ZStack {
-            Rectangle().fill(.white)
-            ZStack(alignment: .bottom) {
-                Rectangle().fill(c)
-                Circle().fill(sun).frame(width: 10).offset(x: -12, y: -18)
-                Path { p in
-                    let ridge = [(0, 34), (17, 20), (27, 27), (37, 17), (50, 28), (50, 34)]
-                    p.addLines(ridge.map { CGPoint(x: $0.0, y: $0.1) })
-                    p.closeSubpath()
-                }.fill(Color.filmBlack).frame(width: 50, height: 34)
-            }
-            .frame(width: 50, height: 34).clipped().offset(y: -4)
-            Rectangle().strokeBorder(Color.filmBlack, lineWidth: 2)
-        }
-        .frame(width: 62, height: 50)
-    }
-    var body: some View {
-        ZStack {
-            photo(Color(hex: 0x2ED3C6), sun: .white).rotationEffect(.degrees(-9)).offset(x: -26, y: -10)
-            photo(Color(hex: 0xFF5A36), sun: Sleeve.yellow).rotationEffect(.degrees(7)).offset(x: 26, y: -12)
-            photo(Color(hex: 0xC6ABFF), sun: .white).offset(y: 12)
-        }
     }
 }
 

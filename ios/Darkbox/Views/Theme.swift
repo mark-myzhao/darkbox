@@ -40,7 +40,7 @@ enum Sleeve {
 }
 
 extension Font {
-    /// The display face only holds the fixed words it is used for. Never below 20 pt.
+    /// Only for the app's name: the font file holds no other characters.
     static func display(_ size: CGFloat) -> Font { .custom("ZCOOLQingKeHuangYou-Regular", fixedSize: size) }
     static func latin(_ size: CGFloat, heavy: Bool = false) -> Font {
         .custom(heavy ? "BricolageGrotesque-Bold" : "BricolageGrotesque-Medium", fixedSize: size)

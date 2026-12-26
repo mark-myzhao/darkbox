@@ -20,6 +20,8 @@ final class TextureCache {
         recent.first { $0.id == frame.id && $0.isNegative == (frame.simulation == nil) }?.texture
     }
 
+    func empty() { recent = [] }
+
     func forget(_ id: UUID) { recent.removeAll { $0.id == id } }
 
     /// Throws `CancellationError` if a later call replaced this one before its turn came.
@@ -30,7 +32,7 @@ final class TextureCache {
         let task = Task.detached(priority: .userInitiated) { () -> MTLTexture in
             _ = await previous?.result
             try Task.checkCancellation()
-            return try renderer.texture(from: ImageLoading.image(at: url, rawValues: isNegative))
+            return try autoreleasepool { try renderer.texture(from: ImageLoading.image(at: url, rawValues: isNegative)) }
         }
         loading = task
         let texture = try await task.value

@@ -38,16 +38,16 @@ struct ExportPane: View {
     }
 
     @ViewBuilder private var action: some View {
-        if exporter.isRunning, isVideo {
+        if exporter.isRunning, let progress = exporter.progress {
             HStack(spacing: 12) {
                 GeometryReader { g in
                     ZStack(alignment: .leading) {
                         Rectangle().fill(Color.rule)
-                        Rectangle().fill(Color.ink).frame(width: g.size.width * exporter.progress)
+                        Rectangle().fill(Color.ink).frame(width: g.size.width * progress)
                     }
                 }
                 .frame(height: 8)
-                Text("\(Int(exporter.progress * 100))%").font(.latin(15, heavy: true)).monospacedDigit().frame(width: 46)
+                Text("\(Int(progress * 100))%").font(.latin(15, heavy: true)).monospacedDigit().frame(width: 46)
                 Button { exporter.cancel() } label: { Text("取消").font(.system(size: 15, weight: .semibold)) }
                     .buttonStyle(KeyStyle()).frame(width: 76)
             }
@@ -67,6 +67,14 @@ struct ExportPane: View {
             }
             .buttonStyle(PrimaryStyle())
             .disabled(exporter.isRunning || room.image == nil)
+            if !isVideo, room.strip.count > 1 {
+                Button("保存整卷 \(room.strip.count) 张") {
+                    room.playback.stop()
+                    exporter.saveRoll(room.strip, from: room)
+                }
+                .buttonStyle(PrimaryStyle(isFilled: false))
+                .disabled(exporter.isRunning || room.isBusy)
+            }
         }
     }
 

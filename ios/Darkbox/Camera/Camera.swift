@@ -8,6 +8,9 @@ final class Camera: NSObject {
     enum State { case idle, running, denied, unavailable }
     private(set) var state = State.idle
     private(set) var isTaking = false
+    /// What the camera sees along its long side, in degrees.
+    private(set) var fieldOfView = 0.0
+    private(set) var sensorAspect = 4.0 / 3
 
     /// 24 megapixels. Files of 48 are twice as large, and the app shows and exports at most 4096 pixels anyway.
     private static let maxPhotoWidth: Int32 = 5712
@@ -58,11 +61,25 @@ final class Camera: NSObject {
         session.addInput(input)
         session.addOutput(output)
         session.commitConfiguration()
+        fieldOfView = Double(camera.activeFormat.videoFieldOfView)
+        let size = CMVideoFormatDescriptionGetDimensions(camera.activeFormat.formatDescription)
+        sensorAspect = Double(max(size.width, size.height)) / Double(max(1, min(size.width, size.height)))
         let sizes = camera.activeFormat.supportedMaxPhotoDimensions.filter { $0.width <= Self.maxPhotoWidth }
         if let largest = sizes.max(by: { $0.width < $1.width }) { output.maxPhotoDimensions = largest }
         rotation = AVCaptureDevice.RotationCoordinator(device: camera, previewLayer: nil)
         device = camera
         return true
+    }
+
+    /// A phone call or a crash of the media services can stop the session. This brings it back.
+    func restartIfStopped() async {
+        if isWanted, !session.isRunning { await start() }
+    }
+
+    /// How much of the largest crop the lens sees, or nil while the camera's optics are not known.
+    func scale(focalLength: Int, format: FilmFormat) -> Double? {
+        guard fieldOfView > 0 else { return nil }
+        return Lens.scale(focalLength: focalLength, format: format, fieldOfView: fieldOfView, sensorAspect: sensorAspect)
     }
 
     /// Turns the camera off, after the picture being taken is finished.
@@ -77,6 +94,8 @@ final class Camera: NSObject {
     /// Calls `receive` once, with nil if the picture failed.
     func take(_ receive: @escaping (Data?) -> Void) {
         guard state == .running, !isTaking else { return }
+        // Taking a picture while a phone call holds the camera would crash the app.
+        guard session.isRunning, output.connection(with: .video)?.isActive == true else { return receive(nil) }
         isTaking = true
         // The photo output only holds its delegate weakly, so this keeps the camera alive until the picture is done.
         self.receive = { data in

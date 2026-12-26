@@ -28,7 +28,7 @@ struct ShootView: View {
                 .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.filmBlack, lineWidth: 2))
                 .background(RoundedRectangle(cornerRadius: 16).fill(Color.filmBlack).offset(y: 6))
                 .shadow(color: .black.opacity(0.3), radius: 16, y: 16)
-                Text(note(roll)).font(.system(size: 13)).foregroundStyle(Color.mute).multilineTextAlignment(.center).frame(minHeight: 36)
+                Text(room.problem ?? "").font(.system(size: 13)).foregroundStyle(Color.mute).multilineTextAlignment(.center).frame(minHeight: 36)
                 Spacer(minLength: 0)
             }
             .padding(.horizontal, 12)
@@ -37,6 +37,12 @@ struct ShootView: View {
                 if needsCamera(roll) { await camera.start() } else { camera.stop() }
             }
             .onDisappear { camera.stop() }
+            .onReceive(NotificationCenter.default.publisher(for: AVCaptureSession.runtimeErrorNotification)) { _ in
+                Task { await camera.restartIfStopped() }
+            }
+            .onReceive(NotificationCenter.default.publisher(for: AVCaptureSession.interruptionEndedNotification)) { _ in
+                Task { await camera.restartIfStopped() }
+            }
             .onChange(of: picks) { load(picks) }
             .confirmationDialog("这卷还剩 \(roll.format.capacity - roll.shots.count) 张没拍，现在冲扫就不能再拍了。",
                                 isPresented: $confirming, titleVisibility: .visible) {
@@ -46,13 +52,6 @@ struct ShootView: View {
     }
 
     private func needsCamera(_ roll: Roll) -> Bool { phase == .active && !roll.isFull && !room.isBusy }
-
-    private func note(_ roll: Roll) -> String {
-        if let p = room.problem { return p }
-        if room.isDeveloping { return "冲扫的时候别关掉暗盒" }
-        if roll.isFull { return "拍完了，送去冲扫吧" }
-        return "冲扫之前看不到照片。没拍完可以先离开，卷会留着。"
-    }
 
     private func top(_ roll: Roll) -> some View {
         HStack {
@@ -84,11 +83,14 @@ struct ShootView: View {
             Color(hex: 0x070707)
             if room.isBusy {
                 RadialGradient(colors: [Color.warn.opacity(0.42), .clear], center: .center, startRadius: 0, endRadius: 220)
-                Text(room.progress ?? "").font(room.isDeveloping ? .display(32) : .system(size: 20, weight: .bold)).foregroundStyle(Color.cream).monospacedDigit()
+                Text(room.progress ?? "").font(.system(size: room.isDeveloping ? 28 : 20, weight: .bold)).foregroundStyle(Color.cream).monospacedDigit()
             } else {
                 switch camera.state {
                 case .running:
                     CameraPreview(session: camera.session) { camera.focus(at: $0) }.opacity(roll.isFull ? 0.25 : 1)
+                    if let scale = camera.scale(focalLength: roll.lens, format: roll.format) {
+                        FrameLines(lens: roll.lens, scale: scale) { room.setLens(Lens.next(after: roll.lens)) }
+                    }
                 case .denied:
                     VStack(spacing: 12) {
                         Text("没有相机权限").font(.system(size: 15, weight: .medium))
@@ -105,7 +107,6 @@ struct ShootView: View {
                     .disabled(roll.isFull)
                 case .idle: EmptyView()
                 }
-                RoundedRectangle(cornerRadius: 8).strokeBorder(.white.opacity(0.4), lineWidth: 1.5).padding(16).allowsHitTesting(false)
             }
             Color.filmBlack.opacity(blink ? 1 : 0).allowsHitTesting(false)
         }
@@ -131,7 +132,7 @@ struct ShootView: View {
             .accessibilityLabel("快门")
             Spacer()
             Button { roll.isFull ? develop() : (confirming = true) } label: {
-                Text("冲扫").font(.display(22)).foregroundStyle(Color.filmBlack).frame(width: 74, height: 44)
+                Text("冲扫").font(.system(size: 18, weight: .bold)).foregroundStyle(Color.filmBlack).frame(width: 74, height: 44)
                     .background(roll.isFull ? sleeve : .cream, in: RoundedRectangle(cornerRadius: 4))
             }
             .buttonStyle(ShutterStyle())
@@ -141,7 +142,8 @@ struct ShootView: View {
     }
 
     private func shoot() {
-        guard let id = room.roll?.id else { return }
+        guard let roll = room.roll else { return }
+        let scale = camera.scale(focalLength: roll.lens, format: roll.format)
         UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
         blink = true
         camera.take { data in
@@ -149,7 +151,7 @@ struct ShootView: View {
                 room.problem = "这一张没拍成，再按一次快门"
                 return
             }
-            withAnimation { room.addShot(data, to: id) }
+            withAnimation { room.addShot(data, to: roll.id, scale: scale) }
             withAnimation(.easeInOut(duration: 0.35)) { wheel += 1 }
         }
         Task { try? await Task.sleep(for: .milliseconds(110)); withAnimation(.easeOut(duration: 0.12)) { blink = false } }
@@ -171,6 +173,39 @@ struct ShootView: View {
                 if let data = try? await item.loadTransferable(type: Data.self) { room.addShot(data, to: id) }
             }
         }
+    }
+}
+
+/// Shows what will be on the picture. A tap on the focal length changes the lens.
+struct FrameLines: View {
+    var lens: Int
+    /// The size of the frame relative to the finder.
+    var scale: Double
+    var changeLens: () -> Void
+
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width * scale, h = g.size.height * scale
+            let frame = CGRect(x: (g.size.width - w) / 2, y: (g.size.height - h) / 2, width: w, height: h).insetBy(dx: 1, dy: 1)
+            Path { p in
+                p.addRect(CGRect(origin: .zero, size: g.size))
+                p.addRect(frame)
+            }
+            .fill(.black.opacity(0.5), style: FillStyle(eoFill: true)).allowsHitTesting(false)
+            Path(frame).stroke(.white.opacity(0.9), lineWidth: 1.5).allowsHitTesting(false)
+            Button(action: changeLens) {
+                Text("\(lens) mm").font(.latin(14, heavy: true)).foregroundStyle(.white)
+                    .padding(.horizontal, 10).padding(.vertical, 5)
+                    .background(Color.filmBlack.opacity(0.85), in: Capsule())
+                    .frame(width: 88, height: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .position(x: g.size.width / 2, y: min(frame.maxY, g.size.height - 24))      // stays inside the finder
+            .accessibilityLabel("焦距 \(lens) 毫米")
+            .accessibilityHint("换下一个焦距")
+        }
+        .animation(.easeOut(duration: 0.18), value: scale)
+        .sensoryFeedback(.selection, trigger: lens)
     }
 }
 

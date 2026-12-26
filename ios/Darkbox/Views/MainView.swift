@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 /// What a sheet shows.
 enum Sheet: String, Identifiable {
-    case rolls, newNegative, loadCamera, about
+    case rolls, newNegative, loadFilm, about
     var id: String { rawValue }
 }
 
@@ -52,10 +52,9 @@ struct MainView: View {
         .sheet(item: $sheet, onDismiss: { afterSheet?(); afterSheet = nil }) { shown in
             switch shown {
             case .rolls:
-                RollsSheet(open: { next in closeSheet { sheet = next } },
-                           importRoll: { closeSheet { startImport(intoNewRoll: true) } })
+                RollsSheet(open: { next in closeSheet { sheet = next } })
             case .newNegative: NewNegativeSheet()
-            case .loadCamera: LoadCameraSheet()
+            case .loadFilm: LoadFilmSheet(last: room.settings.lastFilm, importPictures: { closeSheet { startImport(intoNewRoll: true) } })
             case .about: AboutView()
             }
         }

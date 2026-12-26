@@ -8,6 +8,23 @@ struct FilmStock: Codable, Identifiable {
     var short: String {
         name.split(separator: " ").dropFirst().joined(separator: " ").replacingOccurrences(of: "Vision3 ", with: "")
     }
+    var brand: String { String(name.prefix { $0 != " " }) }
+
+    enum Use: CaseIterable { case everyday, portrait, landscape, cinema }
+
+    /// What the film is mostly bought for.
+    var use: Use {
+        if id.contains("vision3") || id.contains("verita") { return .cinema }
+        if id.contains("portra") || id.contains("pro_400h") { return .portrait }
+        return !isNegative || id.contains("ektar") ? .landscape : .everyday
+    }
+
+    /// Cinema film is printed on cinema stock, everything else on Portra Endura. Reversal film needs no paper.
+    var defaultPaper: String { use == .cinema ? "kodak_2383" : "kodak_portra_endura" }
+
+    /// Portra 800 can be developed longer. Each push is a film of its own in the data.
+    static let pushes = ["kodak_portra_800", "kodak_portra_800_push1", "kodak_portra_800_push2"]
+    var push: Int? { Self.pushes.firstIndex(of: id) }
 }
 
 struct PrintPaper: Codable, Identifiable {
@@ -36,8 +53,10 @@ struct FilmCatalog: Codable {
 
     func film(_ id: String) -> FilmStock { films.first { $0.id == id } ?? films[0] }
     func paper(_ id: String) -> PrintPaper { papers.first { $0.id == id } ?? papers[0] }
-    var negatives: [FilmStock] { films.filter(\.isNegative) }
-    var reversals: [FilmStock] { films.filter { !$0.isNegative } }
+    /// One box per film to choose from, sorted by use. Pushes are a setting on the box.
+    var boxes: [FilmStock] {
+        FilmStock.Use.allCases.flatMap { use in films.filter { $0.use == use && ($0.push ?? 0) == 0 } }
+    }
 }
 
 enum FilmFormat: String, Codable, CaseIterable, Hashable {
@@ -54,6 +73,12 @@ struct Simulation: Codable, Equatable {
     var film: String
     var paper: String
     var exposure = defaultExposure
+
+    init(film: String, paper: String? = nil, exposure: Double = defaultExposure) {
+        self.film = film
+        self.paper = paper ?? FilmCatalog.shared.film(film).defaultPaper
+        self.exposure = exposure
+    }
 }
 
 struct Roll: Codable, Identifiable, Equatable {
@@ -69,17 +94,45 @@ struct Roll: Codable, Identifiable, Equatable {
     var format: FilmFormat = .f135
     /// Exposed but undeveloped pictures, as file names. Empty once the roll is developed.
     var shots: [String] = []
+    /// How much of the camera's picture belongs to each shot, by file name. Shots that are not listed use all of it.
+    var shotScales: [String: Double]?
+    var focalLength: Int?
     var isDeveloped = true
     var lastFrame: UUID?
 
     var workspace: Workspace { kind == .negative ? .negative : .digital }
+    /// What the finder shows, in millimetres on 135 film.
+    var lens: Int { focalLength ?? Lens.standard }
     var isFull: Bool { shots.count >= format.capacity }
+    /// Loaded, but nothing was ever shot on it.
+    var isUnused: Bool { kind == .shot && !isDeveloped && shots.isEmpty }
+}
+
+/// The file name of an exposed picture says where it belongs, so that it finds its way back even without the library.
+struct ShotName {
+    var roll: UUID
+    var format: FilmFormat
+
+    init(roll: UUID, format: FilmFormat) {
+        self.roll = roll
+        self.format = format
+    }
+
+    /// Nil for files from versions that did not name them like this.
+    init?(file: String) {
+        let parts = file.split(separator: "_").map(String.init)
+        guard parts.count == 3, let roll = UUID(uuidString: parts[0]), let format = FilmFormat(rawValue: parts[1]) else { return nil }
+        self.init(roll: roll, format: format)
+    }
+
+    func newFile() -> String { "\(roll.uuidString)_\(format.rawValue)_\(UUID().uuidString).jpg" }
 }
 
 /// Shooting and film simulation come first; converting negatives is the second side.
 enum Workspace: String, Codable, CaseIterable { case digital, negative }
 
 struct Frame: Codable, Identifiable, Equatable {
+    static let importedSuffix = ".img"
     var id = UUID()
     var roll: UUID
     var name: String
@@ -128,7 +181,6 @@ struct Settings: Codable, Equatable {
     var jpegLongEdge = 4096
     /// What a new camera roll or photo starts with.
     var lastFilm = "kodak_portra_400"
-    var lastPaper = "kodak_portra_endura"
 }
 
 /// Everything that is saved, in one file. Libraries of released versions must stay readable: give new fields an

@@ -11,6 +11,9 @@ struct DarkboxApp: App {
             MainView()
                 .environment(room)
                 .environment(exporter)
+                .onReceive(NotificationCenter.default.publisher(for: UIApplication.didReceiveMemoryWarningNotification)) { _ in
+                    room.freeMemory()
+                }
                 .onChange(of: phase) { if phase == .active { room.start() } else { room.leave() } }
         }
     }

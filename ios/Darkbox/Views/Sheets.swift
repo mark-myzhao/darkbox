@@ -3,23 +3,15 @@ import SwiftUI
 /// All rolls on this side, and the ways to start a new one.
 struct RollsSheet: View {
     @Environment(Darkroom.self) private var room
+    @Environment(Exporter.self) private var exporter
     @Environment(\.dismiss) private var dismiss
     var open: (Sheet) -> Void
-    var importRoll: () -> Void
     @State private var deleting: Roll?
 
     var body: some View {
         ScrollView {
             VStack(spacing: 10) {
-                HStack(spacing: 10) {
-                    if room.workspace == .negative {
-                        add("新的一卷", colour: Sleeve.yellow) { open(.newNegative) }
-                    } else {
-                        add("拍一卷", colour: Sleeve.color(room.settings.lastFilm)) { open(.loadCamera) }
-                        add("导入一卷", colour: .cream, action: importRoll)
-                    }
-                }
-                .padding(.bottom, 8)
+                newRoll.padding(.bottom, 8)
                 ForEach(room.rollsHere.reversed()) { row($0) }
             }
             .padding(16).padding(.top, 14)
@@ -41,14 +33,15 @@ struct RollsSheet: View {
         return "删掉「\(roll.name)」？这 \(count) 张照片只存在暗盒里，删掉后找不回来。"
     }
 
-    private func add(_ title: String, colour: Color, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
+    private var newRoll: some View {
+        let isNegative = room.workspace == .negative
+        return Button { open(isNegative ? .newNegative : .loadFilm) } label: {
             HStack(spacing: 8) {
                 Image(systemName: "plus").font(.system(size: 15, weight: .bold))
-                Text(title).font(.system(size: 16, weight: .bold))
+                Text("新卷").font(.system(size: 16, weight: .bold))
             }
         }
-        .buttonStyle(KeyStyle(fill: colour, height: 52))
+        .buttonStyle(KeyStyle(fill: isNegative ? Sleeve.yellow : Sleeve.color(room.settings.lastFilm), height: 52))
     }
 
     private func row(_ r: Roll) -> some View {
@@ -74,6 +67,7 @@ struct RollsSheet: View {
                     .frame(width: 48, height: 54).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .disabled(room.isBusy || exporter.isRunning)
             .accessibilityLabel("删除\(r.name)")
         }
         .background(Color.card)
@@ -103,67 +97,6 @@ struct NewNegativeSheet: View {
         .background(Color.paper)
         .presentationDetents([.height(236)])
         .presentationDragIndicator(.visible)
-    }
-}
-
-/// Choosing the film for a camera roll. It cannot be changed afterwards, like real film.
-struct LoadCameraSheet: View {
-    @Environment(Darkroom.self) private var room
-    @Environment(\.dismiss) private var dismiss
-    @State private var film = ""
-    @State private var paper = ""
-    @State private var format = FilmFormat.f135
-    private let catalog = FilmCatalog.shared
-
-    var body: some View {
-        VStack(spacing: 0) {
-            FilmBox(film: catalog.film(film), paper: catalog.paper(paper), format: format)
-                .padding(EdgeInsets(top: 28, leading: 16, bottom: 16, trailing: 16))
-            ScrollView {
-                VStack(alignment: .leading, spacing: 10) {
-                    group("负片", catalog.negatives)
-                    group("反转片", catalog.reversals)
-                }
-                .padding(.horizontal, 16).padding(.bottom, 12)
-            }
-            VStack(spacing: 12) {
-                if catalog.film(film).isNegative {
-                    HStack(alignment: .top, spacing: 12) {
-                        Text("相纸").font(.system(size: 15, weight: .medium)).frame(width: 46, height: 38, alignment: .leading)
-                        PaperKeys(selection: paper) { paper = $0 }
-                    }
-                }
-                LabeledRow(title: "画幅") { Segments(options: [(.f135, "135 · 36 张"), (.f120, "120 · 12 张")], selection: $format) }
-                Button("装卷") { room.loadCamera(film: film, paper: paper, format: format); dismiss() }.buttonStyle(PrimaryStyle())
-            }
-            .padding(16)
-            .overlay(alignment: .top) { Rectangle().fill(Color.rule).frame(height: 1) }
-        }
-        .foregroundStyle(Color.ink)
-        .background(Color.paper)
-        .presentationDragIndicator(.visible)
-        .onAppear { film = room.settings.lastFilm; paper = room.settings.lastPaper }
-        .sensoryFeedback(.selection, trigger: film)
-    }
-
-    @ViewBuilder private func group(_ title: String, _ films: [FilmStock]) -> some View {
-        Text(title).font(.system(size: 13)).foregroundStyle(Color.mute)
-        LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 7), count: 3), spacing: 8) {
-            ForEach(films) { f in
-                let on = f.id == film
-                Button { film = f.id } label: {
-                    HStack(spacing: 7) {
-                        Rectangle().fill(on ? Color.filmBlack.opacity(0.25) : Sleeve.color(f.id)).frame(width: 9)
-                        Text(f.short).font(.box(14)).lineLimit(1).minimumScaleFactor(0.75)
-                        Spacer(minLength: 0)
-                    }
-                    .frame(height: 38).clipShape(RoundedRectangle(cornerRadius: 3)).padding(2)
-                }
-                .buttonStyle(KeyStyle(fill: on ? Sleeve.color(f.id) : nil, height: 42))
-                .accessibilityLabel(f.name)
-                .accessibilityAddTraits(on ? .isSelected : [])
-            }
-        }
     }
 }
 

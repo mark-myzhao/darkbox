@@ -15,13 +15,13 @@ enum DebugScene {
             room.playback.scrub(to: 1)
         }
         func shoot(_ count: Int, format: FilmFormat) {
-            room.loadCamera(film: "kodak_ektar_100", paper: "kodak_portra_endura", format: format)
+            room.loadCamera(film: "kodak_ektar_100", format: format)
             guard let roll = room.roll, let photo = picture("photo") else { return }
             for _ in 0..<count { room.addShot(photo, to: roll.id) }
         }
 
         switch scene {
-        case "load": return .loadCamera
+        case "load": return .loadFilm
         case "about": return .about
         case "shoot": shoot(3, format: .f135)
         case "ready": shoot(12, format: .f120)
