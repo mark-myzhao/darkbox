@@ -1872,8 +1872,30 @@ body[data-state="empty"] .empty { border: 0; }
 /* Photo screen on phones: a little less for the picture block, more for the controls below it */
 @media (max-width: 999px) and (orientation: portrait) { .print { height: 29vh; } .stage-names { margin-top: -10px; } .stage-names button { height: 34px; } }
 /* Format switch on the loading sheet's title row */
-#nr #nrf { position: absolute; top: 14px; right: 60px; width: 124px; margin: 0; }
-#nr #nrf button { height: 34px; min-height: 0; font: 700 13px/34px var(--f-text); letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+#nr #nrfm { position: absolute; top: 14px; right: 60px; width: 124px; margin: 0; }
+#nr #nrfm button { height: 34px; min-height: 0; font: 700 13px/34px var(--f-text); letter-spacing: .04em; font-variant-numeric: tabular-nums; }
+/* Format switch: the chosen key is a raised paper key with ink text in both themes */
+#nr #nrfm button { color: var(--sheet-mute); }
+#nr #nrfm button[aria-checked="true"] { background: var(--sheet-hi); color: var(--sheet-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 0 0 1px var(--sheet-rule), 0 1px 2px rgba(0, 0, 0, .25); }
+#nr #nrfm button:disabled { opacity: .38; }
+/* 120 roll film comes in its own carton: long and slim, square in section. Same board, ink and light as the 135 carton */
+.ctn, .ct-front, .ct-lid, .ct-end, .ct-shade, .ctn::after { transition: width .28s cubic-bezier(.2, .8, .3, 1), height .28s cubic-bezier(.2, .8, .3, 1), left .28s cubic-bezier(.2, .8, .3, 1), bottom .28s cubic-bezier(.2, .8, .3, 1); }
+#nr .slide { display: flex; align-items: flex-end; }
+.ctn.f120 { --fw: 258px; --fh: 100px; --dx: 50px; --dy: 27.8px; }
+.ctn.f120 .ct-top { top: 8px; }
+.ctn.f120 .ct-name { top: 27px; display: flex; align-items: baseline; gap: 8px; }
+.ctn.f120 .ct-name b { font-size: 36px; line-height: 38px; }
+.ctn.f120 .ct-name i { font-size: 33px; line-height: 38px; }
+.ctn.f120 .ct-name.l1 b { font-size: 34px; } .ctn.f120 .ct-name.l2 b { font-size: 29px; } .ctn.f120 .ct-name.l2 i { font-size: 27px; }
+.ctn.f120 .ct-band { height: 26px; }
+.ctn.f120 .ct-bar { height: 16px; }
+.ctn.f120 .ct-notch { top: 36px; }
+.ctn.f120 .ct-end { padding-bottom: 0; }
+.ctn.f120 .ct-end b { font-size: 30px; line-height: 28px; }
+.ctn.f120 .ct-emb { display: none; }
+.ctn.f120 .ct-push { right: 34px; top: 3px; bottom: auto; height: 26px; }
+.ctn.f120 .ct-pushset button { width: 24px; height: 24px; }
+@media (prefers-reduced-motion: reduce) { .ctn, .ct-front, .ct-lid, .ct-end, .ct-shade, .ctn::after { transition: none; } }
 /*CRAFT2-END*/
 </style>
 </head>
@@ -2181,7 +2203,7 @@ body[data-state="empty"] .empty { border: 0; }
   <h2 class="dlg-t" id="nrt">装卷</h2>
   <button class="dlg-x" type="button" id="nrx" aria-label="取消"></button>
   <div id="nrs">
-    <div class="seg" role="radiogroup" aria-label="画幅" id="nrf"><button type="button" role="radio" aria-checked="true" data-v="135">135</button><button type="button" role="radio" aria-checked="false" data-v="120">120</button></div>
+    <div class="seg" role="radiogroup" aria-label="画幅" id="nrfm"><button type="button" role="radio" aria-checked="true" data-v="135">135</button><button type="button" role="radio" aria-checked="false" data-v="120">120</button></div>
     <div class="kinds" role="group" aria-label="类型" id="nrk"></div>
     <div class="car" role="group" aria-label="胶卷" id="nrc"></div>
     <div class="scale" aria-hidden="true" id="nrsc"></div>
@@ -2426,7 +2448,7 @@ function carton(id,fmt){const m=FM(id),neg=m.type==='neg',nm=TWO[id]||[m.name.re
     iso=+(/(\d+)\D*$/.exec(nm[1])||[0,100])[1],din=Math.round(10*Math.log10(iso))+1,tung=/\dT$/i.test(nm[1]),
     proc=/kodachrome/.test(id)?'K-14':!neg?'E-6':CINE(id)?'ECN-2':'C-41',kind=neg?(CINE(id)?'电影负片':'彩色负片'):'彩色反转片',cap=fmt==='135'?36:12,
     pu=FM(id+'_push1')?[0,1,2].filter(n=>!n||FM(id+'_push'+n)):null,h=hash(id),lot=String(1000+h%9000),exp=String(1+h%12).padStart(2,'0')+'/'+(2028+(h>>>8)%2);
-  return '<div class="ctn" style="--c:'+SLEEVE(id)+'"><i class="ct-shade"></i>'+
+  return '<div class="ctn'+(fmt==='120'?' f120':'')+'" style="--c:'+SLEEVE(id)+'"><i class="ct-shade"></i>'+
     '<div class="ct-lid" aria-hidden="true"><span class="ct-lidname">'+t+' '+nm[1]+'</span><span class="ct-reg"></span><span class="ct-cmyk"><i></i><i></i><i></i><i></i></span></div>'+
     '<button class="ct-end" type="button" aria-label="画幅 '+fmt+'，'+cap+' 张"><span class="ct-endin"><i class="ct-fmt">'+fmt+'</i><b>'+cap+'</b><i class="ct-exp">EXP</i></span><span class="ct-emb" aria-hidden="true">'+exp+'<br>'+lot+'</span></button>'+
     '<div class="ct-front"><span class="ct-top"><i>ISO '+iso+'/'+din+'°</i><svg class="ct-bal" viewBox="0 0 16 16" role="img" aria-label="'+(tung?'灯光型':'日光型')+'">'+
@@ -2445,10 +2467,10 @@ const F120=new Set(['kodak_gold_200','kodak_portra_160','kodak_portra_400','koda
   has120=id=>F120.has(baseOf(id)),fmtFor=id=>NR.fmt==='120'&&has120(id)?'120':'135';
 // Format is chosen on the 135 | 120 switch beside the title; the box end shows it and flips it too.
 // NR.fmt is what the person asked for; a 135-only film keeps showing 135 and the 120 key is off while it is in front.
-function nrFmt(f){if(f===NR.fmt||(f==='120'&&!has120(NR.film)))return;NR.fmt=f;setSeg('nrf',f);const cap=f==='135'?36:12;
-  for(const s of slides()){if(!has120(s.dataset.v))continue;const p=s.querySelector('.ct-end');p.setAttribute('aria-label','画幅 '+f+'，'+cap+' 张');p.querySelector('b').textContent=cap;p.querySelector('.ct-fmt').textContent=f;p.classList.remove('flip');void p.offsetWidth;p.classList.add('flip')}}
-seg('nrf',nrFmt);
-function nrSet(i){i=Math.max(0,Math.min(NR.ids.length-1,i));NR.i=i;const id=NR.ids[i];NR.film=pushId(id,NR.push);$('nr').style.setProperty('--c',SLEEVE(id));setSeg('nrf',fmtFor(id));$('nrf').lastElementChild.disabled=!has120(id);
+function nrFmt(f){if(f===NR.fmt||(f==='120'&&!has120(NR.film)))return;NR.fmt=f;setSeg('nrfm',f);const cap=f==='135'?36:12;
+  for(const s of slides()){if(!has120(s.dataset.v))continue;const p=s.querySelector('.ct-end');s.querySelector('.ctn').classList.toggle('f120',f==='120');p.setAttribute('aria-label','画幅 '+f+'，'+cap+' 张');p.querySelector('b').textContent=cap;p.querySelector('.ct-fmt').textContent=f;p.classList.remove('flip');void p.offsetWidth;p.classList.add('flip')}}
+seg('nrfm',nrFmt);
+function nrSet(i){i=Math.max(0,Math.min(NR.ids.length-1,i));NR.i=i;const id=NR.ids[i];NR.film=pushId(id,NR.push);$('nr').style.setProperty('--c',SLEEVE(id));setSeg('nrfm',fmtFor(id));$('nrfm').lastElementChild.disabled=!has120(id);
   slides().forEach((s,q)=>{s.inert=q!==i;q===i?s.setAttribute('aria-current','true'):s.removeAttribute('aria-current')});
   for(const b of $('nrk').children){const on=NR.kinds[+b.dataset.i]===NR.kinds[i];on?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current')}
   [...$('nrsc').children].forEach((t,q)=>t.classList.toggle('on',q===i))}
