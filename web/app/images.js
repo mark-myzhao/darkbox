@@ -284,9 +284,16 @@
     painting = false;
   }
 
-  // Loads full-size textures for an export; the returned function drops them again.
+  // Loads full-size textures for an export or the large view; the returned function drops them
+  // again. Only one user at a time, which also bounds the memory: others wait for their turn.
+  let fullSizeFree = Promise.resolve();
   async function useFullSize(frame) {
     const images = imagesOf(frame).filter(image => image.previewWidth < image.width);
+    const turn = fullSizeFree;
+    let endTurn;
+    fullSizeFree = new Promise(resolve => { endTurn = resolve; });
+    const drop = () => { images.forEach(deleteFull); endTurn(); };
+    await turn;
     try {
       for (const image of images) {
         const loaded = await engine[image.loader](await Darkbox.read(image.original));
@@ -294,10 +301,10 @@
         image.full = loaded.tex;
       }
     } catch (error) {
-      images.forEach(deleteFull);
+      drop();
       throw error;
     }
-    return () => images.forEach(deleteFull);
+    return drop;
   }
 
   Object.assign(Darkbox, { IOS, isReady, frameFields, paintLater, useFullSize, usePage: bridge => { page = bridge; } });

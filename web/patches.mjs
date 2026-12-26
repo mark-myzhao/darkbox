@@ -69,7 +69,7 @@ export const patches = [
   {
     name: 'prepare a frame before selecting it',
     find: 'function sel(i){if(i<0||i>=F.length)return;',
-    replace: 'function sel(i){if(i<0||i>=F.length)return;{const x=F[i];if(!Darkbox.canSelect(x,()=>sel(F.indexOf(x))))return}'
+    replace: 'function sel(i){if(i<0||i>=F.length)return;{const x=F[i];if(!Darkbox.canSelect(x,()=>{sel(F.indexOf(x));if(big.open)bigShow()}))return}'
   },
   {
     name: 'export photos at full size',
@@ -80,6 +80,26 @@ export const patches = [
     name: 'export videos at full size',
     find: 'const b=await video();if(cancelled)',
     replace: "const b=await atFullSize(video).catch(e=>{console.error(e)});if(cancelled)"
+  },
+  // The large view shows the preview at once and swaps in the full picture when it is ready,
+  // unless another frame has been opened by then.
+  {
+    name: 'draw the large view',
+    find: 'const bo=bord(),[w,h]=E.outSize(x,bo,2400);',
+    through: "bigi.src=burl;bz=1;bx=by=0;bset(false)}",
+    replace: `const show=async()=>{
+    const bo=bord(),[w,h]=E.outSize(x,bo,2400);E.setOrig(0);E.draw(x,1,w,h,false,bo);
+    const bl=await new Promise(r=>cv.toBlob(r,'image/jpeg',.92));draw();if(q!==bseq||!bl)return;
+    if(burl)URL.revokeObjectURL(burl);burl=URL.createObjectURL(bl);bigi.src=burl};
+  bz=1;bx=by=0;await show();bset(false);
+  await new Promise(r=>setTimeout(r,250));if(q!==bseq)return;
+  const release=await Darkbox.useFullSize(x).catch(console.error);if(!release)return;
+  try{if(q===bseq)await show()}finally{release()}}`
+  },
+  {
+    name: 'wait for a frame that is not prepared yet in the large view',
+    find: 'sel(j);bigShow();return true}',
+    replace: 'sel(j);if(cur===j)bigShow();else{bx=by=0;bset(true)}return true}'
   },
   {
     name: 'read stored shots',

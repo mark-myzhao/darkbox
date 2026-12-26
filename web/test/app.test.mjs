@@ -365,21 +365,60 @@ test('a long press selects nothing', async t => {
   assert.deepEqual(await page.evaluate(() => ['shut', 'shfilm', 'bl'].map(id => getComputedStyle(document.getElementById(id)).userSelect)), ['none', 'none', 'text']);
 });
 
+// Runs in the page: how well one-pixel stripes survived.
+function measureStripes(picture) {
+  const canvas = document.createElement('canvas'), context = canvas.getContext('2d');
+  canvas.width = canvas.height = 100;
+  context.drawImage(picture, -1000, -1000);
+  const { data } = context.getImageData(0, 50, 100, 1);
+  let sum = 0;
+  for (let i = 4; i < data.length; i += 4) sum += Math.abs(data[i] - data[i - 4]);
+  return { width: picture.width, contrast: sum / 99 };
+}
+
+test('the large view shows full detail, and follows a swipe to a photo that is not loaded yet', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 1, { width: 2400, height: 1600, stripes: true });
+  await addPhotos(page, 1, { width: 1500, height: 1000 });
+  await page.evaluate(() => { __app.B.on = 'none'; __app.go(0, 1); });
+  await flush(page);
+  await relaunch(page);
+  await page.locator('#cv').tap();
+  const shows = width => page.waitForFunction(width => document.getElementById('bigi').naturalWidth === width, width, { timeout: 10000 });
+  const [first, second] = await page.evaluate(() => __app.F.map(frame => frame.image.width));
+  await page.waitForFunction(() => document.getElementById('bigi').naturalWidth > 0);
+  await page.evaluate(() => __app.bigGo(-1));
+  await shows(first);
+  await page.waitForFunction(measure => eval(measure)(document.getElementById('bigi')).contrast > 40, `(${measureStripes})`, { timeout: 10000 });
+  await page.evaluate(() => __app.bigGo(1));
+  await shows(second);
+  await page.locator('#bigx').tap();
+  assert.equal(await page.evaluate(() => document.getElementById('big').open), false);
+  assert.deepEqual(page.errors, []);
+});
+
+test('two uses of full-size pictures take turns', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 1, { width: 3000, height: 2000 });
+  assert.deepEqual(await page.evaluate(async () => {
+    const order = [], frame = __app.F[0];
+    const first = await Darkbox.useFullSize(frame);
+    const second = Darkbox.useFullSize(frame).then(release => { order.push('second'); return release; });
+    await new Promise(resolve => setTimeout(resolve, 300));
+    order.push('first done');
+    first();
+    (await second)();
+    return [...order, frame.image.full];
+  }), ['first done', 'second', null]);
+});
+
 test('exports JPG in full detail, and video', async t => {
   const page = await openApp(await newContext(t));
   await addPhotos(page, 2, { width: 3000, height: 2000, stripes: true });
   await page.evaluate(() => { __app.B.on = 'none'; });
   const [jpg] = await Promise.all([page.waitForEvent('download'), click(page, '#sj')]);
-  const { width, contrast } = await page.evaluate(async bytes => {
-    const picture = await createImageBitmap(new Blob([new Uint8Array(bytes)]));
-    const canvas = document.createElement('canvas'), context = canvas.getContext('2d');
-    canvas.width = canvas.height = 100;
-    context.drawImage(picture, -1000, -1000);
-    const { data } = context.getImageData(0, 50, 100, 1);
-    let sum = 0;
-    for (let i = 4; i < data.length; i += 4) sum += Math.abs(data[i] - data[i - 4]);
-    return { width: picture.width, contrast: sum / 99 };
-  }, [...readFileSync(await jpg.path())]);
+  const { width, contrast } = await page.evaluate(async ([bytes, measure]) =>
+    eval(measure)(await createImageBitmap(new Blob([new Uint8Array(bytes)]))), [[...readFileSync(await jpg.path())], `(${measureStripes})`]);
   assert.equal(width, 3000);
   assert.ok(contrast > 40, `one-pixel stripes have a contrast of only ${contrast}`);
   await click(page, '#vres [data-v="1440"]');
