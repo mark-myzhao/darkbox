@@ -9,8 +9,8 @@ if (navigator.serviceWorker) {
     if (!document.hidden) registered.then(registration => registration.update()).catch(() => {});
   });
 
-  // The page on screen then still is the previous version. Replace it at once if nobody has used
-  // it and no other window has the library open; otherwise offer to.
+  // After an update, the page on screen is still the previous version. Replace it at once if nobody
+  // has used it and no other window has the library open; otherwise offer to.
   let installed = !!serviceWorker.controller;
   serviceWorker.addEventListener('controllerchange', async () => {
     if (!installed) return installed = true;

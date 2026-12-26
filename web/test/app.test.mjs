@@ -243,6 +243,7 @@ for (const { name, camera, format, ratio, lens = 50 } of [
   await page.waitForFunction(() => __app.rolls[0].shots.length === 1);
   // The gradient tells which part of the camera picture each corner shows.
   const [shown, shot] = await page.evaluate(async () => {
+    for (let i = 0; i < 2; i++) await new Promise(requestAnimationFrame);   // the finder follows the lens within a frame
     const corners = (source, width, height) => {
       const context = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d');
       context.drawImage(source, 0, 0);
