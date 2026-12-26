@@ -1871,6 +1871,9 @@ body[data-state="empty"] .empty { border: 0; }
 .nsl-sleeve::after { content: ""; position: absolute; right: 0; top: 0; bottom: 0; width: 34px; background: linear-gradient(90deg, transparent, rgba(160, 80, 30, .16)); }
 /* Photo screen on phones: a little less for the picture block, more for the controls below it */
 @media (max-width: 999px) and (orientation: portrait) { .print { height: 29vh; } .stage-names { margin-top: -10px; } .stage-names button { height: 34px; } }
+/* Format switch on the loading sheet's title row */
+#nr #nrf { position: absolute; top: 14px; right: 60px; width: 124px; margin: 0; }
+#nr #nrf button { height: 34px; min-height: 0; font: 700 13px/34px var(--f-text); letter-spacing: .04em; font-variant-numeric: tabular-nums; }
 /*CRAFT2-END*/
 </style>
 </head>
@@ -2177,11 +2180,8 @@ body[data-state="empty"] .empty { border: 0; }
 <dialog id="nr" class="dlg sheet" aria-labelledby="nrt" tabindex="-1">
   <h2 class="dlg-t" id="nrt">装卷</h2>
   <button class="dlg-x" type="button" id="nrx" aria-label="取消"></button>
-  <div class="seg" role="radiogroup" aria-label="胶卷" id="nrn">
-    <button type="button" role="radio" aria-checked="true" data-v="gold">Gold 200</button>
-    <button type="button" role="radio" aria-checked="false" data-v="roll">其他胶卷</button>
-  </div>
   <div id="nrs">
+    <div class="seg" role="radiogroup" aria-label="画幅" id="nrf"><button type="button" role="radio" aria-checked="true" data-v="135">135</button><button type="button" role="radio" aria-checked="false" data-v="120">120</button></div>
     <div class="kinds" role="group" aria-label="类型" id="nrk"></div>
     <div class="car" role="group" aria-label="胶卷" id="nrc"></div>
     <div class="scale" aria-hidden="true" id="nrsc"></div>
@@ -2354,10 +2354,8 @@ async function addFiles(fs,mode){fs=fs.filter(b=>/^image\//.test(b.type)||/\.(jp
 async function addNegs(fs,mode){stop();const L=[];let n=0;body.dataset.state='work';
   for(const b of fs){msg('正在分析 '+(++n)+'/'+fs.length,'busy');try{L.push({b,im:await E.load(b)})}catch(_){msg('打不开 '+b.name,'warn');await new Promise(r=>setTimeout(r,1800))}}
   if(!L.length){ui();draw();return}
-  if(mode==='auto'&&LM&&!L.some(o=>o.im.negScore>0)){for(const o of L)E.free(o.im);loads--;try{return await addPhotos(L.map(o=>o.b))}finally{loads++}}
-  let negs=L.filter(o=>o.im.negScore>0);if(L.length===1)negs=L;else if(!negs.length)negs=[...L].sort((a,b)=>b.im.ring-a.im.ring).slice(0,Math.ceil(L.length/2));   // Adding several at once: each negative becomes a frame, the rest are matched as reference prints
-  if(F.some(x=>x.demo&&x.roll===rollFor('neg').id))newRoll('neg');const ids=[];for(const o of negs)ids.push(await add(o.b,nameOf(o.b),false,0,o.im));solve();
-  for(const o of L)if(!negs.includes(o)){E.free(o.im);msg('正在对齐成片','busy');let R;try{R=await E.loadRef(o.b)}catch(_){msg('打不开 '+o.b.name,'warn');continue}let bi=-1,ba={score:-9};for(const i of ids){const A=E.align(F[i],R);if(A.score>ba.score){ba=A;bi=i}}attach(F[bi],R,o.b,ba)}
+  // Every picture added on the negative side becomes a frame; a reference print is only added with the print button
+  if(F.some(x=>x.demo&&x.roll===rollFor('neg').id))newRoll('neg');const ids=[];for(const o of L)ids.push(await add(o.b,nameOf(o.b),false,0,o.im));solve();
   F.forEach((_,i)=>thumb(i));setTab('look');sel(ids[0]);T=START();play()}
 $('own-add').onclick=()=>$('reff').click();
 $('reff').onchange=async e=>{const b=e.target.files[0];e.target.value='';if(!b||!f())return;stop();msg('正在对齐成片','busy');try{await setRef(f(),b);thumb(cur);ui();T=START();play()}catch(_){msg('打不开这张成片','warn')}};
@@ -2365,7 +2363,7 @@ $('refc').onclick=()=>{const x=f();if(!x.ref)return;x.ref.on=!x.ref.on;thumb(cur
 $('refx').onclick=()=>{stop();dropRef(f());thumb(cur);ui();T=1;draw()};
 $('refs').onclick=async()=>{const x=f();if(!x.ref||!x.blob)return;stop();const nb=x.ref.blob,pb=x.blob;msg('正在对调','busy');try{const im=await E.load(nb);dropUrl(x);E.free(x);Object.assign(x,im,{blob:nb,ref:null,_b:null,rot:0,rot0:0,flip:false,base:null,gray:null});solve();await setRef(x,pb);thumb(cur);ui();T=START();play()}catch(_){msg('对调失败','warn')}};
 // In the digital workspace everything dropped in is a photo and goes to the current import roll; in the negative workspace we look for the mask
-const imode=()=>mode==='digital'?'photo':'auto';
+const imode=()=>mode==='digital'?'photo':'neg';
 $('addb').onclick=$('pickb').onclick=()=>{newImp=false;$('file').click()};
 $('file').onchange=e=>{const fs=[...e.target.files];e.target.value='';addFiles(fs,imode())};$('file').addEventListener('cancel',()=>{newImp=false});
 // When auto-detection is wrong, tapping the other half of the workspace switch moves this frame over
@@ -2440,8 +2438,17 @@ function carton(id,fmt){const m=FM(id),neg=m.type==='neg',nm=TWO[id]||[m.name.re
 const NR={kind:'shoot',fmt:'135',film:'',stock:'roll',i:0,push:0,ids:[]},car=$('nrc'),slides=()=>[...car.children],calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 function nrBuild(){const all=[...new Set(LM.films.map(m=>baseOf(m.id)))].filter(FM),K=KINDS.map(([n,l])=>[n,l.filter(id=>all.includes(id))]);K[0][1].push(...all.filter(id=>!K.some(k=>k[1].includes(id))));
   NR.ids=[];NR.kinds=[];let h='',sc='';K.forEach(([n,l],k)=>{if(!l.length)return;h+='<button type="button" data-i="'+NR.ids.length+'">'+n+'</button>';l.forEach((id,q)=>{NR.ids.push(id);NR.kinds.push(k);sc+='<i'+(q?'':' class="g"')+' style="--c:'+SLEEVE(id)+'"></i>'})});
-  $('nrk').innerHTML=h;$('nrsc').innerHTML=sc;car.innerHTML=NR.ids.map(id=>'<div class="slide" role="group" aria-label="'+FM(id).name+'" data-v="'+id+'">'+carton(id,NR.fmt)+'</div>').join('')}
-function nrSet(i){i=Math.max(0,Math.min(NR.ids.length-1,i));NR.i=i;const id=NR.ids[i];NR.film=pushId(id,NR.push);$('nr').style.setProperty('--c',SLEEVE(id));
+  $('nrk').innerHTML=h;$('nrsc').innerHTML=sc;car.innerHTML=NR.ids.map(id=>'<div class="slide" role="group" aria-label="'+FM(id).name+'" data-v="'+id+'">'+carton(id,fmtFor(id))+'</div>').join('')}
+// Films that were really sold as 120 roll film (maker's data; discontinued ones count). The rest are 135 only:
+// UltraMax 400 and C200 never came in 120, Vision3 and Verita are motion picture stocks (65mm, 35mm, 16mm).
+const F120=new Set(['kodak_gold_200','kodak_portra_160','kodak_portra_400','kodak_portra_800','kodak_ektar_100','fujifilm_xtra_400','fujifilm_pro_400h','fujifilm_provia_100f','fujifilm_velvia_100','kodak_ektachrome_100','kodak_kodachrome_64']),
+  has120=id=>F120.has(baseOf(id)),fmtFor=id=>NR.fmt==='120'&&has120(id)?'120':'135';
+// Format is chosen on the 135 | 120 switch beside the title; the box end shows it and flips it too.
+// NR.fmt is what the person asked for; a 135-only film keeps showing 135 and the 120 key is off while it is in front.
+function nrFmt(f){if(f===NR.fmt||(f==='120'&&!has120(NR.film)))return;NR.fmt=f;setSeg('nrf',f);const cap=f==='135'?36:12;
+  for(const s of slides()){if(!has120(s.dataset.v))continue;const p=s.querySelector('.ct-end');p.setAttribute('aria-label','画幅 '+f+'，'+cap+' 张');p.querySelector('b').textContent=cap;p.querySelector('.ct-fmt').textContent=f;p.classList.remove('flip');void p.offsetWidth;p.classList.add('flip')}}
+seg('nrf',nrFmt);
+function nrSet(i){i=Math.max(0,Math.min(NR.ids.length-1,i));NR.i=i;const id=NR.ids[i];NR.film=pushId(id,NR.push);$('nr').style.setProperty('--c',SLEEVE(id));setSeg('nrf',fmtFor(id));$('nrf').lastElementChild.disabled=!has120(id);
   slides().forEach((s,q)=>{s.inert=q!==i;q===i?s.setAttribute('aria-current','true'):s.removeAttribute('aria-current')});
   for(const b of $('nrk').children){const on=NR.kinds[+b.dataset.i]===NR.kinds[i];on?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current')}
   [...$('nrsc').children].forEach((t,q)=>t.classList.toggle('on',q===i))}
@@ -2450,23 +2457,23 @@ function nrGo(i,jump){i=Math.max(0,Math.min(NR.ids.length-1,i));const s=slides()
   $('nr').addEventListener('keydown',e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(!d||NR.kind!=='shoot'||e.target.closest('[role=radiogroup]'))return;e.preventDefault();nrGo(NR.i+d)});
   car.addEventListener('click',e=>{const fl=e.target.closest('.ct-end'),pb=e.target.closest('.ct-push [role=radio]');
     // The end flap turns the carton over to the other format: every carton follows, so the format stays when swiping on
-    if(fl){NR.fmt=NR.fmt==='135'?'120':'135';const cap=NR.fmt==='135'?36:12;for(const p of $$('.ct-end',car)){p.setAttribute('aria-label','画幅 '+NR.fmt+'，'+cap+' 张');p.querySelector('b').textContent=cap;p.querySelector('.ct-fmt').textContent=NR.fmt;p.classList.remove('flip');void p.offsetWidth;p.classList.add('flip')}return}
+    if(fl){nrFmt(NR.fmt==='135'?'120':'135');return}
     if(pb){NR.push=+pb.dataset.v;for(const b of pb.parentNode.children)b.setAttribute('aria-checked',String(b===pb));nrSet(NR.i);return}
     if(e.target.closest('.slide[aria-current]'))return;const r=slides()[NR.i].getBoundingClientRect();nrGo(NR.i+(e.clientX<r.left?-1:e.clientX>r.right?1:0))});
   car.addEventListener('keydown',e=>{const g=e.target.closest('.ct-pushset'),d={ArrowRight:1,ArrowLeft:-1}[e.key];if(!g||!d)return;e.preventDefault();e.stopPropagation();const r=$$('[role=radio]',g),n=r[(r.indexOf(document.activeElement)+d+r.length)%r.length];n.focus();n.click()},true);
   $('nrk').onclick=e=>{const b=e.target.closest('button');if(b)nrGo(+b.dataset.i)}}
 // 'neg' new negative roll; 'shoot' load a roll to shoot; 'sim' pick photos straight into a new import roll
-function openNew(k){if(k==='sim'){newImp=true;$('file').click();return}if(!LM){msg('胶片数据没有载入','warn');return}NR.kind=k;$('nrs').hidden=k!=='shoot';$('nrn').hidden=k!=='neg';setSeg('nrn',NR.stock);$('nrt').textContent=k==='shoot'?'装卷':'新卷';$('nrgo').textContent=k==='shoot'?'去拍':'开始';$('nrimp').hidden=k!=='shoot';$('nrpair').classList.toggle('one',k!=='shoot');$('nr').dataset.k=k;
+function openNew(k){if(k==='sim'){newImp=true;$('file').click();return}if(k==='neg'){newRoll('neg');openRoll(roll());return}if(!LM){msg('胶片数据没有载入','warn');return}NR.kind=k;$('nrs').hidden=k!=='shoot';$('nrt').textContent=k==='shoot'?'装卷':'新卷';$('nrgo').textContent=k==='shoot'?'去拍':'开始';$('nrimp').hidden=k!=='shoot';$('nrpair').classList.toggle('one',k!=='shoot');$('nr').dataset.k=k;
   // Opens on the film used last (and its push setting), so going to shoot is one tap
   if(k==='shoot'){if(!car.children.length)nrBuild();const b=baseOf(SIM.film);NR.push=pushOf(SIM.film);for(const g of $$('.ct-pushset',car))for(const q of g.children)q.setAttribute('aria-checked',String(+q.dataset.v===(g.closest('.slide').dataset.v===b?NR.push:0)));
     $('nr').showModal();nrGo(Math.max(0,NR.ids.indexOf(b)),true)}else $('nr').showModal();$('nr').focus()}
-seg('nrn',v=>{NR.stock=v;setSeg('nrn',v)});
+
 $('nrx').onclick=()=>$('nr').close();for(const d of[$('nr'),$('delq')])d.addEventListener('click',e=>{if(e.target===d)d.close()});
 // Importing from the same sheet: the chosen film (and its paper) become the starting look of the imported photos
 $('nrimp').onclick=()=>{SIM.film=NR.film;SIM.paper=paperFor(NR.film)||SIM.paper;$('nr').close();newImp=true;$('file').click()};$('shootb').onclick=()=>openNew('shoot');
 $('nrgo').onclick=async()=>{if(NR.kind==='neg'){newRoll('neg',{stock:NR.stock});$('nr').close();openRoll(roll());return}
   await camStart();   // The page reloads the first time the camera is allowed, so ask for the camera first, then open the roll
-  const m=FM(NR.film);SIM.film=m.id;SIM.paper=paperFor(m.id)||SIM.paper;newRoll('shoot',{film:m.id,paper:paperFor(m.id),fmt:NR.fmt,cap:NR.fmt==='135'?36:12,state:'shooting',name:m.label,fl:35});$('nr').close();openRoll(roll())};
+  const m=FM(NR.film);SIM.film=m.id;SIM.paper=paperFor(m.id)||SIM.paper;newRoll('shoot',{film:m.id,paper:paperFor(m.id),fmt:fmtFor(m.id),cap:fmtFor(m.id)==='135'?36:12,state:'shooting',name:m.label,fl:35});$('nr').close();openRoll(roll())};
 let cam=null,camOff=false;
 // Focal length: browsers do not expose the lens, so the rear camera is assumed to be LENS_EQ mm (35mm equivalent).
 // The bright frame marks exactly what a shot keeps; longer focal lengths are a centre crop of the live view.
