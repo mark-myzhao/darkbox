@@ -400,6 +400,7 @@ test('the large view shows full detail, and follows a swipe to a photo that is n
 test('two uses of full-size pictures take turns', async t => {
   const page = await openApp(await newContext(t));
   await addPhotos(page, 1, { width: 3000, height: 2000 });
+  assert.equal(await page.evaluate(() => Darkbox.useFullSize(__app.F[0], () => false)), undefined);
   assert.deepEqual(await page.evaluate(async () => {
     const order = [], frame = __app.F[0];
     const first = await Darkbox.useFullSize(frame);
@@ -654,7 +655,12 @@ test('an unreadable photo can be removed and does not hide the others', async t 
   await deleteStored(page, 'original', 'preview');
   await relaunch(page);
   assert.equal((await summary(page)).state, 'work');
-  assert.match(await page.evaluate(() => document.getElementById('msg').textContent), /读不出来/);
+  const message = () => page.evaluate(() => document.getElementById('msg').textContent);
+  assert.match(await message(), /读不出来/);
+  await click(page, '#cv');
+  await page.waitForFunction(() => !document.getElementById('big').open);
+  assert.match(await message(), /读不出来/);
+  assert.deepEqual(page.errors, []);
   await click(page, '#rm');
   await relaunch(page);
   assert.equal((await summary(page)).frames, 1);

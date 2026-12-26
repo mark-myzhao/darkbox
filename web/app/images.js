@@ -285,15 +285,17 @@
   }
 
   // Loads full-size textures for an export or the large view; the returned function drops them
-  // again. Only one user at a time, which also bounds the memory: others wait for their turn.
+  // again. Only one user at a time, which also bounds the memory: others wait for their turn, and
+  // get nothing if `stillWanted` says no by then.
   let fullSizeFree = Promise.resolve();
-  async function useFullSize(frame) {
+  async function useFullSize(frame, stillWanted = () => true) {
     const images = imagesOf(frame).filter(image => image.previewWidth < image.width);
     const turn = fullSizeFree;
     let endTurn;
     fullSizeFree = new Promise(resolve => { endTurn = resolve; });
     const drop = () => { images.forEach(deleteFull); endTurn(); };
     await turn;
+    if (!stillWanted()) return drop();
     try {
       for (const image of images) {
         const loaded = await engine[image.loader](await Darkbox.read(image.original));

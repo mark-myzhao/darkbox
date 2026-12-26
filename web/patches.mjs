@@ -82,19 +82,27 @@ export const patches = [
     replace: "const b=await atFullSize(video).catch(e=>{console.error(e)});if(cancelled)"
   },
   // The large view shows the preview at once and swaps in the full picture when it is ready,
-  // unless another frame has been opened by then.
+  // unless another frame has been opened by then. It closes on a frame that can't be read, which
+  // shows the message about it.
   {
     name: 'draw the large view',
-    find: 'const bo=bord(),[w,h]=E.outSize(x,bo,2400);',
-    through: "bigi.src=burl;bz=1;bx=by=0;bset(false)}",
-    replace: `const show=async()=>{
-    const bo=bord(),[w,h]=E.outSize(x,bo,2400);E.setOrig(0);E.draw(x,1,w,h,false,bo);
-    const bl=await new Promise(r=>cv.toBlob(r,'image/jpeg',.92));draw();if(q!==bseq||!bl)return;
-    if(burl)URL.revokeObjectURL(burl);burl=URL.createObjectURL(bl);bigi.src=burl};
-  bz=1;bx=by=0;await show();bset(false);
-  await new Promise(r=>setTimeout(r,250));if(q!==bseq)return;
-  const release=await Darkbox.useFullSize(x).catch(console.error);if(!release)return;
-  try{if(q===bseq)await show()}finally{release()}}`
+    find: 'async function bigShow(){',
+    through: 'bigi.src=burl;bz=1;bx=by=0;bset(false)}',
+    replace: `async function bigDraw(x,q){
+  const bo=bord(),[w,h]=E.outSize(x,bo,2400);E.setOrig(0);E.draw(x,1,w,h,false,bo);
+  const bl=await new Promise(r=>cv.toBlob(r,'image/jpeg',.92));draw();if(q!==bseq||!bl)return;
+  if(burl)URL.revokeObjectURL(burl);burl=URL.createObjectURL(bl);bigi.src=burl}
+async function bigShow(){const x=f(),q=++bseq,wanted=()=>q===bseq;
+  if(!x||!Darkbox.isReady(x)){bigClose();return}
+  bz=1;bx=by=0;await bigDraw(x,q);if(!wanted())return;bset(false);
+  await new Promise(r=>setTimeout(r,250));
+  const release=await Darkbox.useFullSize(x,wanted).catch(console.error);if(!release)return;
+  try{if(wanted())await bigDraw(x,q)}finally{release()}}`
+  },
+  {
+    name: 'prepare the frame before showing it large',
+    find: 'big.showModal();await bigShow()}',
+    replace: 'big.showModal();if(Darkbox.isReady(f()))bigShow();else sel(cur)}'
   },
   {
     name: 'wait for a frame that is not prepared yet in the large view',
