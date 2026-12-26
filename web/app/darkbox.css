@@ -19,4 +19,4 @@
 .dbx-notice .btn-line { flex: none; padding: 0 14px; }
 
 /* Dialogs take the focus themselves when they open; a ring around all of one says nothing. */
-dialog:focus-visible { outline: none; }
+dialog.dlg:focus-visible { box-shadow: none !important; }   /* upstream sets the ring with !important */
