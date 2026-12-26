@@ -397,6 +397,27 @@ test('the large view shows full detail, and follows a swipe to a photo that is n
   assert.deepEqual(page.errors, []);
 });
 
+test('in the large view a long press plays the developing, and a tap zooms', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 1);
+  await page.locator('#cv').tap();
+  await page.waitForFunction(() => document.getElementById('bigi').naturalWidth);
+  const touch = await page.context().newCDPSession(page);
+  const send = (type, ...touchPoints) => touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const isPlaying = expected => page.waitForFunction(expected => ('play' in document.getElementById('big').dataset) === expected, expected, { timeout: 5000 });
+  await send('touchStart', { x: 200, y: 330 });
+  await isPlaying(true);
+  await send('touchEnd');
+  await isPlaying(false);
+  const zoom = () => page.evaluate(() => new DOMMatrix(document.getElementById('bigi').style.transform).a);
+  assert.equal(await zoom(), 1);
+  await page.touchscreen.tap(200, 330);
+  assert.equal(await zoom(), 2.5);
+  await page.touchscreen.tap(200, 330);
+  assert.equal(await zoom(), 1);
+  assert.deepEqual(page.errors, []);
+});
+
 test('two uses of full-size pictures take turns', async t => {
   const page = await openApp(await newContext(t));
   await addPhotos(page, 1, { width: 3000, height: 2000 });
