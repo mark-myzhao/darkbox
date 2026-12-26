@@ -48,3 +48,14 @@ body[data-shot="ready"] #dbx-finder { opacity: .25; }
 
 /* Above the camera, which covers the whole screen when the phone is held sideways. */
 #rollmenu { z-index: 41; }
+
+/* In an app opened from the Home Screen, iOS blurs whatever is under the status bar unless a fixed
+   or sticky element with a plain background-color is at the top; it then extends that colour.
+   The negative offset lets the header scroll away with the page as before. */
+body .band { position: sticky; top: calc(-1 * var(--band-h)); }
+/* The colour must include the dark theme's dimming, which upstream does with a filter. */
+:root[data-theme="dark"] .band {
+  filter: none !important;
+  background-color: color-mix(in srgb, color-mix(in oklab, var(--sleeve) 86%, #A3977C) 74%, #000) !important;
+}
+:root[data-theme="dark"] .band > * { filter: brightness(.74) saturate(.88); }

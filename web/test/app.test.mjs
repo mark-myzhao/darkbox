@@ -418,6 +418,19 @@ test('in the large view a long press plays the developing, and a tap zooms', asy
   assert.deepEqual(page.errors, []);
 });
 
+test('the header gives iOS a plain colour for the status bar, so it is not blurred', async t => {
+  const page = await openApp(await newContext(t));
+  for (const theme of ['light', 'dark']) {
+    const header = await page.evaluate(theme => {
+      document.documentElement.dataset.theme = theme;
+      const { top, width } = document.querySelector('.band').getBoundingClientRect();
+      const { position, filter } = getComputedStyle(document.querySelector('.band'));
+      return { top, position, filter, fullWidth: width === innerWidth };
+    }, theme);
+    assert.deepEqual(header, { top: 0, position: 'sticky', filter: 'none', fullWidth: true }, theme);
+  }
+});
+
 test('two uses of full-size pictures take turns', async t => {
   const page = await openApp(await newContext(t));
   await addPhotos(page, 1, { width: 3000, height: 2000 });
