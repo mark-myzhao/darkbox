@@ -1,0 +1,216 @@
+import CoreVideo
+import ImageIO
+import Metal
+
+/// One picture to draw: everything the shader needs besides the output size.
+struct RenderJob {
+    var frame: Frame
+    var image: MTLTexture
+    var border: FilmBorder?
+    var time = 1.0
+    var wholeScan = false
+    var dissolve = false
+    var showOriginal = false
+
+    var geometry: Geometry {
+        Geometry(width: image.width, height: image.height, crop: frame.crop, rotation: frame.rotation,
+                 flipped: frame.flipped, wholeScan: wholeScan, border: border?.shape)
+    }
+    func outputSize(longEdge: Int) -> (Int, Int) {
+        Geometry.outputSize(width: image.width, height: image.height, crop: frame.crop, rotation: frame.rotation,
+                            flipped: frame.flipped, border: border?.shape, longEdge: longEdge)
+    }
+}
+
+/// Draws pictures with Metal. Safe to use from any thread.
+final class Renderer: @unchecked Sendable {
+    static let shared = try? Renderer()
+
+    let device: MTLDevice
+    let queue: MTLCommandQueue
+    private let rgba: MTLRenderPipelineState
+    private let bgra: MTLRenderPipelineState
+    private let blank: MTLTexture
+    private let lock = NSLock()
+    private var luts: [String: MTLTexture] = [:]
+    private var videoTextures: CVMetalTextureCache?
+
+    /// Has to match `Uniforms` in Shader.swift, field by field.
+    private struct Uniforms {
+        var row0, row1, d0, slope, offset, base, levels, crop, window, tone: SIMD4<Float>
+        var time, lightGain, lutSize: Float
+        var showsWholeScan, hasBorder, runsAcross, dissolves, isSimulation, isReversal, showsOriginal: Float
+    }
+
+    init() throws {
+        guard let device = MTLCreateSystemDefaultDevice(), let queue = device.makeCommandQueue() else { throw DarkboxError.noGPU }
+        self.device = device
+        self.queue = queue
+        let library = try device.makeLibrary(source: Shader.source, options: nil)
+        func pipeline(_ format: MTLPixelFormat) throws -> MTLRenderPipelineState {
+            let d = MTLRenderPipelineDescriptor()
+            d.vertexFunction = library.makeFunction(name: "picture_vertex")
+            d.fragmentFunction = library.makeFunction(name: "picture_fragment")
+            d.colorAttachments[0].pixelFormat = format
+            return try device.makeRenderPipelineState(descriptor: d)
+        }
+        rgba = try pipeline(.rgba8Unorm)
+        bgra = try pipeline(.bgra8Unorm)
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 1, height: 1, mipmapped: false)
+        guard let blank = device.makeTexture(descriptor: d) else { throw DarkboxError.noGPU }
+        blank.replace(region: MTLRegionMake2D(0, 0, 1, 1), mipmapLevel: 0, withBytes: [UInt8](arrayLiteral: 0, 0, 0, 255), bytesPerRow: 4)
+        self.blank = blank
+        CVMetalTextureCacheCreate(nil, nil, device, nil, &videoTextures)
+    }
+
+    // MARK: Textures
+
+    func texture(from pixels: PixelBuffer) throws -> MTLTexture {
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: pixels.width, height: pixels.height,
+                                                         mipmapped: false)
+        guard let t = device.makeTexture(descriptor: d) else { throw DarkboxError.noGPU }
+        pixels.bytes.withUnsafeBytes {
+            t.replace(region: MTLRegionMake2D(0, 0, pixels.width, pixels.height), mipmapLevel: 0,
+                      withBytes: $0.baseAddress!, bytesPerRow: pixels.width * 4)
+        }
+        return t
+    }
+
+    func texture(from image: CGImage) throws -> MTLTexture {
+        try texture(from: PixelBuffer(image, width: image.width, height: image.height))
+    }
+
+    /// A 33-cube as a strip. The numbers in the PNG are data, so they are read without colour management.
+    func lut(_ name: String) throws -> MTLTexture {
+        lock.lock()
+        defer { lock.unlock() }
+        if let t = luts[name] { return t }
+        guard let url = Bundle.main.url(forResource: name, withExtension: "png"),
+              let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let image = CGImageSourceCreateImageAtIndex(source, 0, nil),
+              let raw = image.copy(colorSpace: ImageLoading.sRGB)
+        else { throw DarkboxError.unreadableImage }
+        let t = try texture(from: raw)
+        luts[name] = t
+        return t
+    }
+
+    // MARK: Drawing
+
+    func encode(_ job: RenderJob, into target: MTLTexture, commands: MTLCommandBuffer) throws {
+        var uniforms = uniforms(for: job, width: Double(target.width), height: Double(target.height))
+        var print: MTLTexture = blank, negative: MTLTexture = blank
+        if let simulation = job.frame.simulation {
+            if FilmCatalog.shared.film(simulation.film).isNegative {
+                print = try lut("\(simulation.film)__\(simulation.paper)")
+                negative = try lut("\(simulation.film)__neg")
+            } else {
+                print = try lut("\(simulation.film)__scan")
+                negative = print
+            }
+        }
+        let pass = MTLRenderPassDescriptor()
+        pass.colorAttachments[0].texture = target
+        pass.colorAttachments[0].loadAction = .dontCare
+        pass.colorAttachments[0].storeAction = .store
+        guard let e = commands.makeRenderCommandEncoder(descriptor: pass) else { throw DarkboxError.cannotRender }
+        e.setRenderPipelineState(target.pixelFormat == .bgra8Unorm ? bgra : rgba)
+        e.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
+        e.setFragmentTextures([job.image, job.border?.texture ?? blank, print, negative], range: 0..<4)
+        e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
+        e.endEncoding()
+    }
+
+    private func uniforms(for job: RenderJob, width: Double, height: Double) -> Uniforms {
+        let frame = job.frame, geometry = job.geometry, adjustments = frame.adjustments
+        let solution = frame.solution ?? NegativeMath.Solution()
+        let film = frame.simulation.map { FilmCatalog.shared.film($0.film) }
+
+        let range = solution.high - solution.low
+        let warm = (adjustments.warmth + 12) / 100 * 0.16 * range, tint = adjustments.tint / 100 * 0.12 * range
+        let offset = [solution.offset[0] + warm * 0.6 + tint * 0.5, solution.offset[1] - tint * 0.5, solution.offset[2] - warm]
+        let levels = [solution.low, solution.high, solution.gamma * pow(2, -adjustments.exposure / 110),
+                      1 + max(0, adjustments.exposure) / 500]
+        let window = geometry.window
+        let tone = [1.15 * (1 + adjustments.saturation / 100), 0.24 + adjustments.contrast / 100 * 0.45,
+                    (window[2] - window[0]) * (geometry.swapped ? height : width),
+                    (window[3] - window[1]) * (geometry.swapped ? width : height)]
+
+        func vector(_ v: [Double]) -> SIMD4<Float> { SIMD4(Float(v[0]), Float(v[1]), Float(v[2]), v.count > 3 ? Float(v[3]) : 0) }
+        func flag(_ isOn: Bool) -> Float { isOn ? 1 : 0 }
+        return Uniforms(
+            row0: vector(geometry.row0), row1: vector(geometry.row1),
+            d0: vector(frame.analysis?.d0 ?? [0, 0, 0]), slope: vector(solution.slope), offset: vector(offset),
+            base: vector(baseColour(of: frame, film: film)), levels: vector(levels),
+            crop: vector(geometry.crop), window: vector(window), tone: vector(tone),
+            time: Float(job.time),
+            lightGain: Float(frame.simulation.map { pow(2, $0.exposure) / FilmCatalog.shared.gain } ?? 1),
+            lutSize: Float(FilmCatalog.shared.n),
+            showsWholeScan: flag(job.wholeScan), hasBorder: flag(job.border != nil && !job.wholeScan),
+            runsAcross: flag(job.border.map { !$0.shape.alongX } ?? false), dissolves: flag(job.dissolve),
+            isSimulation: flag(film != nil), isReversal: flag(film.map { !$0.isNegative } ?? false),
+            showsOriginal: flag(job.showOriginal)
+        )
+    }
+
+    /// The colour of the clear film around the picture, 0...1.
+    private func baseColour(of frame: Frame, film: FilmStock?) -> [Double] {
+        if let film { return film.base.map { $0.map { $0 / 255 } } ?? [0.03, 0.03, 0.03] }
+        if let picked = frame.pickedBase { return picked.map { $0 / 255 } }
+        return zip(frame.analysis?.base ?? [0.93, 0.6, 0.42], [0.99, 0.79, 0.62]).map { min($0, $1) }
+    }
+
+    func render(_ job: RenderJob, width: Int, height: Int) throws -> PixelBuffer {
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: width, height: height, mipmapped: false)
+        d.usage = [.renderTarget, .shaderRead]
+        guard let target = device.makeTexture(descriptor: d), let commands = queue.makeCommandBuffer() else { throw DarkboxError.noGPU }
+        try encode(job, into: target, commands: commands)
+        commands.commit()
+        commands.waitUntilCompleted()
+        if let error = commands.error { throw error }
+        var out = [UInt8](repeating: 0, count: width * height * 4)
+        out.withUnsafeMutableBytes {
+            target.getBytes($0.baseAddress!, bytesPerRow: width * 4, from: MTLRegionMake2D(0, 0, width, height), mipmapLevel: 0)
+        }
+        return PixelBuffer(bytes: out, width: width, height: height)
+    }
+
+    /// Small picture whose long side is `longEdge` pixels.
+    func thumbnail(_ job: RenderJob, longEdge: Int) throws -> CGImage {
+        let a = job.geometry.screenAspect, l = Double(longEdge)
+        let w = max(2, Int(a >= 1 ? l : l * a)), h = max(2, Int(a >= 1 ? l / a : l))
+        guard let image = try render(job, width: w, height: h).cgImage() else { throw DarkboxError.cannotRender }
+        return image
+    }
+
+    func render(_ job: RenderJob, into buffer: CVPixelBuffer) throws {
+        guard let cache = videoTextures, let commands = queue.makeCommandBuffer() else { throw DarkboxError.noGPU }
+        var wrapped: CVMetalTexture?
+        CVMetalTextureCacheCreateTextureFromImage(nil, cache, buffer, nil, .bgra8Unorm,
+                                                  CVPixelBufferGetWidth(buffer), CVPixelBufferGetHeight(buffer), 0, &wrapped)
+        guard let wrapped, let target = CVMetalTextureGetTexture(wrapped) else { throw DarkboxError.cannotRender }
+        try encode(job, into: target, commands: commands)
+        commands.commit()
+        commands.waitUntilCompleted()
+        if let error = commands.error { throw error }
+    }
+
+    /// Mean colour (0...255) of a small patch, for the eyedroppers. `x` and `y` are 0...1 on the drawn picture.
+    /// `brightest` averages only the top 15 percent, because the clear film edge is very narrow.
+    func sample(_ job: RenderJob, x: Double, y: Double, brightest: Bool) -> [Double] {
+        let g = job.geometry, t = job.image
+        let W = Double(t.width), H = Double(t.height)
+        let px = (g.crop[0] + (g.row0[0] * x + g.row0[1] * y + g.row0[2]) * (g.crop[2] - g.crop[0])) * W
+        let py = (g.crop[1] + (g.row1[0] * x + g.row1[1] * y + g.row1[2]) * (g.crop[3] - g.crop[1])) * H
+        let n = min(t.width, t.height, max(5, Int((W / (brightest ? 110 : 250)).rounded())))
+        let ox = min(t.width - n, max(0, Int(px) - n / 2)), oy = min(t.height - n, max(0, Int(py) - n / 2))
+        var d = [UInt8](repeating: 0, count: n * n * 4)
+        t.getBytes(&d, bytesPerRow: n * 4, from: MTLRegionMake2D(ox, oy, n, n), mipmapLevel: 0)
+        var picks = Array(stride(from: 0, to: d.count, by: 4))
+        if brightest {
+            picks.sort { d[$0 + 1] > d[$1 + 1] }
+            picks = Array(picks.prefix(Int((Double(picks.count) * 0.15).rounded(.up))))
+        }
+        return (0..<3).map { k in picks.reduce(0.0) { $0 + Double(d[$1 + k]) } / Double(picks.count) }
+    }
+}

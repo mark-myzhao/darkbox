@@ -1,0 +1,110 @@
+import CoreGraphics
+import Foundation
+import ImageIO
+
+enum DarkboxError: LocalizedError {
+    case unreadableImage, noGPU, cannotRender, cannotWriteVideo, noPhotosAccess
+    var errorDescription: String? {
+        switch self {
+        case .unreadableImage: "这张图片打不开"
+        case .noGPU, .cannotRender: "画面没有渲染出来"
+        case .cannotWriteVideo: "视频没有写成"
+        case .noPhotosAccess: "没有相册权限，请到 设置 > 暗盒 里打开"
+        }
+    }
+}
+
+/// 8-bit RGBA pixels in sRGB, row by row from the top.
+struct PixelBuffer {
+    var bytes: [UInt8]
+    var width: Int
+    var height: Int
+
+    init(bytes: [UInt8], width: Int, height: Int) {
+        (self.bytes, self.width, self.height) = (bytes, width, height)
+    }
+
+    /// Draws part of an image (in its own pixels, from the top left) at the given size.
+    init(_ image: CGImage, source: CGRect? = nil, width: Int, height: Int) throws {
+        guard let part = source.map({ image.cropping(to: $0) }) ?? image else { throw DarkboxError.unreadableImage }
+        var data = [UInt8](repeating: 255, count: width * height * 4)
+        let ok = data.withUnsafeMutableBytes { p -> Bool in
+            guard let c = CGContext(data: p.baseAddress, width: width, height: height, bitsPerComponent: 8,
+                                    bytesPerRow: width * 4, space: ImageLoading.sRGB,
+                                    bitmapInfo: CGImageAlphaInfo.noneSkipLast.rawValue) else { return false }
+            c.interpolationQuality = .high
+            c.draw(part, in: CGRect(x: 0, y: 0, width: width, height: height))
+            return true
+        }
+        guard ok else { throw DarkboxError.unreadableImage }
+        self.init(bytes: data, width: width, height: height)
+    }
+
+    func cgImage() -> CGImage? {
+        guard let provider = CGDataProvider(data: Data(bytes) as CFData) else { return nil }
+        return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
+                       space: ImageLoading.sRGB, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+                       provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
+    }
+}
+
+enum ImageLoading {
+    static let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
+    static let longEdge = 4096
+
+    /// Decodes with the camera's orientation applied. `rawValues` keeps the stored channel values instead of
+    /// converting them to sRGB, which would clip the orange of a negative.
+    static func image(at url: URL, longEdge: Int = longEdge, rawValues: Bool) throws -> CGImage {
+        let options: [CFString: Any] = [
+            kCGImageSourceCreateThumbnailFromImageAlways: true,
+            kCGImageSourceCreateThumbnailWithTransform: true,
+            kCGImageSourceShouldCacheImmediately: true,
+            kCGImageSourceThumbnailMaxPixelSize: longEdge,
+        ]
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let image = CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary)
+        else { throw DarkboxError.unreadableImage }
+        guard rawValues, image.colorSpace?.model == .rgb else { return image }
+        return image.copy(colorSpace: sRGB) ?? image
+    }
+
+    static func isPicture(_ data: Data) -> Bool {
+        guard let source = CGImageSourceCreateWithData(data as CFData, nil) else { return false }
+        let options: [CFString: Any] = [kCGImageSourceCreateThumbnailFromImageAlways: true, kCGImageSourceThumbnailMaxPixelSize: 64]
+        return CGImageSourceCreateThumbnailAtIndex(source, 0, options as CFDictionary) != nil
+    }
+
+    /// The small versions the analysis works on.
+    static func analyseNegative(_ image: CGImage) throws -> (NegativeMath.Analysis, PixelBuffer) {
+        let W = Double(image.width), H = Double(image.height)
+        let scan = try PixelBuffer(image, width: 600, height: max(8, Int((600 * H / W).rounded())))
+        let crop = NegativeMath.findCrop(rgba: scan.bytes, width: scan.width, height: scan.height)
+        let cw = (crop[2] - crop[0]) * W, ch = (crop[3] - crop[1]) * H
+        let wide = cw >= ch
+        let frame = try PixelBuffer(image, source: CGRect(x: crop[0] * W, y: crop[1] * H, width: cw, height: ch),
+                                    width: wide ? 360 : 240, height: wide ? 240 : 360)
+        return (NegativeMath.analyse(scan: scan.bytes, width: scan.width, height: scan.height, crop: crop, frame: frame.bytes), frame)
+    }
+
+    /// Crops a shot to the format: 3:2 (or 2:3 when held upright) on 135, square on 120.
+    static func cropShot(at url: URL, to format: FilmFormat) throws -> Data {
+        let image = try image(at: url, longEdge: 8192, rawValues: false)
+        let w = Double(image.width), h = Double(image.height)
+        let a = format == .f120 ? 1 : w >= h ? 1.5 : 1 / 1.5
+        let cw = min(w, (h * a).rounded()), ch = min(h, (w / a).rounded())
+        guard let part = image.cropping(to: CGRect(x: ((w - cw) / 2).rounded(), y: ((h - ch) / 2).rounded(), width: cw, height: ch)) else {
+            throw DarkboxError.unreadableImage
+        }
+        return try jpeg(part, quality: 0.95)
+    }
+
+    static func jpeg(_ image: CGImage, quality: Double) throws -> Data {
+        let data = NSMutableData()
+        guard let target = CGImageDestinationCreateWithData(data, "public.jpeg" as CFString, 1, nil) else {
+            throw DarkboxError.cannotRender
+        }
+        CGImageDestinationAddImage(target, image, [kCGImageDestinationLossyCompressionQuality: quality] as CFDictionary)
+        guard CGImageDestinationFinalize(target) else { throw DarkboxError.cannotRender }
+        return data as Data
+    }
+}

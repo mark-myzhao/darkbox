@@ -1,0 +1,47 @@
+name: iOS
+on:
+  pull_request:
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Boot a simulator
+        run: |
+          id=$(xcrun simctl list devices available -j | python3 -c "
+          import json,sys
+          d=json.load(sys.stdin)['devices']
+          c=[x for r in sorted(d,reverse=True) if 'iOS' in r for x in d[r] if x['name'].startswith('iPhone') and 'Pro' in x['name']]
+          print(c[0]['udid'])")
+          echo "SIM=$id" >> "$GITHUB_ENV"
+          xcrun simctl boot "$id"
+          xcodebuild -version
+      - name: Build
+        run: |
+          set -o pipefail
+          xcodebuild build-for-testing -project ios/Darkbox.xcodeproj -scheme Darkbox -destination "id=$SIM" \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error:|warning:.*ios/|BUILD" | sort -u
+      - name: Test
+        run: |
+          set -o pipefail
+          xcodebuild test-without-building -project ios/Darkbox.xcodeproj -scheme Darkbox -destination "id=$SIM" \
+            -derivedDataPath build -resultBundlePath tests.xcresult 2>&1 | tee test.log | grep -E "error:|difference|Test Case.*(passed|failed)|Executed|TEST"
+      # Slow, so only when the workflow is started by hand.
+      - name: Screenshots
+        if: github.event_name == 'workflow_dispatch'
+        run: ios/scripts/screenshots.sh "$SIM" build/Build/Products/Debug-iphonesimulator/Darkbox.app shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ios-check
+          path: |
+            shots
+            *.log

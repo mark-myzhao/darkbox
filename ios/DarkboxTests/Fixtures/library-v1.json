@@ -1,0 +1,138 @@
+{
+ "rolls": [
+  {
+   "id": "00000000-0000-0000-0000-000000000001",
+   "kind": "imported",
+   "name": "Import",
+   "isGold": false,
+   "format": "135",
+   "shots": [],
+   "isDeveloped": true,
+   "lastFrame": "00000000-0000-0000-0000-000000000011"
+  },
+  {
+   "id": "00000000-0000-0000-0000-000000000002",
+   "kind": "negative",
+   "name": "Negatives",
+   "isGold": true,
+   "format": "135",
+   "shots": [],
+   "isDeveloped": true
+  },
+  {
+   "id": "00000000-0000-0000-0000-000000000003",
+   "kind": "shot",
+   "name": "PORTRA 400",
+   "isGold": false,
+   "format": "120",
+   "shots": [
+    "a.jpg"
+   ],
+   "isDeveloped": false,
+   "film": "kodak_portra_400",
+   "paper": "kodak_portra_endura"
+  }
+ ],
+ "frames": [
+  {
+   "id": "00000000-0000-0000-0000-000000000011",
+   "roll": "00000000-0000-0000-0000-000000000001",
+   "name": "IMG",
+   "file": "00000000-0000-0000-0000-000000000011.img",
+   "rotation": 0,
+   "flipped": false,
+   "adjustments": {
+    "exposure": 0,
+    "contrast": 0,
+    "warmth": 0,
+    "tint": 0,
+    "saturation": 0
+   },
+   "ownColour": false,
+   "simulation": {
+    "film": "kodak_portra_400",
+    "paper": "kodak_portra_endura",
+    "exposure": 0.5
+   }
+  },
+  {
+   "id": "00000000-0000-0000-0000-000000000012",
+   "roll": "00000000-0000-0000-0000-000000000002",
+   "name": "IMG",
+   "file": "00000000-0000-0000-0000-000000000012.img",
+   "rotation": 0,
+   "flipped": false,
+   "adjustments": {
+    "exposure": 40,
+    "contrast": 0,
+    "warmth": 0,
+    "tint": 0,
+    "saturation": 0
+   },
+   "ownColour": false,
+   "pickedGray": [
+    128,
+    120,
+    110
+   ],
+   "analysis": {
+    "crop": [
+     0,
+     0,
+     1,
+     1
+    ],
+    "d0": [
+     0.2,
+     0.7,
+     1
+    ],
+    "base": [
+     0.9,
+     0.6,
+     0.4
+    ],
+    "negativeScore": 2,
+    "hasOrangeMask": true,
+    "clippedRed": 0
+   },
+   "solution": {
+    "slope": [
+     2.42,
+     1,
+     0.51
+    ],
+    "offset": [
+     0,
+     0,
+     0
+    ],
+    "low": 0,
+    "high": 1,
+    "gamma": 1
+   }
+  }
+ ],
+ "workspace": "digital",
+ "openDigitalRoll": "00000000-0000-0000-0000-000000000003",
+ "openNegativeRoll": "00000000-0000-0000-0000-000000000002",
+ "settings": {
+  "border": {
+   "style": "thin",
+   "format": "auto",
+   "face": "pixel",
+   "label": "MY ROLL",
+   "thinWidth": 0.35,
+   "filmWidth": 0.8
+  },
+  "video": {
+   "duration": 3,
+   "longEdge": 2160,
+   "dissolve": false,
+   "fromNegative": false
+  },
+  "jpegLongEdge": 4096,
+  "lastFilm": "kodak_portra_400",
+  "lastPaper": "kodak_portra_endura"
+ }
+}
