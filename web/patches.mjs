@@ -23,9 +23,10 @@ export const patches = [
     replace: '<span class="status-text" id="msg">正在载入</span>'
   },
   {
+    // The film data licence requires the credit, so it moves to a page of its own.
     name: 'film data credit',
     find: '胶片模拟由 <a href="https://github.com/andreavolpato/spektrafilm" target="_blank" rel="noopener">spektrafilm</a> 驱动，胶片数据以 CC BY-SA 4.0 授权',
-    replace: '胶片数据由 Darkbox 改自 Andrea Volpato 的 <a href="https://github.com/andreavolpato/spektrafilm" target="_blank" rel="noopener">spektrafilm</a>，以 <a href="luts/SPEKTRAFILM_LICENSE.txt" target="_blank">CC BY-SA 4.0</a> 授权'
+    replace: '<a href="credits.html">许可</a>'
   },
   {
     name: 'shell scripts',
@@ -104,6 +105,23 @@ export const patches = [
     name: 'prepare the next frame after removing one',
     find: "openRoll([...rolls].reverse().find(q=>modeOf(q)==='digital'));return}}all()};",
     replace: "openRoll([...rolls].reverse().find(q=>modeOf(q)==='digital'));return}}solve();F.forEach((_,i)=>thumb(i));if(cur<0){ui();draw()}else sel(cur)};"
+  },
+  // The next roll may take a moment to load. Until then the deleted one must not stay usable.
+  {
+    name: 'leave a deleted roll at once',
+    find: 'solve();latent(0);',
+    replace: 'solve();latent(0);ui();'
+  },
+  // Deleting a roll during an import would hit photos that the confirmation didn't count.
+  {
+    name: 'refresh the roll menu when it opens',
+    find: 'if(!m.hidden){shut();return}m.hidden=false;',
+    replace: 'if(!m.hidden){shut();return}rollMenu();m.hidden=false;'
+  },
+  {
+    name: 'hide roll deletion during an import',
+    find: "if(r&&r.state!=='developing'&&!loads&&!busy){",
+    replace: "if(r&&r.state!=='developing'&&!bridge.busy){"
   },
   // Upstream drops shots that fail to develop. Keep them undeveloped: in the same roll if
   // nothing came out, otherwise in a roll of their own next to the developed one.

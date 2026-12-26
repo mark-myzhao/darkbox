@@ -165,6 +165,15 @@ test('starts empty, without sample photos', async t => {
   assert.deepEqual(page.errors, []);
 });
 
+test('links to the credits that the film data licence requires', async t => {
+  const page = await openApp(await newContext(t));
+  await Promise.all([page.waitForNavigation(), click(page, 'a[href="credits.html"]')]);
+  assert.match(await page.textContent('body'), /Andrea Volpato/);
+  for (const link of await page.locator('a').evaluateAll(all => all.map(a => a.href).filter(href => href.startsWith(location.origin)))) {
+    assert.equal((await page.request.get(link)).status(), 200, link);
+  }
+});
+
 test('photos and adjustments come back looking the same', async t => {
   const page = await openApp(await newContext(t));
   await addPhotos(page, 2);
@@ -230,6 +239,27 @@ test('removed photos are cleaned up', async t => {
   await click(page, '#rot');
   await flush(page);
   assert.ok(await storedCount(page) < stored);
+});
+
+test('deleting a roll removes its photos and shots from storage', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 2);
+  await startRoll(page, 2);
+  await relaunch(page);
+  const deleteOpenRoll = async () => {
+    await click(page, '#rollbtn');
+    await click(page, '#rollmenu .del');
+    await click(page, '#delgo');
+    await relaunch(page);
+  };
+  await deleteOpenRoll();
+  assert.deepEqual(await summary(page), { frames: 2, readable: 2, shots: [0], state: 'work', notice: '' });
+  await deleteOpenRoll();
+  assert.deepEqual(await summary(page), { frames: 0, readable: 0, shots: [], state: 'empty', notice: '' });
+  await addPhotos(page, 1);
+  await flush(page);
+  assert.equal(await storedCount(page), 2);   // original and preview
+  assert.deepEqual(page.errors, []);
 });
 
 test('a paired positive survives and can be swapped', async t => {
@@ -334,14 +364,46 @@ test('an unreadable photo can be removed and does not hide the others', async t 
   assert.equal((await summary(page)).frames, 1);
 });
 
+// Makes every photo take a moment to load after the next launch.
+const slowDownDecoding = page => page.addInitScript(() => {
+  const decode = Image.prototype.decode;
+  Image.prototype.decode = async function () { await decode.call(this); await new Promise(resolve => setTimeout(resolve, 800)); };
+});
+
+test('a deleted roll is gone even while the next one loads', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 1);
+  await startRoll(page, 1);
+  await slowDownDecoding(page);
+  await relaunch(page);
+  const rollsInMenu = await page.evaluate(() => {
+    document.querySelector('#rollbtn').click();
+    document.querySelector('#rollmenu .del').click();
+    document.querySelector('#delgo').click();
+    return document.querySelectorAll('#rollmenu [role=menuitemradio]').length;
+  });
+  assert.equal(rollsInMenu, 1);
+  await ready(page);
+  assert.equal((await summary(page)).state, 'work');
+});
+
+test('a roll cannot be deleted during an import', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 1);
+  await page.evaluate(() => { window.importing = __app.addFiles([new File([__app.F[0].blob], 'again.jpg', { type: 'image/jpeg' })], 'photo'); });
+  await click(page, '#rollbtn');
+  assert.equal(await page.locator('#rollmenu .del').count(), 0);
+  await page.evaluate(() => importing);
+  await click(page, '#rollbtn');
+  await click(page, '#rollbtn');
+  assert.equal(await page.locator('#rollmenu .del').count(), 1);
+});
+
 test('a slow photo does not undo switching to the other side', async t => {
   const page = await openApp(await newContext(t));
   await addPhotos(page, 1);
-  await relaunch(page);
-  await page.addInitScript(() => {
-    const decode = Image.prototype.decode;
-    Image.prototype.decode = async function () { await decode.call(this); await new Promise(resolve => setTimeout(resolve, 800)); };
-  });
+  await slowDownDecoding(page);
+  await flush(page);
   await page.reload();
   await page.waitForFunction(() => self.Darkbox?.isOpen);
   await click(page, '#kind [data-v=negative]');

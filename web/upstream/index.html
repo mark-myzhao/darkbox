@@ -11,7 +11,7 @@
 <!-- Latin + numerals, and Chinese text -->
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Noto+Sans+SC:wght@400;500;700&display=swap">
 <!-- Chinese display face, subset to the fixed strings that use it -->
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+QingKe+HuangYou&display=swap&text=一上下不个中么了什从他以会传住体作例保停像光入全其再冲冷几出分到制前功加动区单印卷原去反取只可台和品器图在地场基境处备复多失始字存定宽寸对导尺工差己已幅应底度开式张当录影待快性成我或所手打扫拍拖拟持按换据授接播支改放数整新方旋无时是显暂暖暗曝更有本机权来松析校模橙次款正没法浅浏消深添溶漂潜灰点照片独环理用由画白的盒直相看码示秒移程第粘纸细绿罩翻者胶能自色装视览解设试该请调负败贴转载边过这进选部里重锁镜长门阵除面页项频饱驱黑齐">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+QingKe+HuangYou&display=swap&text=暗盒">
 
 <style>
 /* ───────────── Tokens ───────────── */
@@ -79,7 +79,7 @@ img { display: block; }
 }
 .wordmark {
   margin: 0;
-  font: 400 26px/32px var(--f-display);
+  font: 700 26px/32px var(--f-text);
   letter-spacing: .04em;
 }
 
@@ -128,7 +128,7 @@ img { display: block; }
   border-radius: 4px;
   background: var(--ink);
   color: var(--paper);
-  font: 400 20px/24px var(--f-display);
+  font: 700 20px/24px var(--f-text);
   letter-spacing: .06em;
   transition: transform .08s;
 }
@@ -423,7 +423,7 @@ img { display: block; }
 }
 .tab {
   height: 56px;
-  font: 400 22px/28px var(--f-display);
+  font: 700 22px/28px var(--f-text);
   letter-spacing: .06em;
   color: var(--mute);
   position: relative;
@@ -651,7 +651,7 @@ body[data-state="empty"] .empty {
   padding: 24px;
 }
 body[data-state="empty"] .band .btn { opacity: .3; pointer-events: none; }
-.empty h2 { margin: 0; font: 400 40px/44px var(--f-display); letter-spacing: .04em; }
+.empty h2 { margin: 0; font: 700 40px/44px var(--f-text); letter-spacing: .04em; }
 .empty p { margin: 0; }
 .empty .btn { margin: 12px 0; }
 
@@ -672,7 +672,7 @@ body[data-state="drag"] .veil {
   border: 3px dashed var(--ink);
   border-radius: 4px;
 }
-.veil strong { font: 400 clamp(64px, 14vw, 160px)/1 var(--f-display); letter-spacing: .08em; }
+.veil strong { font: 700 clamp(64px, 14vw, 160px)/1 var(--f-text); letter-spacing: .08em; }
 
 /* ───────────── Phone and narrow windows ───────────── */
 @media (max-width: 999px) {
@@ -1269,7 +1269,7 @@ body[data-roll="shoot"] .frame-add, body[data-state="empty"][data-kind="digital"
 .door:active { transform: translateY(4px); border-bottom-width: 2px; margin-bottom: 4px; }
 .door-art { width: 160px; max-width: 100%; height: auto; aspect-ratio: 4 / 3; filter: drop-shadow(3px 4px 0 rgba(0,0,0,.2)); transition: transform .18s cubic-bezier(.3, 1.5, .6, 1); }
 .door:hover .door-art { transform: translateY(-5px) rotate(-2deg); }
-.door b { font: 400 26px/30px var(--f-display); letter-spacing: .06em; }
+.door b { font: 700 26px/30px var(--f-text); letter-spacing: .06em; }
 :root[data-theme="dark"] .door-art { filter: drop-shadow(0 0 .6px #F1EFE8) drop-shadow(0 0 .6px #F1EFE8) drop-shadow(3px 4px 0 #000); }
 
 /* Film box */
@@ -1325,7 +1325,7 @@ body[data-locked="1"] .lockbox { display: block; }
 .tank { display: none; }
 body[data-shot="dev"] .tank {
   position: absolute; inset: 0; margin: 0; display: grid; place-items: center; color: #F4F1E6;
-  font: 400 34px/1 var(--f-display); letter-spacing: .08em; font-variant-numeric: tabular-nums;
+  font: 700 34px/1 var(--f-text); letter-spacing: .08em; font-variant-numeric: tabular-nums;
   background: #150806 radial-gradient(ellipse at 50% 60%, rgba(217,43,15,.38), transparent 70%);
 }
 body[data-shot="dev"] .nocam, body[data-shot="dev"] .brite, body[data-shot="dev"] .finder video { display: none; }
@@ -1349,6 +1349,22 @@ body[data-shot="ready"] .cam .btn { background: var(--sleeve); animation: due 1s
 .band .seg-kind button:focus-visible { border-radius: 3px; }
 
 /*SKEUO-END*/
+
+/* Wordmark keeps the display face; buttons, tabs and big labels use the text face at 700 */
+.wordmark { font: 400 26px/32px "ZCOOL QingKe HuangYou", var(--f-text); letter-spacing: .04em; }
+.btn { font-size: 17px; letter-spacing: .02em; }
+.tab { font-size: 18px; letter-spacing: .04em; }
+.door b { font-size: 20px; letter-spacing: .04em; }
+.doors .door { width: 240px; }
+.pair.three { grid-template-columns: auto 1fr 1fr; }
+.pair.three .btn-line, .pair.three .btn { padding: 0 14px; white-space: nowrap; }
+.dlg-s { width: min(360px, calc(100vw - 32px)); }
+.delt { margin: 0 0 4px; font: 500 16px/24px var(--f-text); }
+.btn-danger { background: #D7301F; color: #fff; }
+.pop .del { color: #D7301F; }
+.rm-ico.bin { border: 0; background: none; }
+.rm-ico.bin::before { content: ""; position: absolute; left: 50%; top: 50%; width: 12px; height: 13px; margin: -5px 0 0 -6px; border: 1.5px solid currentColor; border-top: 0; border-radius: 0 0 2px 2px; box-shadow: 0 -3px 0 -0.5px currentColor; }
+
 </style>
 </head>
 <body data-kind="digital" data-tab="look" data-border="film" data-state="empty">
@@ -1470,24 +1486,21 @@ body[data-shot="ready"] .cam .btn { background: var(--sleeve); animation: due 1s
     </div>
 
     <div class="empty">
-      <h2 class="only-neg">放几张底片</h2>
-      <p class="only-neg">拖进来，或者直接粘贴</p>
-      <div class="empty-acts only-neg"><button class="btn" type="button" id="pickb">选图片</button></div>
-      <div class="doors only-dig">
-        <button class="door" type="button" id="pickd">
+      <div class="doors only-neg">
+        <button class="door" type="button" id="pickb">
           <svg class="door-art" viewBox="0 0 160 120" aria-hidden="true">
-            <g transform="rotate(-9 62 62)"><rect x="24" y="26" width="76" height="62" fill="#fff" stroke="#0E0E0E" stroke-width="2.5"/><rect x="31" y="33" width="62" height="42" fill="#2ED3C6"/><path d="M31 75l18-20 14 12 12-9 18 17z" fill="#0E0E0E"/></g>
-            <g transform="rotate(7 100 60)"><rect x="60" y="22" width="76" height="62" fill="#fff" stroke="#0E0E0E" stroke-width="2.5"/><rect x="67" y="29" width="62" height="42" fill="#FF5A36"/><circle cx="111" cy="44" r="8" fill="#FFC800"/><path d="M67 71l20-17 16 10 26-6v13z" fill="#0E0E0E"/></g>
-            <g><rect x="42" y="44" width="76" height="62" fill="#fff" stroke="#0E0E0E" stroke-width="2.5"/><rect x="49" y="51" width="62" height="42" fill="#C6ABFF"/><circle cx="66" cy="65" r="6" fill="#fff"/><path d="M49 93l22-16 12 8 14-12 14 12v8z" fill="#0E0E0E"/></g>
+            <g transform="rotate(-5 80 60)"><rect x="10" y="28" width="140" height="64" fill="#0E0E0E" stroke="#0E0E0E" stroke-width="2.500"/><rect x="18" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="30" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="42" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="54" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="66" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="78" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="90" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="102" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="114" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="126" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="138" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="18" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="30" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="42" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="54" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="66" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="78" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="90" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="102" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="114" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="126" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="138" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="16" y="42" width="40" height="36" fill="#E8742A"/><rect x="60" y="42" width="40" height="36" fill="#C95A1E"/><rect x="104" y="42" width="40" height="36" fill="#E8742A"/><path d="M60 78l12-14 9 8 8-6 11 12z" fill="#7A2F0C"/><circle cx="118" cy="54" r="6" fill="#7A2F0C"/></g>
           </svg>
-          <b>导入照片</b>
+          <b>加入底片</b>
         </button>
+      </div>
+      <div class="doors only-dig">
         <button class="door" type="button" id="shootb">
           <svg class="door-art" viewBox="0 0 160 120" aria-hidden="true">
             <g transform="rotate(-6 60 66)"><rect x="18" y="30" width="84" height="66" rx="2" fill="#FFC800" stroke="#0E0E0E" stroke-width="2.5"/><rect x="74" y="30" width="28" height="66" fill="#0E0E0E"/><text x="88" y="70" text-anchor="middle" font-family="Bricolage Grotesque,sans-serif" font-weight="800" font-size="19" fill="#FFC800">36</text><rect x="26" y="40" width="38" height="7" fill="#0E0E0E"/><rect x="26" y="52" width="24" height="5" fill="#0E0E0E" opacity=".55"/><rect x="18" y="82" width="56" height="14" fill="#FF5A36"/><path d="M18 82h56" stroke="#0E0E0E" stroke-width="2.5"/></g>
             <g transform="rotate(8 118 70)"><rect x="100" y="34" width="12" height="60" fill="#0E0E0E"/><rect x="106" y="30" width="40" height="68" rx="5" fill="#FFC800" stroke="#0E0E0E" stroke-width="2.5"/><rect x="106" y="30" width="40" height="9" rx="4" fill="#C9C6BA" stroke="#0E0E0E" stroke-width="2.5"/><rect x="106" y="89" width="40" height="9" rx="4" fill="#C9C6BA" stroke="#0E0E0E" stroke-width="2.5"/><rect x="119" y="22" width="14" height="9" fill="#0E0E0E"/><rect x="114" y="50" width="24" height="5" fill="#0E0E0E"/><rect x="114" y="60" width="16" height="4" fill="#0E0E0E" opacity=".55"/></g>
           </svg>
-          <b>拍一卷</b>
+          <b>装一卷</b>
         </button>
       </div>
       <p class="fine">图片只在本机处理，不会上传。</p>
@@ -1671,7 +1684,11 @@ body[data-shot="ready"] .cam .btn { background: var(--sleeve); animation: due 1s
         <button type="button" role="radio" aria-checked="false" data-v="120">120</button>
       </div></div>
   </div>
-  <div class="pair"><button class="btn-line" type="button" id="nrx">取消</button><button class="btn" type="button" id="nrgo">开始</button></div>
+  <div class="pair" id="nrpair"><button class="btn-line" type="button" id="nrx">取消</button><button class="btn-line" type="button" id="nrimp">导入照片</button><button class="btn" type="button" id="nrgo">开始</button></div>
+</div></dialog>
+<dialog id="delq" class="dlg dlg-s" aria-labelledby="delt"><div class="stack">
+  <p class="delt" id="delt"></p>
+  <div class="pair"><button class="btn-line" type="button" id="delx">取消</button><button class="btn btn-danger" type="button" id="delgo">删除</button></div>
 </div></dialog>
 <input id="shf" type="file" accept="image/*" capture="environment" hidden>
 <input id="file" type="file" accept="image/*" multiple hidden>
@@ -1843,7 +1860,7 @@ $('refx').onclick=()=>{stop();dropRef(f());thumb(cur);ui();T=1;draw()};
 $('refs').onclick=async()=>{const x=f();if(!x.ref||!x.blob)return;stop();const nb=x.ref.blob,pb=x.blob;msg('正在对调','busy');try{const im=await E.load(nb);dropUrl(x);E.free(x);Object.assign(x,im,{blob:nb,ref:null,_b:null,rot:0,rot0:0,flip:false,base:null,gray:null});solve();await setRef(x,pb);thumb(cur);ui();T=START();play()}catch(_){msg('对调失败','warn')}};
 // In the digital workspace everything dropped in is a photo and goes to the current import roll; in the negative workspace we look for the mask
 const imode=()=>mode==='digital'?'photo':'auto';
-$('addb').onclick=$('pickb').onclick=$('pickd').onclick=()=>{newImp=false;$('file').click()};
+$('addb').onclick=$('pickb').onclick=()=>{newImp=false;$('file').click()};
 $('file').onchange=e=>{const fs=[...e.target.files];e.target.value='';addFiles(fs,imode())};$('file').addEventListener('cancel',()=>{newImp=false});
 // When auto-detection is wrong, tapping the other half of the workspace switch moves this frame over
 $('retype').onclick=async()=>{const x=f();if(!x||!x.blob)return;stop();const i=cur;msg('正在重新载入','busy');
@@ -1859,7 +1876,16 @@ function rollMenu(){const r=roll();$('rolln').textContent=r?r.name:'新卷';cons
   for(const q of rolls)if(modeOf(q)===mode){const o=document.createElement('button'),live=q.state!=='done';o.type='button';o.setAttribute('role','menuitemradio');o.setAttribute('aria-checked',String(q===r));
     o.innerHTML='<i class="rm-ico '+(q.kind==='sim'?'pr':'cn')+'" style="--c:'+rcol(q)+'"></i><span></span>'+(q.kind==='shoot'?'<em>'+q.fmt+'</em>':'')+'<b'+(live?' class="live"':'')+'>'+(q.state==='developing'?'冲扫中':live?(q.shots.length>=q.cap?'待冲扫':q.shots.length+'/'+q.cap):nOf(q)+' 张')+'</b>';o.querySelector('span').textContent=q.name;
     o.onclick=()=>openRoll(q);m.append(o)}
-  for(const[act,cls,t]of mode==='negative'?[['neg','cn','新卷']]:[['sim','pr','导入一卷'],['shoot','cn','拍一卷']]){const n=document.createElement('button');n.type='button';n.setAttribute('role','menuitem');n.className='new';n.dataset.act=act;n.innerHTML='<i class="rm-ico add '+cls+'"></i>'+t;n.onclick=()=>openNew(act);m.append(n)}}
+  for(const[act,cls,t]of mode==='negative'?[['neg','cn','新卷']]:[['shoot','cn','新卷']]){const n=document.createElement('button');n.type='button';n.setAttribute('role','menuitem');n.className='new';n.dataset.act=act;n.innerHTML='<i class="rm-ico add '+cls+'"></i>'+t;n.onclick=()=>openNew(act);m.append(n)}
+  // Deleting the current roll: not while it is being developed, a load is running or an export is running
+  if(r&&r.state!=='developing'&&!loads&&!busy){const d=document.createElement('button');d.type='button';d.setAttribute('role','menuitem');d.className='new del';d.innerHTML='<i class="rm-ico bin"></i>删除这一卷';d.onclick=()=>askDel(r);m.append(d)}}
+// Confirmation first: a deleted roll cannot be brought back
+let delR=null;function askDel(r){delR=r;const n=nOf(r)+r.shots.length;$('delt').textContent='删除「'+r.name+'」和里面的 '+n+' 张？';$('delq').showModal();$('delx').focus()}
+function delRoll(r){if(!r||!rolls.includes(r)||r.state==='developing'||loads||busy)return false;stop();if(roll()===r&&r.state==='shooting')stopCam();
+  for(let i=F.length-1;i>=0;i--)if(F[i].roll===r.id){const x=F[i];if(x.ref)dropRef(x);E.free(x);frames()[i].remove();F.splice(i,1)}
+  r.shots=[];rolls.splice(rolls.indexOf(r),1);for(const k in cr)if(cr[k]===r)cr[k]=null;cur=-1;pick='';full=false;T=1;solve();latent(0);
+  openRoll([...rolls].reverse().find(q=>modeOf(q)===mode));return true}
+$('delx').onclick=()=>$('delq').close();$('delgo').onclick=()=>{$('delq').close();delRoll(delR);delR=null};
 {const b=$('rollbtn'),m=$('rollmenu'),shut=()=>{m.hidden=true;b.setAttribute('aria-expanded','false')};
   b.onclick=()=>{if(!m.hidden){shut();return}m.hidden=false;b.setAttribute('aria-expanded','true');const r=b.getBoundingClientRect();m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.min(r.bottom+6,innerHeight-m.offsetHeight-8)+'px';m.querySelector('[aria-checked=true]')?.focus()};
   m.addEventListener('click',shut);addEventListener('pointerdown',e=>{if(!m.hidden&&!m.contains(e.target)&&!b.contains(e.target))shut()});addEventListener('keydown',e=>{if(e.key==='Escape')shut()});addEventListener('resize',shut)}
@@ -1880,12 +1906,14 @@ function fbox(film,paper,fmt,lock){const m=LM.films.find(x=>x.id===film),neg=m.t
   return '<div class="fbox" style="--c:'+SLEEVE(film)+'"><div class="fbox-main"><b>'+m.label+'</b><span><i>'+(neg?'负片':'反转片')+'</i>'+(neg?'<i>'+PNAME(paper)+' 相纸</i>':'')+'</span>'+(lock?'<svg class="icon" role="img" aria-label="已锁定"><use href="#i-lock"/></svg>':'')+'</div><div class="fbox-side"><i>'+fmt+'</i><b>'+(fmt==='135'?36:12)+'</b><i>EXP</i></div></div>'}
 const NR={kind:'shoot',fmt:'135',film:'',paper:'',stock:'roll'},nrSync=()=>{$('nrpw').hidden=LM.films.find(m=>m.id===NR.film).type!=='neg';setSeg('nrf',NR.film);setSeg('nrp',NR.paper);setSeg('nrfmt',NR.fmt);$('nrbox').innerHTML=fbox(NR.film,NR.paper,NR.fmt)};
 // 'neg' new negative roll; 'shoot' load a roll to shoot; 'sim' pick photos straight into a new import roll
-function openNew(k){if(k==='sim'){newImp=true;$('file').click();return}if(!LM){msg('胶片数据没有载入','warn');return}NR.kind=k;$('nrs').hidden=k!=='shoot';$('nrn').hidden=k!=='neg';setSeg('nrn',NR.stock);$('nrgo').textContent=k==='shoot'?'装卷':'开始';$('nr').dataset.k=k;
+function openNew(k){if(k==='sim'){newImp=true;$('file').click();return}if(!LM){msg('胶片数据没有载入','warn');return}NR.kind=k;$('nrs').hidden=k!=='shoot';$('nrn').hidden=k!=='neg';setSeg('nrn',NR.stock);$('nrgo').textContent=k==='shoot'?'去拍':'开始';$('nrimp').hidden=k!=='shoot';$('nrpair').classList.toggle('three',k==='shoot');$('nr').dataset.k=k;
   if(!$('nrf').children.length){$('nrf').innerHTML=[['neg','负片'],['pos','反转片']].map(([t,l])=>'<p class="group">'+l+'</p>'+LM.films.filter(m=>m.type===t).map(m=>'<button type="button" role="radio" aria-checked="false" data-v="'+m.id+'" title="'+m.name+'" style="--tile:'+SLEEVE(m.id)+'">'+m.name.replace(/^\S+ /,'').replace('Vision3 ','')+'</button>').join('')).join('');
     $('nrp').innerHTML=LM.papers.map(p=>'<button type="button" role="radio" aria-checked="false" data-v="'+p.id+'" title="'+p.name+'">'+(PSHORT[p.id]||p.name)+'</button>').join('')}
   NR.film=SIM.film;NR.paper=SIM.paper;nrSync();$('nr').showModal();$('nrgo').focus();if(k==='shoot')$('nrf').querySelector('[aria-checked=true]')?.scrollIntoView({block:'nearest'})}
 seg('nrn',v=>{NR.stock=v;setSeg('nrn',v)});seg('nrf',v=>{NR.film=v;nrSync()});seg('nrp',v=>{NR.paper=v;nrSync()});seg('nrfmt',v=>{NR.fmt=v;nrSync()});
-$('nrx').onclick=()=>$('nr').close();$('shootb').onclick=()=>openNew('shoot');
+$('nrx').onclick=()=>$('nr').close();
+// Importing from the same dialog: the chosen film and paper become the starting look of the imported photos
+$('nrimp').onclick=()=>{SIM.film=NR.film;SIM.paper=NR.paper;$('nr').close();newImp=true;$('file').click()};$('shootb').onclick=()=>openNew('shoot');
 $('nrgo').onclick=async()=>{if(NR.kind==='neg'){newRoll('neg',{stock:NR.stock});$('nr').close();openRoll(roll());return}
   await camStart();   // The page reloads the first time the camera is allowed, so ask for the camera first, then open the roll
   const m=LM.films.find(x=>x.id===NR.film);newRoll('shoot',{film:m.id,paper:NR.paper,fmt:NR.fmt,cap:NR.fmt==='135'?36:12,state:'shooting',name:m.label});$('nr').close();openRoll(roll())};
@@ -1929,7 +1957,7 @@ $('sj').onclick=$('sj-top').onclick=saveJpg;
 $('sv').onclick=async()=>{if(!f()||busy)return;stop();cancelled=false;lock(true);prog(0);body.dataset.export='running';try{const b=await video();if(cancelled)done('已取消');else if(!b)done('这个浏览器不能录制视频');else{await save(nm(f())+'_develop'+(b.type.includes('mp4')?'.mp4':'.webm'),b);if(vnote)$('xmsg').textContent+='（'+vnote+'）'}}finally{lock(false);T=1;draw()}};
 $('cancel').onclick=()=>{cancelled=true};
 new ResizeObserver(()=>draw()).observe($('stage'));
-self.__E=E;self.__app={video,jpg,B,vt,addFiles,setTab,rolls,takeShot,develop,openNew,get F(){return F},go:(i,t)=>{cur=i;T=t;ui();draw()}};
+self.__E=E;self.__app={video,jpg,B,vt,addFiles,setTab,rolls,takeShot,develop,openNew,delRoll,get F(){return F},go:(i,t)=>{cur=i;T=t;ui();draw()}};
 async function boot(keep){if(keep?.b){B.fmt=keep.b.fmt||'auto';B.label=keep.b.label||'';B.on=keep.b.on||(keep.b.fmt==='none'?'none':'full');if(B.fmt==='none')B.fmt='auto';B.font=keep.b.font==='wide'?'wide':'pix';if(keep.b.w)Object.assign(B.w,keep.b.w);B.inv=keep.b.inv?1:0;$('bl').value=B.label;setSeg('iv',B.inv);E.setInv(B.inv)}
   if(keep?.tab)setTab(keep.tab);
   fetch('luts/luts.json').then(r=>r.json()).then(m=>{LM=m;
