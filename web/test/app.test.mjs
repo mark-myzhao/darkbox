@@ -206,43 +206,51 @@ test('an undeveloped roll survives and can be developed later', async t => {
   assert.deepEqual(page.errors, []);
 });
 
-test('a shot captures what the bright frame shows, and the roll keeps its focal length', async t => {
+// Replaces the camera with a still picture: red grows from left to right, green downwards.
+const useGradientCamera = (page, width, height) => page.evaluate(([width, height]) => {
+  const canvas = Object.assign(document.createElement('canvas'), { width, height }), context = canvas.getContext('2d');
+  const pixels = context.createImageData(width, height);
+  for (let i = 0; i < width * height; i++) pixels.data.set([i % width / width * 255, Math.floor(i / width) / height * 255, 0, 255], i * 4);
+  setInterval(() => context.putImageData(pixels, 0, 0), 100);
+  navigator.mediaDevices.getUserMedia = async () => canvas.captureStream(10);
+}, [width, height]);
+
+for (const { name, camera, format, ratio } of [
+  { name: 'upright 135', camera: [900, 1600], format: '135', ratio: 2 / 3 },
+  { name: 'sideways 135', camera: [1600, 900], format: '135', ratio: 3 / 2 },
+  { name: 'upright 120', camera: [900, 1600], format: '120', ratio: 1 }
+]) test(`a shot is what the bright frame shows: ${name}`, async t => {
   const page = await openApp(await newContext(t));
-  // A still 1600x900 camera picture: red grows from left to right, green from top to bottom.
-  await page.evaluate(() => {
-    const canvas = Object.assign(document.createElement('canvas'), { width: 1600, height: 900 }), context = canvas.getContext('2d');
-    const paint = () => {
-      const pixels = context.createImageData(1600, 900);
-      for (let i = 0; i < pixels.data.length; i += 4) {
-        const pixel = i / 4;
-        pixels.data.set([pixel % 1600 / 1600 * 255, Math.floor(pixel / 1600) / 900 * 255, 0, 255], i);
-      }
-      context.putImageData(pixels, 0, 0);
-    };
-    paint();
-    setInterval(paint, 200);
-    navigator.mediaDevices.getUserMedia = async () => canvas.captureStream(10);
-  });
-  await startRoll(page, 1);                       // 35 mm by default
-  await click(page, '#fl');                       // 50 mm
+  await useGradientCamera(page, ...camera);
+  await startRoll(page, 0);
+  await page.evaluate(format => { __app.rolls[0].fmt = format; }, format);
+  await click(page, '#fl');                       // 35 to 50 mm, and redraws the finder
+  assert.equal(await page.textContent('#fl'), '50mm');
   await click(page, '#shut');
-  await page.waitForFunction(() => __app.rolls[0].shots.length === 2);
-  await relaunch(page);
-  assert.equal(await page.evaluate(() => document.getElementById('fl').textContent), '50mm');
-  const edges = await page.evaluate(() => Promise.all(__app.rolls[0].shots.map(async shot => {
-    const picture = await createImageBitmap(await Darkbox.read(shot)), { width, height } = picture;
+  await page.waitForFunction(() => __app.rolls[0].shots.length === 1);
+  // Both as fractions of the camera picture: the frame on screen, and what the shot contains.
+  const { frame, shot } = await page.evaluate(async () => {
+    const video = document.getElementById('vf'), box = video.getBoundingClientRect(), bright = document.querySelector('.brite').getBoundingClientRect();
+    const zoom = Math.max(box.width / video.videoWidth, box.height / video.videoHeight);   // object-fit: cover
+    const within = (edge, start, size, pixels) => .5 + (edge - start - size / 2) / zoom / pixels;
+    const picture = await createImageBitmap(__app.rolls[0].shots[0]), { width, height } = picture;
     const context = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d');
     context.drawImage(picture, 0, 0);
-    const [red] = context.getImageData(1, height / 2, 1, 1).data, [, green] = context.getImageData(width / 2, 1, 1, 1).data;
-    return { left: red / 255, top: green / 255, ratio: width / height };
-  })));
-  // The finder shows the central 3:2 part (1350x900); the frame is 26/35 or 26/50 of it.
-  for (const [i, focalLength] of [35, 50].entries()) {
-    const scale = 26 / focalLength;
-    assert.ok(Math.abs(edges[i].ratio - 1.5) < .01, `ratio ${edges[i].ratio}`);
-    assert.ok(Math.abs(edges[i].left - (.5 - 1350 / 1600 * scale / 2)) < .04, `left ${edges[i].left}`);
-    assert.ok(Math.abs(edges[i].top - (.5 - scale / 2)) < .04, `top ${edges[i].top}`);
-  }
+    const at = (x, y) => [...context.getImageData(x, y, 1, 1).data].slice(0, 2).map(value => value / 255);
+    return {
+      frame: [within(bright.left, box.left, box.width, video.videoWidth), within(bright.top, box.top, box.height, video.videoHeight),
+        within(bright.right, box.left, box.width, video.videoWidth), within(bright.bottom, box.top, box.height, video.videoHeight)],
+      shot: [...at(1, 1), ...at(width - 2, height - 2)]
+    };
+  });
+  frame.forEach((edge, i) => assert.ok(Math.abs(edge - shot[i]) < .025, `edge ${i}: frame ${edge}, shot ${shot[i]}`));
+  const width = (shot[2] - shot[0]) * camera[0], height = (shot[3] - shot[1]) * camera[1];
+  assert.ok(Math.abs(width / height - ratio) < .04, `ratio ${width / height}`);
+  // 26 mm covers the camera's long side, so 50 mm has a diagonal of 26/50 of a full 3:2 frame.
+  const diagonal = 26 / 50 * 1600 * Math.hypot(1, 2 / 3);
+  assert.ok(Math.abs(Math.hypot(width, height) / diagonal - 1) < .03, `diagonal ${Math.hypot(width, height)}`);
+  await relaunch(page);
+  assert.equal(await page.textContent('#fl'), '50mm');
 });
 
 test('exports JPG in full detail, and video', async t => {

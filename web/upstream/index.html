@@ -1367,11 +1367,26 @@ body[data-shot="ready"] .cam .btn { background: var(--sleeve); animation: due 1s
 
 
 /* Focal length: the bright frame is what the shot keeps; the rest of the live view is dimmed */
-.brite { inset: auto; left: 50%; top: 50%; width: calc(var(--k, 1) * 100%); height: calc(var(--k, 1) * 100%); transform: translate(-50%, -50%); border-radius: 6px; box-shadow: 0 0 0 999px rgba(0,0,0,.5); }
+.brite { inset: auto; left: 50%; top: 50%; width: calc(var(--kx, 1) * 100%); height: calc(var(--ky, 1) * 100%); transform: translate(-50%, -50%); border-radius: 6px; box-shadow: 0 0 0 999px rgba(0,0,0,.5); }
 body[data-cam="off"] .brite { width: 88%; height: 86%; box-shadow: none; }
-.fl { position: absolute; left: calc(50% - var(--k, 1) * 50% + 10px); top: calc(50% - var(--k, 1) * 50% + 10px); height: 24px; padding: 0 8px; border-radius: 12px; background: rgba(255,255,255,.9); color: #0E0E0E; font: 700 12px/24px var(--f-text); font-variant-numeric: tabular-nums; }
+.fl { position: absolute; left: calc(50% - var(--kx, 1) * 50% + 10px); top: calc(50% - var(--ky, 1) * 50% + 10px); height: 24px; padding: 0 8px; border-radius: 12px; background: rgba(255,255,255,.9); color: #0E0E0E; font: 700 12px/24px var(--f-text); font-variant-numeric: tabular-nums; }
 .fl::after { content: ""; position: absolute; inset: -10px; }
 body[data-cam="off"] .fl, body[data-shot="dev"] .fl, body[data-shot="ready"] .fl { display: none; }
+/* 135 held upright: the finder turns to 2:3, following the stream */
+body[data-vert="1"]:not([data-fmt="120"]) .finder { aspect-ratio: 2 / 3; width: min(100%, calc((100dvh - 330px) * .6667)); margin-inline: auto; }
+
+/* Dialogs: actions are equal buttons told apart by fill only; cancel is a small close mark in the corner */
+.dlg { position: relative; }
+.dlg:focus { outline: none; }
+.dlg .pair { align-items: stretch; }
+.dlg .pair.one { grid-template-columns: 1fr; }
+.dlg .pair > .btn, .dlg .pair > .btn-line { height: 48px; margin: 0; padding: 0 12px; box-sizing: border-box; width: 100%; font: 700 16px/1 var(--f-text); letter-spacing: .02em; border: 2px solid var(--ink); border-bottom-width: 5px; border-radius: 4px; display: grid; place-items: center; }
+.dlg .pair > .btn:active, .dlg .pair > .btn-line:active { transform: none; border-bottom-width: 5px; margin: 0; filter: brightness(.9); }
+.dlg .pair > .btn-danger { border-color: #8E1D12; }
+.dlg-x { position: absolute; right: 6px; top: 6px; width: 32px; height: 32px; border-radius: 50%; z-index: 2; background: var(--paper); }
+.dlg-x::before, .dlg-x::after { content: ""; position: absolute; left: 9px; right: 9px; top: 15px; height: 2px; background: currentColor; transform: rotate(45deg); }
+.dlg-x::after { transform: rotate(-45deg); }
+#nr .stack:first-of-type { padding-top: 22px; }
 
 /* Loading a roll: the film list is quiet type with a colour dot; only the chosen film is a solid box */
 #nrf { gap: 2px 6px; }
@@ -1687,7 +1702,7 @@ body[data-cam="off"] .fl, body[data-shot="dev"] .fl, body[data-shot="ready"] .fl
 
 <div class="veil" aria-hidden="true"><strong>松手</strong></div>
 <div class="menu pop" id="rollmenu" role="menu" hidden></div>
-<dialog id="nr" class="dlg" aria-label="新卷"><div class="stack">
+<dialog id="nr" class="dlg" aria-label="新卷" tabindex="-1"><button class="dlg-x" type="button" id="nrx" aria-label="取消"></button><div class="stack">
   <div class="seg" role="radiogroup" aria-label="胶卷" id="nrn">
     <button type="button" role="radio" aria-checked="true" data-v="gold">Gold 200</button>
     <button type="button" role="radio" aria-checked="false" data-v="roll">其他胶卷</button>
@@ -1704,9 +1719,9 @@ body[data-cam="off"] .fl, body[data-shot="dev"] .fl, body[data-shot="ready"] .fl
       </div></div>
     </div></details>
   </div>
-  <div class="pair" id="nrpair"><button class="btn-line" type="button" id="nrx">取消</button><button class="btn-line" type="button" id="nrimp">导入照片</button><button class="btn" type="button" id="nrgo">开始</button></div>
+  <div class="pair" id="nrpair"><button class="btn-line" type="button" id="nrimp">导入照片</button><button class="btn" type="button" id="nrgo">开始</button></div>
 </div></dialog>
-<dialog id="delq" class="dlg dlg-s" aria-labelledby="delt"><div class="stack">
+<dialog id="delq" class="dlg dlg-s" aria-labelledby="delt" tabindex="-1"><div class="stack">
   <p class="delt" id="delt"></p>
   <div class="pair"><button class="btn-line" type="button" id="delx">取消</button><button class="btn btn-danger" type="button" id="delgo">删除</button></div>
 </div></dialog>
@@ -1873,7 +1888,7 @@ async function addNegs(fs,mode){stop();const L=[];let n=0;body.dataset.state='wo
   if(mode==='auto'&&LM&&!L.some(o=>o.im.negScore>0)){for(const o of L)E.free(o.im);loads--;try{return await addPhotos(L.map(o=>o.b))}finally{loads++}}
   let negs=L.filter(o=>o.im.negScore>0);if(L.length===1)negs=L;else if(!negs.length)negs=[...L].sort((a,b)=>b.im.ring-a.im.ring).slice(0,Math.ceil(L.length/2));   // Adding several at once: each negative becomes a frame, the rest are matched as reference prints
   if(F.some(x=>x.demo&&x.roll===rollFor('neg').id))newRoll('neg');const ids=[];for(const o of negs)ids.push(await add(o.b,nameOf(o.b),false,0,o.im));solve();
-  for(const o of L)if(!negs.includes(o)){E.free(o.im);msg('正在对齐成片','busy');const R=await E.loadRef(o.b);let bi=-1,ba={score:-9};for(const i of ids){const A=E.align(F[i],R);if(A.score>ba.score){ba=A;bi=i}}attach(F[bi],R,o.b,ba)}
+  for(const o of L)if(!negs.includes(o)){E.free(o.im);msg('正在对齐成片','busy');let R;try{R=await E.loadRef(o.b)}catch(_){msg('打不开 '+o.b.name,'warn');continue}let bi=-1,ba={score:-9};for(const i of ids){const A=E.align(F[i],R);if(A.score>ba.score){ba=A;bi=i}}attach(F[bi],R,o.b,ba)}
   F.forEach((_,i)=>thumb(i));setTab('look');sel(ids[0]);T=START();play()}
 $('own-add').onclick=()=>$('reff').click();
 $('reff').onchange=async e=>{const b=e.target.files[0];e.target.value='';if(!b||!f())return;stop();msg('正在对齐成片','busy');try{await setRef(f(),b);thumb(cur);ui();T=START();play()}catch(_){msg('打不开这张成片','warn')}};
@@ -1902,7 +1917,7 @@ function rollMenu(){const r=roll();$('rolln').textContent=r?r.name:'新卷';cons
   // Deleting the current roll: not while it is being developed, a load is running or an export is running
   if(r&&r.state!=='developing'&&!loads&&!busy){const d=document.createElement('button');d.type='button';d.setAttribute('role','menuitem');d.className='new del';d.innerHTML='<i class="rm-ico bin"></i>删除这一卷';d.onclick=()=>askDel(r);m.append(d)}}
 // Confirmation first: a deleted roll cannot be brought back
-let delR=null;function askDel(r){delR=r;const n=nOf(r)+r.shots.length;$('delt').textContent='删除「'+r.name+'」和里面的 '+n+' 张？';$('delq').showModal();$('delx').focus()}
+let delR=null;function askDel(r){delR=r;const n=nOf(r)+r.shots.length;$('delt').textContent='删除「'+r.name+'」和里面的 '+n+' 张？';$('delq').showModal();$('delq').focus()}
 function delRoll(r){if(!r||!rolls.includes(r)||r.state==='developing'||loads||busy)return false;stop();if(roll()===r&&r.state==='shooting')stopCam();
   for(let i=F.length-1;i>=0;i--)if(F[i].roll===r.id){const x=F[i];if(x.ref)dropRef(x);E.free(x);frames()[i].remove();F.splice(i,1)}
   r.shots=[];rolls.splice(rolls.indexOf(r),1);for(const k in cr)if(cr[k]===r)cr[k]=null;cur=-1;pick='';full=false;T=1;solve();latent(0);ui();
@@ -1928,10 +1943,10 @@ function fbox(film,paper,fmt,lock){const m=LM.films.find(x=>x.id===film),neg=m.t
   return '<div class="fbox" style="--c:'+SLEEVE(film)+'"><div class="fbox-main"><b>'+m.label+'</b><span><i>'+(neg?'负片':'反转片')+'</i>'+(neg?'<i>'+PNAME(paper)+' 相纸</i>':'')+'</span>'+(lock?'<svg class="icon" role="img" aria-label="已锁定"><use href="#i-lock"/></svg>':'')+'</div><div class="fbox-side"><i>'+fmt+'</i><b>'+(fmt==='135'?36:12)+'</b><i>EXP</i></div></div>'}
 const NR={kind:'shoot',fmt:'135',film:'',paper:'',stock:'roll'},nrSync=()=>{$('nrpw').hidden=LM.films.find(m=>m.id===NR.film).type!=='neg';setSeg('nrf',NR.film);setSeg('nrp',NR.paper);setSeg('nrfmt',NR.fmt);$('nrbox').innerHTML=fbox(NR.film,NR.paper,NR.fmt)};
 // 'neg' new negative roll; 'shoot' load a roll to shoot; 'sim' pick photos straight into a new import roll
-function openNew(k){if(k==='sim'){newImp=true;$('file').click();return}if(!LM){msg('胶片数据没有载入','warn');return}NR.kind=k;$('nrs').hidden=k!=='shoot';$('nrn').hidden=k!=='neg';setSeg('nrn',NR.stock);$('nrgo').textContent=k==='shoot'?'去拍':'开始';$('nrimp').hidden=k!=='shoot';$('nrpair').classList.toggle('three',k==='shoot');$('nr').dataset.k=k;
+function openNew(k){if(k==='sim'){newImp=true;$('file').click();return}if(!LM){msg('胶片数据没有载入','warn');return}NR.kind=k;$('nrs').hidden=k!=='shoot';$('nrn').hidden=k!=='neg';setSeg('nrn',NR.stock);$('nrgo').textContent=k==='shoot'?'去拍':'开始';$('nrimp').hidden=k!=='shoot';$('nrpair').classList.toggle('one',k!=='shoot');$('nr').dataset.k=k;
   if(!$('nrf').children.length){$('nrf').innerHTML=[['neg','负片'],['pos','反转片']].map(([t,l])=>'<p class="group">'+l+'</p>'+LM.films.filter(m=>m.type===t).map(m=>'<button type="button" role="radio" aria-checked="false" data-v="'+m.id+'" title="'+m.name+'" style="--tile:'+SLEEVE(m.id)+'">'+m.name.replace(/^\S+ /,'').replace('Vision3 ','')+'</button>').join('')).join('');
     $('nrp').innerHTML=LM.papers.map(p=>'<button type="button" role="radio" aria-checked="false" data-v="'+p.id+'" title="'+p.name+'">'+(PSHORT[p.id]||p.name)+'</button>').join('')}
-  NR.film=SIM.film;NR.paper=SIM.paper;nrSync();$('nrmore').open=false;$('nr').showModal();$('nrgo').focus();if(k==='shoot')$('nrf').querySelector('[aria-checked=true]')?.scrollIntoView({block:'nearest'})}
+  NR.film=SIM.film;NR.paper=SIM.paper;nrSync();$('nrmore').open=false;$('nr').showModal();$('nr').focus();if(k==='shoot')$('nrf').querySelector('[aria-checked=true]')?.scrollIntoView({block:'nearest'})}
 seg('nrn',v=>{NR.stock=v;setSeg('nrn',v)});seg('nrf',v=>{NR.film=v;nrSync()});seg('nrp',v=>{NR.paper=v;nrSync()});seg('nrfmt',v=>{NR.fmt=v;nrSync()});
 $('nrx').onclick=()=>$('nr').close();
 // Importing from the same dialog: the chosen film and paper become the starting look of the imported photos
@@ -1942,17 +1957,26 @@ $('nrgo').onclick=async()=>{if(NR.kind==='neg'){newRoll('neg',{stock:NR.stock});
 let cam=null,camOff=false;
 // Focal length: browsers do not expose the lens, so the rear camera is assumed to be LENS_EQ mm (35mm equivalent).
 // The bright frame marks exactly what a shot keeps; longer focal lengths are a centre crop of the live view.
-const LENS_EQ=26,FLS=[28,35,50],flK=r=>camOff?1:LENS_EQ/(r.fl||35);
+const LENS_EQ=26,FLS=[28,35,50];
+// One function drives both the bright frame and the capture. w,h: stream size. The finder shows the stream cropped to
+// the format's aspect (135: 3:2, or 2:3 when the stream is upright; 120: square). For 135 the frame's long side is
+// (LENS_EQ / focal length) x the stream's long side. For 120 the square has the same diagonal as that 135 frame.
+// If the frame would not fit inside the stream (28mm on a 16:9 stream), it is scaled down to fit, so the finder never shows less than the frame.
+function frameOf(r,w,h){if(!w||!h){const up=innerHeight>innerWidth;w=up?9:16;h=up?16:9}const up=h>w,sq=r.fmt==='120',A=sq?1:up?2/3:1.5,L=LENS_EQ/(r.fl||35)*Math.max(w,h);
+  let fw,fh;if(sq)fw=fh=L*Math.hypot(1,1/1.5)/Math.SQRT2;else if(up){fh=L;fw=L/1.5}else{fw=L;fh=L/1.5}
+  let vw=w,vh=w/A;if(vh>h){vh=h;vw=h*A}const s=Math.min(1,vw/fw,vh/fh);fw*=s;fh*=s;return{fw:Math.round(fw),fh:Math.round(fh),kx:fw/vw,ky:fh/vh,up:up&&!sq}}
+function frameUi(){const r=roll();if(!r||r.kind!=='shoot')return;const v=$('vf'),g=frameOf(r,v.videoWidth,v.videoHeight),fd=$('finder');body.dataset.vert=g.up&&!camOff?'1':'0';fd.style.setProperty('--kx',camOff?1:g.kx);fd.style.setProperty('--ky',camOff?1:g.ky)}
+$('vf').addEventListener('resize',frameUi);$('vf').addEventListener('loadedmetadata',frameUi);addEventListener('resize',frameUi);
 $('fl').onclick=()=>{const r=roll();if(!r||r.state!=='shooting')return;r.fl=FLS[(FLS.indexOf(r.fl||35)+1)%FLS.length];shootUi()};
 async function camStart(){if(cam||camOff)return;try{cam=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:3840},height:{ideal:2160}},audio:false});$('vf').srcObject=cam;await $('vf').play().catch(()=>{})}catch(_){cam=null;camOff=true}}
 // A shot frame is just an undeveloped frame on the strip
 function latent(n){const L=$$('.latent',$('thumbs'));while(L.length>n)$('thumbs').removeChild(L.pop());for(let i=L.length;i<n;i++){const d=document.createElement('div');d.className='latent';d.setAttribute('aria-hidden','true');d.innerHTML='<span>▸'+(i+1)+'</span><i></i>';$('rollbtn').after(d)}}
 function stopCam(){if(cam){for(const t of cam.getTracks())t.stop();cam=null;$('vf').srcObject=null}}
-function shootUi(){const r=roll(),on=r.state==='shooting';body.dataset.fmt=r.fmt;body.dataset.shot=!on?'dev':r.shots.length>=r.cap?'ready':'on';$('shfmt').textContent=r.fmt;body.style.setProperty('--sleeve',SLEEVE(r.film));$('shn').textContent=String(r.shots.length).padStart(2,'0');$('shc').textContent=r.cap;$('shfilm').textContent=r.name;latent(r.shots.length);$('finder').style.setProperty('--k',flK(r));$('fl').textContent=(r.fl||35)+'mm';
+function shootUi(){const r=roll(),on=r.state==='shooting';body.dataset.fmt=r.fmt;body.dataset.shot=!on?'dev':r.shots.length>=r.cap?'ready':'on';$('shfmt').textContent=r.fmt;body.style.setProperty('--sleeve',SLEEVE(r.film));$('shn').textContent=String(r.shots.length).padStart(2,'0');$('shc').textContent=r.cap;$('shfilm').textContent=r.name;latent(r.shots.length);frameUi();$('fl').textContent=(r.fl||35)+'mm';
   $('shut').disabled=!on||r.shots.length>=r.cap;$('dev').disabled=!on||!r.shots.length;body.dataset.cam=camOff?'off':'on';if(on&&!cam&&!camOff)camStart().then(()=>{if(camOff)body.dataset.cam='off'})}
 // Shots go into the roll without being shown; nothing is visible before developing
 function takeShot(b){const r=roll();if(!r||r.state!=='shooting'||r.shots.length>=r.cap||!b)return;r.shots.push(b);const fd=$('finder');fd.classList.remove('snap');void fd.offsetWidth;fd.classList.add('snap');const c=$('cam');c.classList.remove('adv');void c.offsetWidth;c.classList.add('adv');rollMenu();shootUi()}
-$('shut').onclick=()=>{const v=$('vf');if(cam&&v.videoWidth){const r=roll(),A=r.fmt==='120'?1:1.5,w=v.videoWidth,h=v.videoHeight,k=flK(r);let cw=w,ch=w/A;if(ch>h){ch=h;cw=h*A}cw=Math.round(cw*k);ch=Math.round(ch*k);   // the part of the live view inside the bright frame
+$('shut').onclick=()=>{const v=$('vf');if(cam&&v.videoWidth){const w=v.videoWidth,h=v.videoHeight,g=frameOf(roll(),w,h),cw=g.fw,ch=g.fh;   // the part of the live view inside the bright frame
   const c=document.createElement('canvas');c.width=cw;c.height=ch;c.getContext('2d').drawImage(v,(w-cw)/2,(h-ch)/2,cw,ch,0,0,cw,ch);c.toBlob(takeShot,'image/jpeg',.95)}else $('shf').click()};
 $('shf').onchange=e=>{const fs=[...e.target.files];e.target.value='';for(const b of fs)takeShot(b)};
 // Centre crop to format: 135 is 3:2 (2:3 in portrait), 120 is 6x6

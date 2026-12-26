@@ -17,3 +17,6 @@
   color: var(--ink);
 }
 .dbx-notice .btn-line { flex: none; padding: 0 14px; }
+
+/* Dialogs take the focus themselves when they open; a ring around all of one says nothing. */
+dialog:focus-visible { outline: none; }
