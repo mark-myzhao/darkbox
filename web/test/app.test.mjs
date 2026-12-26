@@ -276,6 +276,36 @@ test('the finder follows a phone turned sideways', async t => {
   await finderIs(300, 3 / 2);
 });
 
+test('the finder keeps its shape and the shutter stays on small screens', async t => {
+  const page = await openApp(await newContext(t));
+  await startRoll(page, 0);
+  for (const [cameraWidth, cameraHeight, screens] of [
+    [900, 1600, [[320, 454], [320, 568], [375, 553], [393, 852]]],
+    [1600, 900, [[568, 320], [667, 375], [844, 390], [320, 454], [1280, 720]]]
+  ]) {
+    await useGradientCamera(page, cameraWidth, cameraHeight);
+    await page.evaluate(async () => { document.getElementById('vf').srcObject = await navigator.mediaDevices.getUserMedia(); });
+    await page.waitForFunction(width => document.getElementById('vf').videoWidth === width, cameraWidth);
+    for (const [width, height] of screens) for (const format of ['135', '120']) {
+      await page.setViewportSize({ width, height });
+      await page.evaluate(format => { document.body.dataset.fmt = __app.rolls[0].fmt = format; dispatchEvent(new Event('resize')); }, format);
+      const { ratio, bottom } = await page.evaluate(() => {
+        const finder = document.getElementById('finder').getBoundingClientRect();
+        return { ratio: finder.width / finder.height, bottom: document.getElementById('shut').getBoundingClientRect().bottom };
+      });
+      const expected = format === '120' ? 1 : cameraWidth < cameraHeight ? 2 / 3 : 3 / 2;
+      assert.ok(Math.abs(ratio - expected) < .02 && bottom <= height, `${width}×${height}, ${format}: ratio ${ratio}, shutter ends at ${bottom}`);
+    }
+  }
+});
+
+test('an update does not take the library away from another window', async t => {
+  const context = await newContext(t), first = await openApp(context);
+  assert.equal(await first.evaluate(() => Darkbox.ownsLibrary()), true);
+  const second = await openApp(context);
+  assert.deepEqual([await first.evaluate(() => Darkbox.ownsLibrary()), await second.evaluate(() => Darkbox.ownsLibrary())], [false, true]);
+});
+
 test('the focal length can be changed by touch, also after a shot', async t => {
   const page = await openApp(await newContext(t));
   await startRoll(page, 1);

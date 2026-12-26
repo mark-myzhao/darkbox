@@ -20,7 +20,10 @@
       running = !!video.srcObject;
       const ratio = Math.min(devicePixelRatio, MAX_PIXEL_RATIO);
       const width = Math.round(canvas.clientWidth * ratio), height = Math.round(canvas.clientHeight * ratio);
-      if (canvas.width !== width || canvas.height !== height) Object.assign(canvas, { width, height });
+      if (canvas.width !== width || canvas.height !== height) {
+        Object.assign(canvas, { width, height });          // also clears it
+        shownTime = -1;
+      }
       if (!running) return context.clearRect(0, 0, width, height);
       requestAnimationFrame(draw);
       const { videoWidth, videoHeight, currentTime } = video;

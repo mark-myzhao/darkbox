@@ -17,7 +17,7 @@ self.Darkbox = {};
       control.type = 'button';
       control.className = 'btn-line';
       control.textContent = button === 'reload' ? '重新载入' : '知道了';
-      control.onclick = button === 'reload' ? () => location.reload() : Darkbox.hideNotice;
+      control.onclick = button === 'reload' ? () => Darkbox.flush().finally(() => location.reload()) : Darkbox.hideNotice;
       element.append(control);
     }
     element.hidden = false;

@@ -142,6 +142,8 @@
     };
   });
 
+  const ownsLibrary = async () => await transact('readonly', stores => stores.state.get('owner')) === me;
+
   function loseOwnership() {
     writable = false;
     Darkbox.showNotice('已在另一个窗口打开', 'reload');
@@ -254,5 +256,5 @@
   });
   addEventListener('pagehide', flush);
 
-  Object.assign(Darkbox, { Stored, read, store, flush });
+  Object.assign(Darkbox, { Stored, read, store, flush, ownsLibrary });
 }

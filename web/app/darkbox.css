@@ -29,18 +29,18 @@ dialog.dlg:focus-visible { box-shadow: none !important; }   /* upstream sets the
 
 /* The finder has the shape of the frame, and finder.js draws the frame in it. The <video> only
    feeds that canvas. 310px is the height of everything on the screen around the finder. */
-body[data-state="shoot"] #finder { --shape: 1.5; aspect-ratio: var(--shape); width: min(100%, (100dvh - 310px) * var(--shape)); height: auto; margin: auto; }
+body[data-state="shoot"] #finder { --shape: 1.5; aspect-ratio: var(--shape); width: min(100%, (100dvh - 310px) * var(--shape)); height: auto; min-height: 0; margin: auto; }
 body[data-state="shoot"][data-vert="1"] #finder { --shape: .66667; }
 body[data-state="shoot"][data-fmt="120"] #finder { --shape: 1; }
 #finder video, #dbx-finder { position: absolute; inset: 0; width: 100%; height: 100%; }
 #finder video { opacity: 0; }
-#finder .brite { border-color: transparent; }
+#finder .brite { border-color: transparent; }   /* only its centre mark is left */
 #finder::before { z-index: 1; }   /* the glass highlight stays above the picture */
 body[data-cam="off"] #dbx-finder, body[data-shot="dev"] #dbx-finder { display: none; }
 body[data-shot="ready"] #dbx-finder { opacity: .25; }
 
 @media (orientation: landscape) and (max-height: 520px) {
-  body[data-state="shoot"] #finder { width: auto; height: 100%; }
+  body[data-state="shoot"] #finder { width: min(100%, (100dvh - 20px) * var(--shape)); }
   #nr #nrpair { position: sticky; bottom: env(safe-area-inset-bottom); }   /* no need to scroll to the buttons */
 }
 

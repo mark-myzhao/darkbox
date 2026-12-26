@@ -9,9 +9,13 @@ if (navigator.serviceWorker) {
     if (!document.hidden) registered.then(registration => registration.update()).catch(() => {});
   });
 
-  // The page on screen came from the previous version. Replace it at once if it hasn't been used.
-  if (serviceWorker.controller) serviceWorker.addEventListener('controllerchange', () => {
-    if (!navigator.userActivation?.hasBeenActive) location.reload();
+  // The page on screen then still is the previous version. Replace it at once if nobody has used
+  // it and no other window has the library open; otherwise offer to.
+  let installed = !!serviceWorker.controller;
+  serviceWorker.addEventListener('controllerchange', async () => {
+    if (!installed) return installed = true;
+    const unused = navigator.userActivation?.hasBeenActive === false;
+    if (unused && await Darkbox.ownsLibrary()) location.reload();
     else if (!Darkbox.hasNotice()) Darkbox.showNotice('有新版本', 'reload', 'dismiss');
   });
 }
