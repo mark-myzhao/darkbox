@@ -407,9 +407,10 @@ test('a shot still being encoded is developed with the others', async t => {
     document.getElementById('shut').click();
     document.getElementById('shut').click();
     document.getElementById('dev').click();
+    document.getElementById('shut').click();
   });
   await page.waitForFunction(() => __app.rolls.at(-1).state === 'done');
-  assert.equal((await summary(page)).frames, 3);
+  assert.equal((await summary(page)).frames, 4);
 });
 
 test('a shot still being encoded stays on its roll when another one is opened', async t => {
@@ -417,9 +418,24 @@ test('a shot still being encoded stays on its roll when another one is opened', 
   await startRoll(page, 0);
   await page.evaluate(() => {
     document.getElementById('shut').click();
+    document.getElementById('dev').click();
     document.querySelector('#kind [data-v=negative]').click();
   });
-  await page.waitForFunction(() => !document.getElementById('finder').offsetParent && __app.rolls[0].shots.length === 1);
+  await page.waitForFunction(() => __app.rolls[0].shots.length === 1);
+  await flush(page);
+  await relaunch(page);
+  assert.deepEqual((await summary(page)).shots, [1]);
+  await click(page, '#kind [data-v=digital]');
+  await page.waitForFunction(() => document.getElementById('vf').videoWidth > 0);
+  await page.evaluate(() => {
+    document.getElementById('shut').click();
+    document.querySelector('#kind [data-v=negative]').click();
+  });
+  await page.waitForFunction(() => __app.rolls[0].shots.length === 2);
+  await click(page, '#kind [data-v=digital]');
+  await develop(page);
+  assert.equal((await summary(page)).frames, 2);
+  assert.deepEqual(page.errors, []);
 });
 
 test('the camera is tried again for each new roll', async t => {

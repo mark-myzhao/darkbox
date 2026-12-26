@@ -18,13 +18,13 @@
   // ── Previews ─────────────────────────────────────────────────────────────────
 
   async function decode(blob) {
-    const picture = new Image();
-    picture.src = URL.createObjectURL(blob);
+    const picture = new Image(), url = URL.createObjectURL(blob);
+    picture.src = url;
     try {
       await picture.decode();
       return picture;
     } finally {
-      setTimeout(() => URL.revokeObjectURL(picture.src), 1000);
+      setTimeout(() => URL.revokeObjectURL(url), 1000);
     }
   }
 

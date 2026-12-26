@@ -94,16 +94,23 @@ export const patches = [
     replace: 'let encoding=Promise.resolve();\nfunction takeShot(b,r=roll()){'
   },
   {
+    name: 'leave the screen alone when another roll is open by then',
+    find: 'r.shots.push(b);const fd=',
+    replace: 'r.shots.push(b);if(roll()!==r){rollMenu();return}const fd='
+  },
+  {
     name: 'encode a shot',
     find: "c.toBlob(takeShot,'image/jpeg',.95)}",
     replace: `const r=roll();loads++;
-  const shot=new Promise(resolve=>c.toBlob(resolve,'image/jpeg',.95)).then(b=>{loads--;c.width=c.height=0;if(b)takeShot(b,r);else Darkbox.showNotice('刚才那张没有拍上，请再拍一次','dismiss')});
+  const shot=new Promise(resolve=>c.toBlob(resolve,'image/jpeg',.95)).then(b=>{loads--;c.width=c.height=0;if(b)takeShot(b,r);else Darkbox.showNotice('刚才那张没有拍上，请再拍一次','dismiss')}).catch(console.error);
   encoding=Promise.all([encoding,shot])}`
   },
   {
     name: 'develop once every shot is encoded',
     find: 'async function develop(){const r=roll();',
-    replace: 'async function develop(){const r=roll();await encoding;'
+    replace: `async function develop(){const r=roll();
+  for(let seen;seen!==encoding;)await(seen=encoding);   // more shots may be taken meanwhile
+  if(roll()!==r)return;`
   },
   {
     name: 'try the camera again for each new roll',
@@ -114,7 +121,7 @@ export const patches = [
   {
     name: 'lock the page while exporting',
     find: 'const lock=b=>{busy=b;',
-    replace: "const lock=b=>{busy=b;for(const part of document.querySelectorAll('.band,.strip,.table,.tabs'))part.inert=b;"
+    replace: "const lock=b=>{busy=b;for(const part of document.querySelectorAll('.band,.strip,.table,.tabs,.pane:not(.pane-export)'))part.inert=b;"
   },
   {
     name: 'add no files while exporting',
