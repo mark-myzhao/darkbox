@@ -109,8 +109,20 @@ export const patches = [
     name: 'develop once every shot is encoded',
     find: 'async function develop(){const r=roll();',
     replace: `async function develop(){const r=roll();
-  for(let seen;seen!==encoding;)await(seen=encoding);   // more shots may be taken meanwhile
+  let seen;do await(seen=encoding);while(seen!==encoding);   // more shots may be taken meanwhile
   if(roll()!==r)return;`
+  },
+  // Upstream shrinks the frame, and so lengthens the lens, when a short finder has no room for it.
+  // Show the whole camera picture instead, with bars beside it.
+  {
+    name: 'keep the focal length in a short finder',
+    find: 'const s=Math.min(1,vw/fw,vh/fh);fw*=s;fh*=s;return{',
+    replace: 'const s=Math.min(1,w/fw,h/fh);fw*=s;fh*=s;const whole=fw>vw+1||fh>vh+1;if(whole){vw=Math.max(w,h*Av);vh=Math.max(h,w/Av)}return{whole,'
+  },
+  {
+    name: 'show the whole camera picture when needed',
+    find: "fd=$('finder');body.dataset.vert=",
+    replace: "fd=$('finder');v.style.objectFit=g.whole?'contain':'';body.dataset.vert="
   },
   {
     name: 'try the camera again for each new roll',

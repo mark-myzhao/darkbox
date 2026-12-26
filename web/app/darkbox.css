@@ -26,3 +26,7 @@ dialog.dlg:focus-visible { box-shadow: none !important; }   /* upstream sets the
 @media (prefers-reduced-motion: reduce) {
   .finder.snap::after { content: none !important; }
 }
+
+/* The camera picture fills the finder and never decides its height. Otherwise an upright
+   phone's tall picture pushes the shutter off the screen. */
+.finder video { position: absolute; inset: 0; }

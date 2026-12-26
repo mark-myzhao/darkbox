@@ -224,8 +224,9 @@ const useGradientCamera = (page, width, height) => page.evaluate(([width, height
   navigator.mediaDevices.getUserMedia = async () => canvas.captureStream(10);
 }, [width, height]);
 
-for (const { name, camera, format, ratio } of [
+for (const { name, camera, format, ratio, lens = 50 } of [
   { name: 'upright 135', camera: [900, 1600], format: '135', ratio: 2 / 3 },
+  { name: 'upright 135 with a wider lens', camera: [900, 1600], format: '135', ratio: 2 / 3, lens: 35 },
   { name: 'sideways 135', camera: [1600, 900], format: '135', ratio: 3 / 2 },
   { name: 'upright 120', camera: [900, 1600], format: '120', ratio: 1 }
 ]) test(`a shot is what the bright frame shows: ${name}`, async t => {
@@ -233,14 +234,16 @@ for (const { name, camera, format, ratio } of [
   await useGradientCamera(page, ...camera);
   await startRoll(page, 0);
   await page.evaluate(format => { __app.rolls[0].fmt = format; }, format);
-  await click(page, '#fl');                       // 35 to 50 mm, and redraws the finder
-  assert.equal(await page.textContent('#fl'), '50mm');
+  do await click(page, '#fl');                    // also redraws the finder
+  while (await page.textContent('#fl') !== `${lens}mm`);
+  assert.ok(await page.evaluate(() => document.getElementById('shut').getBoundingClientRect().bottom <= innerHeight), 'the shutter is on screen');
   await click(page, '#shut');
   await page.waitForFunction(() => __app.rolls[0].shots.length === 1);
   // Both as fractions of the camera picture: the frame on screen, and what the shot contains.
   const { frame, shot } = await page.evaluate(async () => {
     const video = document.getElementById('vf'), box = video.getBoundingClientRect(), bright = document.querySelector('.brite').getBoundingClientRect();
-    const zoom = Math.max(box.width / video.videoWidth, box.height / video.videoHeight);   // object-fit: cover
+    const fit = getComputedStyle(video).objectFit === 'contain' ? Math.min : Math.max;
+    const zoom = fit(box.width / video.videoWidth, box.height / video.videoHeight);
     const within = (edge, start, size, pixels) => .5 + (edge - start - size / 2) / zoom / pixels;
     const picture = await createImageBitmap(__app.rolls[0].shots[0]), { width, height } = picture;
     const context = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d');
@@ -255,11 +258,11 @@ for (const { name, camera, format, ratio } of [
   frame.forEach((edge, i) => assert.ok(Math.abs(edge - shot[i]) < .025, `edge ${i}: frame ${edge}, shot ${shot[i]}`));
   const width = (shot[2] - shot[0]) * camera[0], height = (shot[3] - shot[1]) * camera[1];
   assert.ok(Math.abs(width / height - ratio) < .04, `ratio ${width / height}`);
-  // 26 mm covers the camera's long side, so 50 mm has a diagonal of 26/50 of a full 3:2 frame.
-  const diagonal = 26 / 50 * 1600 * Math.hypot(1, 2 / 3);
+  // 26 mm covers the camera's long side, so a lens has a diagonal of 26/lens of a full 3:2 frame.
+  const diagonal = 26 / lens * 1600 * Math.hypot(1, 2 / 3);
   assert.ok(Math.abs(Math.hypot(width, height) / diagonal - 1) < .03, `diagonal ${Math.hypot(width, height)}`);
   await relaunch(page);
-  assert.equal(await page.textContent('#fl'), '50mm');
+  assert.equal(await page.textContent('#fl'), `${lens}mm`);
 });
 
 test('exports JPG in full detail, and video', async t => {

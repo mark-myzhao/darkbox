@@ -25,13 +25,16 @@ const bridge = {
     else if (cam) $('vf').play().catch(() => {});
   },
 
-  getSettings: () => ({ B, SIM, DUR, VRES, JRES }),
+  getSettings: () => ({ version: 2, B, SIM, DUR, VRES, JRES }),
   applySettings(settings) {
     const { w, ...border } = settings.B;
     Object.assign(B, border);
     Object.assign(B.w, w);
+    if (!settings.version && w.full === .8) B.w.full = .9;   // the old default cut off the edge print
     Object.assign(SIM, settings.SIM);
     ({ DUR, VRES, JRES } = settings);
+    const door = document.querySelector('#shootb .door-ctn');
+    if (door) door.innerHTML = carton(SIM.film, '135');      // the film used last
     $('bl').value = B.label;
     E.setInv(B.inv);
     for (const [control, value] of [['iv', B.inv], ['cov', B.cov], ['dur', DUR], ['vres', VRES], ['jres', JRES]]) setSeg(control, value);

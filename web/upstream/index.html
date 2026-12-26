@@ -1581,7 +1581,7 @@ body[data-vert="1"]:not([data-fmt="120"]) .finder { aspect-ratio: 2 / 3; width: 
   #nr .slide, #nr .kinds button::after, #nr .scale i { transition: none; }
 }
 /* Paper is no longer asked when loading, so a developed roll keeps its paper row */
-body[data-locked="1"]:not([data-reversal="1"]) .paper-row.paper-row { display: flex !important; }
+body[data-locked="1"]:not([data-reversal="1"]) .paper-row.paper-row { display: block !important; }
 /* The shutter flash overlay must never take taps (it stays on the finder after the animation) */
 .finder.snap::after { pointer-events: none; }
 /*CRAFT-END*/
@@ -1800,6 +1800,33 @@ body[data-state="empty"] .empty { border: 1px dashed color-mix(in srgb, var(--in
   body[data-state="shoot"] .cam .btn { justify-self: auto; width: 100%; }
   .sheet { max-height: 100dvh; overflow: auto; }
 }
+/* Paper is a secondary choice: folded away under a labelled divider */
+details.paper-row { display: block; }
+/* The last stop of the developing line keeps clear of the screen edge on phones */
+@media (max-width: 999px) { .steps span:last-child, .steps button:last-child { padding-right: 6px; } }
+/* Phone, upright: the camera fills the screen below the strip and the finder takes all the height it can.
+   The bright frame is computed from the finder's real shape (frameOf), so a taller finder only shows more around the frame. */
+@media (max-width: 999px) and (orientation: portrait) {
+  body[data-state="shoot"] .table { padding: 10px 10px 12px; display: flex; flex-direction: column; }
+  body[data-state="shoot"] .cam, body[data-state="shoot"][data-fmt="120"] .cam { flex: 1; width: 100%; min-height: calc(100dvh - var(--band-h, 56px) - 110px); box-sizing: border-box; grid-template-rows: auto minmax(0, 1fr) auto; }
+  body[data-state="shoot"] .finder, body[data-state="shoot"][data-fmt="120"] .finder, body[data-state="shoot"][data-vert="1"]:not([data-fmt="120"]) .finder { aspect-ratio: auto; width: 100%; height: 100%; min-height: 240px; margin: 0; }
+}
+/* Camera top row: memo and counter share one height; 冲扫 is a recessed dark key so the shutter stays the brightest control */
+.cam-top .memo, .cam-top .counter { height: 30px; line-height: 30px; border-radius: 6px; box-sizing: border-box; display: flex; align-items: center; }
+.cam .btn { background: linear-gradient(#3A3935, #2A2926); color: #EDE9DD; box-shadow: inset 0 1px 0 rgba(255,255,255,.14), 0 0 0 1px #000, 0 2px 4px rgba(0,0,0,.5); }
+.cam .btn::before { background: #EDE9DD; box-shadow: none; }
+.cam .btn:disabled { opacity: 1; color: #8D897F; }
+.cam .btn:disabled::before { background: #5A5750; }
+body[data-shot="ready"] .cam .btn { background: color-mix(in oklab, var(--sleeve) 86%, #A3977C); color: #1A1814; }
+/* Empty table: no dropzone frame; the object itself is the invitation */
+body[data-state="empty"] .empty { border: 0; }
+/* Nothing in a panel may end under the phone tab bar */
+@media (max-width: 999px) { .pane { padding-bottom: 96px; } }
+/* Dark theme: the printed band is dimmed with the room */
+:root[data-theme="dark"] .band { filter: brightness(.74) saturate(.88); }
+@media (orientation: landscape) and (max-height: 520px) { body[data-state="shoot"] .cam-bot .shutter { margin-block: auto; } }
+.door-ctn { height: 150px; display: grid; place-items: center; pointer-events: none; }
+.door-ctn > * { zoom: .62; }
 /*CRAFT2-END*/
 </style>
 </head>
@@ -1956,10 +1983,9 @@ body[data-state="empty"] .empty { border: 1px dashed color-mix(in srgb, var(--in
       <div class="films" role="radiogroup" aria-label="胶片" id="films"></div>
       <hr class="sep">
       <div class="stack">
-        <div class="row paper-row">
-          <span class="label" id="l-paper">相纸</span>
+        <details class="fold paper-row"><summary id="l-paper">相纸</summary>
           <div class="chips c4" role="radiogroup" aria-labelledby="l-paper" id="spaper"></div>
-        </div>
+        </details>
         <div class="slider" data-default="0.5" data-format="ev">
           <label for="sev">曝光</label><output for="sev">+0.5</output>
           <button class="undo" type="button" aria-label="复原曝光" hidden><svg class="icon"><use href="#i-undo"/></svg></button>
@@ -2139,7 +2165,7 @@ const zero=()=>({ev:0,con:0,warm:0,tint:0,sat:0});
 // Sleeve colour: always yellow for negatives; digital photos follow the chosen film
 const NEGSLEEVE='#FFC800',SLEEVE=id=>/gold|ultramax/.test(id)?'#FFC800':/portra/.test(id)?'#C6ABFF':/ektar|kodachrome/.test(id)?'#FF5A36':/verita/.test(id)?'#FF9EC4':/vision3_(50|250)d/.test(id)?'#2ED3C6':/vision3|ektachrome/.test(id)?'#7FB2FF':'#5FD68B';
 const PSHORT={kodak_portra_endura:'Portra',kodak_supra_endura:'Supra',kodak_ultra_endura:'Ultra',kodak_endura_premier:'Premier',kodak_ektacolor_edge:'Edge',fujifilm_crystal_archive_typeii:'Crystal',kodak_2383:'2383',kodak_2393:'2393'};
-const B={on:'full',fmt:'auto',label:'',inv:0,cov:0,font:'pix',w:{thin:.35,full:.8}};
+const B={on:'full',fmt:'auto',label:'',inv:0,cov:0,font:'pix',w:{thin:.35,full:.9}};   // .9 keeps the edge print and DX code whole; lower values crop into them like a film holder
 let mode='negative';const kindOf=x=>x.sim?'digital':'negative';
 // Rolls: negative roll (neg), imported digital roll (sim), shot roll (shoot). Each frame remembers its roll; the strip shows only the current roll
 const rolls=[],cr={negative:null,digital:null},modeOf=r=>r.kind==='neg'?'negative':'digital',roll=()=>cr[mode];let rid=0;
@@ -2219,7 +2245,7 @@ function ui(){const x=f();if(x){mode=kindOf(x);cr[mode]=rolls.find(r=>r.id===x.r
     if(ref&&$('ownimg').dataset.of!==x.ref.url){$('ownimg').src=x.ref.url;$('ownimg').dataset.of=x.ref.url}
     $('pbase').setAttribute('aria-pressed',String(pick==='base'));$('pgray').setAttribute('aria-pressed',String(pick==='gray'));
     $('swb').style.background=x.base?`rgb(${x.base.slice(0,3).map(Math.round)})`:'';$('swg').style.background=x.gray?`rgb(${x.gray.slice(0,3).map(Math.round)})`:'';adjPv()}
-  setSeg('bon',B.on);if(B.on!=='none'){$('bw').closest('.slider').dataset.default=B.on==='thin'?35:80;setSl('bw',Math.round(B.w[B.on]*100))}
+  setSeg('bon',B.on);if(B.on!=='none'){$('bw').closest('.slider').dataset.default=B.on==='thin'?35:90;setSl('bw',Math.round(B.w[B.on]*100))}
   setSeg('bf',B.fmt);setSeg('bfont',B.font);$('bl').placeholder=dlabel(x)||'片边字';$('blc').textContent=$('bl').value.length+'/24';
   {const[w,h]=E.outSize(x,bord(),JRES);$('sjm').textContent='JPG '+w+' × '+h}
   cv.classList.toggle('pick',!!pick);$('crop').setAttribute('aria-pressed',String(full));}
@@ -2406,7 +2432,8 @@ const LENS_EQ=26,FLS=[28,35,50];
 // If the frame would not fit inside the stream (28mm on a 16:9 stream), it is scaled down to fit, so the finder never shows less than the frame.
 function frameOf(r,w,h){if(!w||!h){const up=innerHeight>innerWidth;w=up?9:16;h=up?16:9}const up=h>w,sq=r.fmt==='120',A=sq?1:up?2/3:1.5,L=LENS_EQ/(r.fl||35)*Math.max(w,h);
   let fw,fh;if(sq)fw=fh=L*Math.hypot(1,1/1.5)/Math.SQRT2;else if(up){fh=L;fw=L/1.5}else{fw=L;fh=L/1.5}
-  let vw=w,vh=w/A;if(vh>h){vh=h;vw=h*A}const s=Math.min(1,vw/fw,vh/fh);fw*=s;fh*=s;return{fw:Math.round(fw),fh:Math.round(fh),kx:fw/vw,ky:fh/vh,up:up&&!sq}}
+  const fd=$('finder'),Av=!camOff&&fd.clientWidth&&fd.clientHeight?fd.clientWidth/fd.clientHeight:A;   // the finder shows the stream cropped to its own shape (object-fit: cover)
+  let vw=w,vh=w/Av;if(vh>h){vh=h;vw=h*Av}const s=Math.min(1,vw/fw,vh/fh);fw*=s;fh*=s;return{fw:Math.round(fw),fh:Math.round(fh),kx:fw/vw,ky:fh/vh,up:up&&!sq}}
 function frameUi(){const r=roll();if(!r||r.kind!=='shoot')return;const v=$('vf'),g=frameOf(r,v.videoWidth,v.videoHeight),fd=$('finder');body.dataset.vert=g.up&&!camOff?'1':'0';fd.style.setProperty('--kx',camOff?1:g.kx);fd.style.setProperty('--ky',camOff?1:g.ky)}
 $('vf').addEventListener('resize',frameUi);$('vf').addEventListener('loadedmetadata',frameUi);addEventListener('resize',frameUi);
 $('fl').onclick=()=>{const r=roll();if(!r||r.state!=='shooting')return;r.fl=FLS[(FLS.indexOf(r.fl||35)+1)%FLS.length];shootUi()};
@@ -2453,7 +2480,8 @@ new ResizeObserver(()=>draw()).observe($('stage'));
 self.__E=E;self.__app={video,jpg,B,vt,addFiles,setTab,rolls,takeShot,develop,openNew,delRoll,get F(){return F},go:(i,t)=>{cur=i;T=t;ui();draw()}};
 async function boot(keep){if(keep?.b){B.fmt=keep.b.fmt||'auto';B.label=keep.b.label||'';B.on=keep.b.on||(keep.b.fmt==='none'?'none':'full');if(B.fmt==='none')B.fmt='auto';B.font=keep.b.font==='wide'?'wide':'pix';if(keep.b.w)Object.assign(B.w,keep.b.w);B.inv=keep.b.inv?1:0;$('bl').value=B.label;setSeg('iv',B.inv);E.setInv(B.inv)}
   if(keep?.tab)setTab(keep.tab);
-  fetch('luts/luts.json').then(r=>r.json()).then(m=>{LM=m;
+  fetch('luts/luts.json').then(r=>r.json()).then(m=>{LM=m;setTimeout(()=>{try{const d=$('shootb').querySelector('.door-art');if(d){const h=document.createElement('div');h.className='door-ctn';h.setAttribute('aria-hidden','true');h.innerHTML=carton(SIM.film||LM.films[0].id,'135');d.replaceWith(h)}}catch(_){}},0);   // empty table: the door shows the carton of the film used last
+  
     $('films').innerHTML=[['neg','负片'],['pos','反转片']].map(([t,l])=>'<p class="group">'+l+'</p><div class="wall">'+m.films.filter(x=>x.type===t).map(x=>'<button class="tile" type="button" role="radio" aria-checked="false" title="'+x.name+'" data-v="'+x.id+'" style="--tile:'+SLEEVE(x.id)+'"><span class="tile-pic"><canvas width="3" height="2"></canvas></span><span class="tile-name">'+x.name.replace(/^\S+ /,'').replace('Vision3 ','')+'</span></button>').join('')+'</div>').join('');
     $('spaper').innerHTML=m.papers.map(p=>'<button type="button" role="radio" aria-checked="false" data-v="'+p.id+'" title="'+p.name+'">'+(PSHORT[p.id]||p.name)+'</button>').join('');if(f())ui()}).catch(()=>{});
   Promise.all([document.fonts?.load('40px Michroma'),document.fonts?.load('700 40px Silkscreen')]).then(()=>{E.refont();draw()}).catch(()=>{});newRoll('neg',{name:'示例卷',stock:'gold'});const D=[[4,'DSC3588',0],[5,'DSC3591',3]];
