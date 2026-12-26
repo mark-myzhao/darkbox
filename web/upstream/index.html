@@ -1269,7 +1269,7 @@ body[data-roll="shoot"] .frame-add, body[data-state="empty"][data-kind="digital"
 .door:active { transform: translateY(4px); border-bottom-width: 2px; margin-bottom: 4px; }
 .door-art { width: 160px; max-width: 100%; height: auto; aspect-ratio: 4 / 3; filter: drop-shadow(3px 4px 0 rgba(0,0,0,.2)); transition: transform .18s cubic-bezier(.3, 1.5, .6, 1); }
 .door:hover .door-art { transform: translateY(-5px) rotate(-2deg); }
-.door b { font: 700 26px/30px var(--f-text); letter-spacing: .06em; }
+.door > b { font: 700 26px/30px var(--f-text); letter-spacing: .06em; }
 :root[data-theme="dark"] .door-art { filter: drop-shadow(0 0 .6px #F1EFE8) drop-shadow(0 0 .6px #F1EFE8) drop-shadow(3px 4px 0 #000); }
 
 /* Film box */
@@ -1337,7 +1337,7 @@ body[data-shot="ready"] .cam .btn { background: var(--sleeve); animation: due 1s
 @media (max-width: 999px) {
   .doors { gap: 12px; width: 100%; }
   .door { flex: 1; min-width: 0; width: auto; padding: 14px 8px 12px; }
-  .door b { font-size: 22px; }
+  .door > b { font-size: 22px; }
   .fbox { height: 88px; grid-template-columns: minmax(0, 1fr) 72px; }
   .fbox-main b { font-size: 26px; }
   .dlg { padding: 16px; }
@@ -1354,7 +1354,7 @@ body[data-shot="ready"] .cam .btn { background: var(--sleeve); animation: due 1s
 .wordmark { font: 400 26px/32px "ZCOOL QingKe HuangYou", var(--f-text); letter-spacing: .04em; }
 .btn { font-size: 17px; letter-spacing: .02em; }
 .tab { font-size: 18px; letter-spacing: .04em; }
-.door b { font-size: 20px; letter-spacing: .04em; }
+.door > b { font-size: 20px; letter-spacing: .04em; }
 .doors .door { width: 240px; }
 .pair.three { grid-template-columns: auto 1fr 1fr; }
 .pair.three .btn-line, .pair.three .btn { padding: 0 14px; white-space: nowrap; }
@@ -1770,7 +1770,7 @@ body[data-state="empty"] .empty { border: 1px dashed color-mix(in srgb, var(--in
 .door { background: var(--grain-soft), linear-gradient(var(--key2), var(--key2-lo)); background-size: 180px 180px, auto; color: var(--key2-ink); box-shadow: inset 0 1px 0 var(--edge-hi), 0 0 0 1px var(--edge), 0 2px 4px rgba(24, 18, 6, .12), 0 16px 26px -14px rgba(24, 18, 6, .45); transition: transform .08s, box-shadow .08s; }
 .door:active { transform: translateY(1px); box-shadow: inset 0 1px 0 var(--edge-hi), 0 0 0 1px var(--edge), 0 1px 2px rgba(24, 18, 6, .2); }
 .door-art { filter: drop-shadow(0 5px 5px rgba(0, 0, 0, .24)); }
-.door b { font: 700 18px/28px var(--f-text); letter-spacing: .04em; }
+.door > b { font: 700 18px/28px var(--f-text); letter-spacing: .04em; }
 
 @media (prefers-reduced-motion: reduce) {
   .btn, .btn-line, .play, .theme, .door, .chips button, .tab::after, .band .seg-kind::before, .shutter, .door-art { transition: none; }
@@ -1913,6 +1913,8 @@ html:has(#big[open]) { overflow: hidden; }
 .big-x::before, .big-x::after { content: ""; position: absolute; left: 50%; top: 50%; width: 17px; height: 1.5px; margin: -.75px 0 0 -8.5px; border-radius: 1px; background: #F1EEE6; transform: rotate(45deg); }
 .big-x::after { transform: rotate(-45deg); }
 .big-x:focus-visible { outline: 2px solid #F1EEE6; outline-offset: 2px; }
+/* The carton on the door keeps its own type: the button's centred label rules stop at the label */
+.door .ctn { text-align: left; }
 /*CRAFT2-END*/
 </style>
 </head>
@@ -2314,7 +2316,10 @@ function draw(){const x=f();if(!x||busy||(x.sim&&!x.sim.lp))return;const[w,h]=fi
   const u=toU(T),k=T>=.93?5:T>=.615?4:T>=.52?3:T>=.36?2:T>=.1?1:0;$('t').value=u*1000;$('rail').style.setProperty('--p',u);$('rail').parentNode.style.setProperty('--p',u);
   $$('.stop-dot').forEach((d,i)=>d.classList.toggle('reached',u>=i/5-.001));[...$('steps').children].forEach((b,i)=>i===k?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current'));
   if(!pick){const wn=!hold&&k===5&&(x.ref?x.warn2:x.warn)||'';msg(wn,wn?'warn':'info')}}
-function ui(){const x=f();if(!x)body.style.setProperty('--sleeve',mode==='digital'&&LM?SLEEVE(SIM.film||LM.films[0].id):NEGSLEEVE);   // empty table: the band follows the film on the door
+// Empty digital table: the door shows the carton of the film used last, redrawn whenever that film changes
+let doorFilm='';function doorCarton(){if(!LM)return;const id=SIM.film||LM.films[0].id;if(id===doorFilm)return;const b=$('shootb');let h=b.querySelector('.door-ctn');
+  if(!h){h=document.createElement('div');h.className='door-ctn';h.setAttribute('aria-hidden','true');b.querySelector('.door-art').replaceWith(h)}h.innerHTML=carton(id,'135');doorFilm=id}
+function ui(){const x=f();if(!x)doorCarton();if(!x)body.style.setProperty('--sleeve',mode==='digital'&&LM?SLEEVE(SIM.film||LM.films[0].id):NEGSLEEVE);   // empty table: the band follows the film on the door
   if(x){mode=kindOf(x);cr[mode]=rolls.find(r=>r.id===x.roll)||cr[mode]}const r=roll(),shoot=!!r&&r.state!=='done';
   body.dataset.state=shoot?'shoot':x?'work':'empty';body.dataset.kind=mode;setSeg('kind',mode);body.dataset.roll=r?r.kind:'';rollMenu();shoot?shootUi():(stopCam(),latent(0),delete body.dataset.shot);$('bm1').textContent=shoot?r.name:x?dlabel(x).toUpperCase():'';$('bm2').textContent=shoot?r.fmt+'-'+r.cap:x?F.filter(inRoll).length+' EXP':'';
   if(r&&r.kind==='shoot'&&LM){const lb=$('lockbox');if(lb.dataset.of!==String(r.id)){lb.dataset.of=r.id;lb.innerHTML=fbox(r.film,r.paper,r.fmt,true)}}
@@ -2601,7 +2606,7 @@ big.addEventListener('pointerup',bup);big.addEventListener('pointercancel',bup);
 self.__E=E;self.__app={bigOpen,bigGo,bigClose,video,jpg,B,vt,addFiles,setTab,rolls,takeShot,develop,openNew,delRoll,get F(){return F},go:(i,t)=>{cur=i;T=t;ui();draw()}};
 async function boot(keep){if(keep?.b){B.fmt=keep.b.fmt||'auto';B.label=keep.b.label||'';B.on=keep.b.on||(keep.b.fmt==='none'?'none':'full');if(B.fmt==='none')B.fmt='auto';B.font=keep.b.font==='wide'?'wide':'pix';if(keep.b.w)Object.assign(B.w,keep.b.w);B.inv=keep.b.inv?1:0;$('bl').value=B.label;setSeg('iv',B.inv);E.setInv(B.inv)}
   if(keep?.tab)setTab(keep.tab);
-  fetch('luts/luts.json').then(r=>r.json()).then(m=>{LM=m;setTimeout(()=>{try{const d=$('shootb').querySelector('.door-art');if(d){const h=document.createElement('div');h.className='door-ctn';h.setAttribute('aria-hidden','true');h.innerHTML=carton(SIM.film||LM.films[0].id,'135');d.replaceWith(h)}}catch(_){}},0);   // empty table: the door shows the carton of the film used last
+  fetch('luts/luts.json').then(r=>r.json()).then(m=>{LM=m;doorCarton();   // empty table: the door shows the carton of the film used last
   
     $('films').innerHTML=[['neg','负片'],['pos','反转片']].map(([t,l])=>'<p class="group">'+l+'</p><div class="wall">'+m.films.filter(x=>x.type===t).map(x=>'<button class="tile" type="button" role="radio" aria-checked="false" title="'+x.name+'" data-v="'+x.id+'" style="--tile:'+SLEEVE(x.id)+'"><span class="tile-pic"><canvas width="3" height="2"></canvas></span><span class="tile-name">'+x.name.replace(/^\S+ /,'').replace('Vision3 ','')+'</span></button>').join('')+'</div>').join('');
     $('spaper').innerHTML=m.papers.map(p=>'<button type="button" role="radio" aria-checked="false" data-v="'+p.id+'" title="'+p.name+'">'+(PSHORT[p.id]||p.name)+'</button>').join('');if(f())ui()}).catch(()=>{});

@@ -424,10 +424,11 @@ test('the header gives iOS a plain colour for the status bar, so it is not blurr
     const header = await page.evaluate(theme => {
       document.documentElement.dataset.theme = theme;
       const { top, width } = document.querySelector('.band').getBoundingClientRect();
-      const { position, filter } = getComputedStyle(document.querySelector('.band'));
-      return { top, position, filter, fullWidth: width === innerWidth };
+      const { position, filter, backgroundColor } = getComputedStyle(document.querySelector('.band'));
+      const opaque = !/\/|rgba|transparent/.test(backgroundColor);
+      return { top, position, filter, opaque, fullWidth: width === innerWidth };
     }, theme);
-    assert.deepEqual(header, { top: 0, position: 'sticky', filter: 'none', fullWidth: true }, theme);
+    assert.deepEqual(header, { top: 0, position: 'sticky', filter: 'none', opaque: true, fullWidth: true }, theme);
   }
 });
 
