@@ -2362,7 +2362,7 @@ $('reff').onchange=async e=>{const b=e.target.files[0];e.target.value='';if(!b||
 $('refc').onclick=()=>{const x=f();if(!x.ref)return;x.ref.on=!x.ref.on;thumb(cur);ui();draw()};
 $('refx').onclick=()=>{stop();dropRef(f());thumb(cur);ui();T=1;draw()};
 $('refs').onclick=async()=>{const x=f();if(!x.ref||!x.blob)return;stop();const nb=x.ref.blob,pb=x.blob;msg('正在对调','busy');try{const im=await E.load(nb);dropUrl(x);E.free(x);Object.assign(x,im,{blob:nb,ref:null,_b:null,rot:0,rot0:0,flip:false,base:null,gray:null});solve();await setRef(x,pb);thumb(cur);ui();T=START();play()}catch(_){msg('对调失败','warn')}};
-// In the digital workspace everything dropped in is a photo and goes to the current import roll; in the negative workspace we look for the mask
+// In the digital workspace everything dropped in is a photo and goes to the current import roll; in the negative workspace everything is a negative
 const imode=()=>mode==='digital'?'photo':'neg';
 $('addb').onclick=$('pickb').onclick=()=>{newImp=false;$('file').click()};
 $('file').onchange=e=>{const fs=[...e.target.files];e.target.value='';addFiles(fs,imode())};$('file').addEventListener('cancel',()=>{newImp=false});
@@ -2435,7 +2435,7 @@ function carton(id,fmt){const m=FM(id),neg=m.type==='neg',nm=TWO[id]||[m.name.re
       (pu?'<span class="ct-push"><span id="l-push-'+id+'">增感</span><span class="ct-pushset" role="radiogroup" aria-labelledby="l-push-'+id+'">'+pu.map(n=>'<button type="button" role="radio" aria-checked="'+(n===0)+'" data-v="'+n+'">'+(n?'+'+n:'0')+'</button>').join('')+'</span></span>':'')+
       '<span class="ct-band"><i>'+kind+'</i><i class="ct-proc">'+proc+'</i>'+barcode(id)+'</span><i class="ct-notch" aria-hidden="true"></i></div></div>'}
 // Loading sheet: a carousel of cartons (scroll-snap). NR.i is the carton in the middle; NR.push the push setting; NR.film the resulting film id
-const NR={kind:'shoot',fmt:'135',film:'',stock:'roll',i:0,push:0,ids:[]},car=$('nrc'),slides=()=>[...car.children],calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
+const NR={kind:'shoot',fmt:'135',film:'',i:0,push:0,ids:[]},car=$('nrc'),slides=()=>[...car.children],calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
 function nrBuild(){const all=[...new Set(LM.films.map(m=>baseOf(m.id)))].filter(FM),K=KINDS.map(([n,l])=>[n,l.filter(id=>all.includes(id))]);K[0][1].push(...all.filter(id=>!K.some(k=>k[1].includes(id))));
   NR.ids=[];NR.kinds=[];let h='',sc='';K.forEach(([n,l],k)=>{if(!l.length)return;h+='<button type="button" data-i="'+NR.ids.length+'">'+n+'</button>';l.forEach((id,q)=>{NR.ids.push(id);NR.kinds.push(k);sc+='<i'+(q?'':' class="g"')+' style="--c:'+SLEEVE(id)+'"></i>'})});
   $('nrk').innerHTML=h;$('nrsc').innerHTML=sc;car.innerHTML=NR.ids.map(id=>'<div class="slide" role="group" aria-label="'+FM(id).name+'" data-v="'+id+'">'+carton(id,fmtFor(id))+'</div>').join('')}
@@ -2457,13 +2457,13 @@ function nrGo(i,jump){i=Math.max(0,Math.min(NR.ids.length-1,i));const s=slides()
   $('nr').addEventListener('keydown',e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(!d||NR.kind!=='shoot'||e.target.closest('[role=radiogroup]'))return;e.preventDefault();nrGo(NR.i+d)});
   car.addEventListener('click',e=>{const fl=e.target.closest('.ct-end'),pb=e.target.closest('.ct-push [role=radio]');
     // The end flap turns the carton over to the other format: every carton follows, so the format stays when swiping on
-    if(fl){nrFmt(NR.fmt==='135'?'120':'135');return}
+    if(fl){if(has120(NR.film))nrFmt(NR.fmt==='135'?'120':'135');return}
     if(pb){NR.push=+pb.dataset.v;for(const b of pb.parentNode.children)b.setAttribute('aria-checked',String(b===pb));nrSet(NR.i);return}
     if(e.target.closest('.slide[aria-current]'))return;const r=slides()[NR.i].getBoundingClientRect();nrGo(NR.i+(e.clientX<r.left?-1:e.clientX>r.right?1:0))});
   car.addEventListener('keydown',e=>{const g=e.target.closest('.ct-pushset'),d={ArrowRight:1,ArrowLeft:-1}[e.key];if(!g||!d)return;e.preventDefault();e.stopPropagation();const r=$$('[role=radio]',g),n=r[(r.indexOf(document.activeElement)+d+r.length)%r.length];n.focus();n.click()},true);
   $('nrk').onclick=e=>{const b=e.target.closest('button');if(b)nrGo(+b.dataset.i)}}
 // 'neg' new negative roll; 'shoot' load a roll to shoot; 'sim' pick photos straight into a new import roll
-function openNew(k){if(k==='sim'){newImp=true;$('file').click();return}if(k==='neg'){newRoll('neg');openRoll(roll());return}if(!LM){msg('胶片数据没有载入','warn');return}NR.kind=k;$('nrs').hidden=k!=='shoot';$('nrt').textContent=k==='shoot'?'装卷':'新卷';$('nrgo').textContent=k==='shoot'?'去拍':'开始';$('nrimp').hidden=k!=='shoot';$('nrpair').classList.toggle('one',k!=='shoot');$('nr').dataset.k=k;
+function openNew(k){if(k==='sim'){newImp=true;$('file').click();return}if(k==='neg'){if(loads)return;prune();newRoll('neg');openRoll(roll());return}if(!LM){msg('胶片数据没有载入','warn');return}NR.kind=k;$('nrs').hidden=k!=='shoot';$('nrt').textContent=k==='shoot'?'装卷':'新卷';$('nrgo').textContent=k==='shoot'?'去拍':'开始';$('nrimp').hidden=k!=='shoot';$('nrpair').classList.toggle('one',k!=='shoot');$('nr').dataset.k=k;
   // Opens on the film used last (and its push setting), so going to shoot is one tap
   if(k==='shoot'){if(!car.children.length)nrBuild();const b=baseOf(SIM.film);NR.push=pushOf(SIM.film);for(const g of $$('.ct-pushset',car))for(const q of g.children)q.setAttribute('aria-checked',String(+q.dataset.v===(g.closest('.slide').dataset.v===b?NR.push:0)));
     $('nr').showModal();nrGo(Math.max(0,NR.ids.indexOf(b)),true)}else $('nr').showModal();$('nr').focus()}
@@ -2471,7 +2471,7 @@ function openNew(k){if(k==='sim'){newImp=true;$('file').click();return}if(k==='n
 $('nrx').onclick=()=>$('nr').close();for(const d of[$('nr'),$('delq')])d.addEventListener('click',e=>{if(e.target===d)d.close()});
 // Importing from the same sheet: the chosen film (and its paper) become the starting look of the imported photos
 $('nrimp').onclick=()=>{SIM.film=NR.film;SIM.paper=paperFor(NR.film)||SIM.paper;$('nr').close();newImp=true;$('file').click()};$('shootb').onclick=()=>openNew('shoot');
-$('nrgo').onclick=async()=>{if(NR.kind==='neg'){newRoll('neg',{stock:NR.stock});$('nr').close();openRoll(roll());return}
+$('nrgo').onclick=async()=>{
   await camStart();   // The page reloads the first time the camera is allowed, so ask for the camera first, then open the roll
   const m=FM(NR.film);SIM.film=m.id;SIM.paper=paperFor(m.id)||SIM.paper;newRoll('shoot',{film:m.id,paper:paperFor(m.id),fmt:fmtFor(m.id),cap:fmtFor(m.id)==='135'?36:12,state:'shooting',name:m.label,fl:35});$('nr').close();openRoll(roll())};
 let cam=null,camOff=false;
