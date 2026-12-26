@@ -30,3 +30,11 @@ dialog.dlg:focus-visible { box-shadow: none !important; }   /* upstream sets the
 /* The camera picture fills the finder and never decides its height. Otherwise an upright
    phone's tall picture pushes the shutter off the screen. */
 .finder video { position: absolute; inset: 0; }
+.finder::before { z-index: 1; }   /* the glass highlight stays above the picture */
+
+/* While a phone is being turned sideways its picture is still upright, and upstream's width for
+   an upright finder leaves almost nothing on such a low screen. */
+@media (orientation: landscape) and (max-height: 520px) {
+  body[data-state="shoot"][data-vert="1"]:not([data-fmt="120"]) .finder { width: auto; }
+  #nr #nrpair { position: sticky; bottom: 0; }   /* no need to scroll to the buttons */
+}

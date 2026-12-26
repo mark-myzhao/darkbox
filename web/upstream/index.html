@@ -1827,6 +1827,22 @@ body[data-state="empty"] .empty { border: 0; }
 @media (orientation: landscape) and (max-height: 520px) { body[data-state="shoot"] .cam-bot .shutter { margin-block: auto; } }
 .door-ctn { height: 150px; display: grid; place-items: center; pointer-events: none; }
 .door-ctn > * { zoom: .62; }
+/* Empty table: no caption; the local-only promise stays on the export pane */
+.empty .fine { display: none; }
+.door-art { filter: drop-shadow(0 9px 7px rgba(20, 14, 4, .3)); }
+:root[data-theme="dark"] .door-art { filter: drop-shadow(0 9px 8px #000); }
+/* Small phones: film names stay whole */
+@media (max-width: 340px) { .tile-name, .chips button { font-stretch: 75%; letter-spacing: 0; font-size: 11px; padding-left: 8px; padding-right: 2px; } }
+/* One selected state for pick-one-of-many keys (paper chips, like the film tiles): the key stays paper and gets an ink ring.
+   Solid dark fill is kept for the single primary action. */
+.chips button[aria-checked="true"] { background: linear-gradient(var(--key2), var(--key2-lo)); color: var(--key2-ink); font-weight: 700; box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--ink); }
+/* Phone strip: the first frame number clears the cassette */
+@media (max-width: 999px) { .rollbtn { margin-right: 12px; } }
+/* Phone held sideways: the loading sheet must scroll to its two buttons */
+@media (orientation: landscape) and (max-height: 520px) { #nr.sheet { max-height: 100dvh; overflow-y: auto; -webkit-overflow-scrolling: touch; } }
+/* Push keys: a finger-sized hit area without changing the look */
+.ct-pushset button { position: relative; }
+.ct-pushset button::after { content: ""; position: absolute; inset: -9px -4px; }
 /*CRAFT2-END*/
 </style>
 </head>
@@ -1953,7 +1969,7 @@ body[data-state="empty"] .empty { border: 0; }
       <div class="doors only-neg">
         <button class="door" type="button" id="pickb">
           <svg class="door-art" viewBox="0 0 160 120" aria-hidden="true">
-            <g transform="rotate(-5 80 60)"><rect x="10" y="28" width="140" height="64" fill="#0E0E0E" stroke="#0E0E0E" stroke-width="2.500"/><rect x="18" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="30" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="42" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="54" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="66" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="78" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="90" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="102" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="114" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="126" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="138" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="18" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="30" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="42" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="54" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="66" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="78" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="90" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="102" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="114" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="126" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="138" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="16" y="42" width="40" height="36" fill="#E8742A"/><rect x="60" y="42" width="40" height="36" fill="#C95A1E"/><rect x="104" y="42" width="40" height="36" fill="#E8742A"/><path d="M60 78l12-14 9 8 8-6 11 12z" fill="#7A2F0C"/><circle cx="118" cy="54" r="6" fill="#7A2F0C"/></g>
+            <g transform="rotate(-5 80 60)"><rect x="10" y="28" width="140" height="64" fill="#0E0E0E"/><rect x="18" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="30" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="42" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="54" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="66" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="78" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="90" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="102" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="114" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="126" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="138" y="33" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="18" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="30" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="42" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="54" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="66" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="78" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="90" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="102" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="114" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="126" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="138" y="82" width="7" height="5" rx="1" fill="#F4F1E6"/><rect x="16" y="42" width="40" height="36" fill="#E8742A"/><rect x="60" y="42" width="40" height="36" fill="#C95A1E"/><rect x="104" y="42" width="40" height="36" fill="#E8742A"/><path d="M60 78l12-14 9 8 8-6 11 12z" fill="#7A2F0C"/><circle cx="118" cy="54" r="6" fill="#7A2F0C"/></g>
           </svg>
           <b>加入底片</b>
         </button>
@@ -2232,7 +2248,8 @@ function draw(){const x=f();if(!x||busy||(x.sim&&!x.sim.lp))return;const[w,h]=fi
   const u=toU(T),k=T>=.93?5:T>=.615?4:T>=.52?3:T>=.36?2:T>=.1?1:0;$('t').value=u*1000;$('rail').style.setProperty('--p',u);$('rail').parentNode.style.setProperty('--p',u);
   $$('.stop-dot').forEach((d,i)=>d.classList.toggle('reached',u>=i/5-.001));[...$('steps').children].forEach((b,i)=>i===k?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current'));
   if(!pick){const wn=!hold&&k===5&&(x.ref?x.warn2:x.warn)||'';msg(wn,wn?'warn':'info')}}
-function ui(){const x=f();if(x){mode=kindOf(x);cr[mode]=rolls.find(r=>r.id===x.roll)||cr[mode]}const r=roll(),shoot=!!r&&r.state!=='done';
+function ui(){const x=f();if(!x)body.style.setProperty('--sleeve',mode==='digital'&&LM?SLEEVE(SIM.film||LM.films[0].id):NEGSLEEVE);   // empty table: the band follows the film on the door
+  if(x){mode=kindOf(x);cr[mode]=rolls.find(r=>r.id===x.roll)||cr[mode]}const r=roll(),shoot=!!r&&r.state!=='done';
   body.dataset.state=shoot?'shoot':x?'work':'empty';body.dataset.kind=mode;setSeg('kind',mode);body.dataset.roll=r?r.kind:'';rollMenu();shoot?shootUi():(stopCam(),latent(0),delete body.dataset.shot);$('bm1').textContent=shoot?r.name:x?dlabel(x).toUpperCase():'';$('bm2').textContent=shoot?r.fmt+'-'+r.cap:x?F.filter(inRoll).length+' EXP':'';
   if(r&&r.kind==='shoot'&&LM){const lb=$('lockbox');if(lb.dataset.of!==String(r.id)){lb.dataset.of=r.id;lb.innerHTML=fbox(r.film,r.paper,r.fmt,true)}}
   {let n=0;frames().forEach((b,i)=>{const on=inRoll(F[i]);b.hidden=!on;if(on)b.firstChild.textContent='▸'+(++n);i===cur?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current')})}

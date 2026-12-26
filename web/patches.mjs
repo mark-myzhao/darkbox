@@ -113,7 +113,8 @@ export const patches = [
   if(roll()!==r)return;`
   },
   // Upstream shrinks the frame, and so lengthens the lens, when a short finder has no room for it.
-  // Show the whole camera picture instead, with bars beside it.
+  // Show the whole camera picture instead, with bars beside it. `whole` says so; vw and vh are then
+  // the finder's size in camera pixels, bars included.
   {
     name: 'keep the focal length in a short finder',
     find: 'const s=Math.min(1,vw/fw,vh/fh);fw*=s;fh*=s;return{',
@@ -123,6 +124,11 @@ export const patches = [
     name: 'show the whole camera picture when needed',
     find: "fd=$('finder');body.dataset.vert=",
     replace: "fd=$('finder');v.style.objectFit=g.whole?'contain':'';body.dataset.vert="
+  },
+  {
+    name: 'redraw the bright frame whenever the finder changes size',
+    find: "$('vf').addEventListener('resize',frameUi);",
+    replace: "new ResizeObserver(frameUi).observe($('finder'));$('vf').addEventListener('resize',frameUi);"
   },
   {
     name: 'try the camera again for each new roll',
