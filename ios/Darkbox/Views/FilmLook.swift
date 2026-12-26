@@ -2,6 +2,7 @@ import SwiftUI
 
 struct FilmLook: View {
     @Environment(Darkroom.self) private var room
+    @State private var showsPapers = false
     private let catalog = FilmCatalog.shared
 
     var body: some View {
@@ -13,7 +14,13 @@ struct FilmLook: View {
                 } else {
                     wall(sim)
                 }
-                if film.isNegative { papers(sim).padding(.horizontal, 16) }
+                if film.isNegative {
+                    VStack(spacing: 8) {
+                        Fold(title: "相纸", open: $showsPapers)
+                        if showsPapers { PaperKeys(selection: sim.paper) { room.setPaper($0) } }
+                    }
+                    .padding(.horizontal, 16)
+                }
                 ScaleSlider(title: "曝光", value: exposure, range: -2...1.5, step: 0.1, neutral: Simulation.defaultExposure,
                             format: { ($0 > 0.001 ? "+" : "") + String(format: "%.1f", $0) }) { room.finishEdit() }
                     .padding(.horizontal, 16)
@@ -28,24 +35,16 @@ struct FilmLook: View {
     private func wall(_ sim: Simulation) -> some View {
         ScrollViewReader { proxy in
             ScrollView(.horizontal, showsIndicators: false) {
-                LazyHStack(spacing: 0) {
+                LazyHStack(spacing: 9) {
                     ForEach(catalog.films) { film in
                         FilmTile(film: film, picture: room.previews.films[film.id], selected: film.id == sim.film) { room.setFilm(film.id) }
                             .id(film.id)
                     }
                 }
-                .overlay(Rectangle().strokeBorder(Color.ink, lineWidth: 2))
                 .padding(.horizontal, 16)
             }
-            .frame(height: 104)
+            .frame(height: 112)
             .onAppear { proxy.scrollTo(sim.film, anchor: .center) }
-        }
-    }
-
-    private func papers(_ sim: Simulation) -> some View {
-        HStack(alignment: .top, spacing: 12) {
-            Text("相纸").font(.system(size: 15, weight: .medium)).frame(width: 46, height: 40, alignment: .leading)
-            PaperKeys(selection: sim.paper) { room.setPaper($0) }
         }
     }
 }
@@ -55,9 +54,9 @@ struct PaperKeys: View {
     var choose: (String) -> Void
     var body: some View {
         let papers = FilmCatalog.shared.papers, perRow = 4
-        VStack(spacing: 7) {
+        VStack(spacing: 11) {
             ForEach(Array(stride(from: 0, to: papers.count, by: perRow)), id: \.self) { start in
-                HStack(spacing: 6) {
+                HStack(spacing: 9) {
                     ForEach(papers[start..<min(start + perRow, papers.count)]) { key($0) }
                 }
             }
@@ -66,7 +65,8 @@ struct PaperKeys: View {
 
     private func key(_ paper: PrintPaper) -> some View {
         Button { choose(paper.id) } label: { Text(paper.short).font(.box(14)).lineLimit(1) }
-            .buttonStyle(KeyStyle(selected: selection == paper.id, height: 38))
+            .buttonStyle(KeyStyle(height: 40))
+            .overlay { ChoiceRing(isOn: selection == paper.id, radius: 7) }
             .accessibilityLabel(paper.name)
             .accessibilityAddTraits(selection == paper.id ? .isSelected : [])
     }
@@ -86,18 +86,15 @@ struct FilmTile: View {
                 }
                 .frame(width: 112, height: 72).clipped()
                 HStack(spacing: 7) {
-                    Rectangle().fill(Sleeve.color(film.id)).frame(width: 6)
+                    Rectangle().fill(Sleeve.color(film.id)).frame(width: 4)
                     Text(film.short).font(.box(13)).lineLimit(1).minimumScaleFactor(0.8)
                     Spacer(minLength: 0)
                 }
                 .frame(width: 112, height: 28)
-                .foregroundStyle(selected ? Color.filmBlack : Color.ink)
-                .background(selected ? Sleeve.color(film.id) : Color.card)
-                .overlay(alignment: .top) { Rectangle().fill(Color.ink).frame(height: 2) }
+                .foregroundStyle(Color.ink)
+                .background(Color.card)
             }
-            .overlay(alignment: .trailing) { Rectangle().fill(Color.ink).frame(width: 2) }
-            .overlay { if selected { Rectangle().strokeBorder(Sleeve.color(film.id), lineWidth: 4) } }
-            .contentShape(Rectangle())
+            .smallPrint(isOn: selected)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(film.name + (film.isNegative ? "" : "，反转片"))

@@ -8,7 +8,6 @@ struct FilmStock: Codable, Identifiable {
     var short: String {
         name.split(separator: " ").dropFirst().joined(separator: " ").replacingOccurrences(of: "Vision3 ", with: "")
     }
-    var brand: String { String(name.prefix { $0 != " " }) }
 
     enum Use: CaseIterable { case everyday, portrait, landscape, cinema }
 
@@ -19,12 +18,20 @@ struct FilmStock: Codable, Identifiable {
         return !isNegative || id.contains("ektar") ? .landscape : .everyday
     }
 
+    /// The formats the maker sold it in. Motion picture stock and some everyday films never came as 120.
+    var formats: [FilmFormat] {
+        use == .cinema || ["kodak_ultramax_400", "fujifilm_c200"].contains(id) ? [.f135] : [.f135, .f120]
+    }
+    func format(wanted: FilmFormat) -> FilmFormat { formats.contains(wanted) ? wanted : .f135 }
+
     /// Cinema film is printed on cinema stock, everything else on Portra Endura. Reversal film needs no paper.
     var defaultPaper: String { use == .cinema ? "kodak_2383" : "kodak_portra_endura" }
 
     /// Portra 800 can be developed longer. Each push is a film of its own in the data.
     static let pushes = ["kodak_portra_800", "kodak_portra_800_push1", "kodak_portra_800_push2"]
     var push: Int? { Self.pushes.firstIndex(of: id) }
+    /// The film whose box this one comes in.
+    var box: FilmStock { push == nil ? self : FilmCatalog.shared.film(Self.pushes[0]) }
 }
 
 struct PrintPaper: Codable, Identifiable {
@@ -86,7 +93,8 @@ struct Roll: Codable, Identifiable, Equatable {
     var id = UUID()
     var kind: Kind
     var name: String
-    /// Negative rolls: Gold 200 has a measured profile, anything else is worked out from the whole roll.
+    /// Negative rolls from older versions could be set to Gold 200, which has a measured profile. All others are worked
+    /// out from the whole roll.
     var isGold = false
     // Shot rolls: fixed when the film is loaded.
     var film: String?
@@ -160,7 +168,8 @@ struct BorderSettings: Codable, Equatable {
     var face = Face.pixel
     var label = ""
     var thinWidth = 0.35
-    var filmWidth = 0.8
+    /// Narrower borders cut into the print on the film edge, like the mask of a film holder.
+    var filmWidth = 0.9
     var width: Double {
         get { style == .thin ? thinWidth : filmWidth }
         set { if style == .thin { thinWidth = newValue } else { filmWidth = newValue } }
@@ -186,6 +195,9 @@ struct Settings: Codable, Equatable {
 /// Everything that is saved, in one file. Libraries of released versions must stay readable: give new fields an
 /// optional type, and keep `testOldLibraryStillOpens` passing.
 struct Library: Codable {
+    static let currentVersion = 2
+    /// Nil in the first versions, whose default film border was too narrow.
+    var version: Int?
     var rolls: [Roll]
     var frames: [Frame]
     var settings: Settings

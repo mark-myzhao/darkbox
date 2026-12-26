@@ -9,13 +9,14 @@ struct LoadFilmSheet: View {
     @State private var box: String?
     private let firstBox: String
     @State private var push: Int
-    @State private var format = FilmFormat.f135
+    /// What was chosen last. Films that do not come in it are loaded as 135, and the choice stays for the next one.
+    @State private var wantedFormat = FilmFormat.f135
     private let boxes = FilmCatalog.shared.boxes
 
     init(last: String, importPictures: @escaping () -> Void) {
-        let push = FilmCatalog.shared.film(last).push
-        firstBox = push == nil ? last : FilmStock.pushes[0]
-        _push = State(initialValue: push ?? 0)
+        let film = FilmCatalog.shared.film(last)
+        firstBox = film.box.id
+        _push = State(initialValue: film.push ?? 0)
         self.importPictures = importPictures
     }
 
@@ -24,25 +25,37 @@ struct LoadFilmSheet: View {
         return film.push == nil ? film : FilmCatalog.shared.film(FilmStock.pushes[push])
     }
 
-    private var use: Binding<FilmStock.Use> {
-        Binding { film.use } set: { use in withAnimation { box = boxes.first { $0.use == use }?.id } }
-    }
+    private func format(of film: FilmStock) -> FilmFormat { film.format(wanted: wantedFormat) }
 
     var body: some View {
-        VStack(spacing: 22) {
+        VStack(spacing: 0) {
             HStack {
-                Text("装一卷").font(.system(size: 20, weight: .bold))
+                Text("装卷").font(.system(size: 17, weight: .bold))
                 Spacer()
+                Segments(options: FilmFormat.allCases.map { ($0, $0.rawValue) },
+                         selection: Binding { format(of: film) } set: { wantedFormat = $0 },
+                         unavailable: Set(FilmFormat.allCases).subtracting(film.formats))
+                    .frame(width: 128)
+                    .accessibilityElement(children: .contain).accessibilityLabel("画幅")
                 Button { dismiss() } label: {
-                    Image(systemName: "xmark").font(.system(size: 16, weight: .bold)).frame(width: 44, height: 44).contentShape(Rectangle())
+                    Image(systemName: "xmark").font(.system(size: 16, weight: .medium)).foregroundStyle(Color.mute)
+                        .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("关闭")
             }
             .padding(.leading, 20).padding(.trailing, 8)
-            Segments(options: [(.everyday, "日常"), (.portrait, "人像"), (.landscape, "风景"), (.cinema, "电影")], selection: use)
-                .padding(.horizontal, 20)
+            HStack(spacing: 0) {
+                ForEach(FilmStock.Use.allCases, id: \.self) { use in
+                    UnderlinedTab(title: use.title, isOn: film.use == use) {
+                        if let first = boxes.first(where: { $0.use == use }) { show(first) }
+                    }
+                }
+                Spacer()
+            }
+            .padding(.horizontal, 7)
             shelf
+            ticks.padding(.bottom, 22)
             HStack(spacing: 12) {
                 Button("导入照片") {
                     room.settings.lastFilm = film.id
@@ -50,7 +63,7 @@ struct LoadFilmSheet: View {
                 }
                 .buttonStyle(PrimaryStyle(isFilled: false))
                 Button("去拍") {
-                    room.loadCamera(film: film.id, format: format)
+                    room.loadCamera(film: film.id, format: format(of: film))
                     dismiss()
                 }
                 .buttonStyle(PrimaryStyle())
@@ -60,84 +73,73 @@ struct LoadFilmSheet: View {
         .padding(.top, 14)
         .frame(maxHeight: .infinity, alignment: .top)
         .foregroundStyle(Color.ink)
-        .background(Color.paper)
-        .presentationDetents([.height(530)])
+        .background { SheetPaper() }
+        .presentationDetents([.height(480)])
+        .presentationCornerRadius(20)
         .sensoryFeedback(.selection, trigger: box)
     }
 
+    /// Turns the box to its other format, if there is one.
+    private func turn(_ film: FilmStock) {
+        guard let other = film.formats.first(where: { $0 != format(of: film) }) else { return }
+        withAnimation(.snappy) { wantedFormat = other }
+    }
+
+    private func show(_ film: FilmStock) { withAnimation(.snappy) { box = film.id } }
+
     private var shelf: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 14) {
+            HStack(spacing: 26) {
                 ForEach(boxes) { film in
-                    LargeFilmBox(film: film, push: $push, format: $format)
-                        .containerRelativeFrame(.horizontal)
+                    Carton(film: film, format: format(of: film), push: film.push == nil ? nil : $push,
+                           turn: film.formats.count > 1 ? { turn(film) } : nil)
+                    .containerRelativeFrame(.horizontal)
+                    .overlay {
+                        if film.id != box { Color.clear.contentShape(Rectangle()).onTapGesture { show(film) } }
+                    }
+                    .scrollTransition { content, phase in
+                        content.scaleEffect(phase.isIdentity ? 1 : 0.94).opacity(phase.isIdentity ? 1 : 0.8)
+                    }
+                    .accessibilityElement(children: .contain)
+                    .accessibilityLabel(film.name)
                 }
             }
             .scrollTargetLayout()
+            .frame(maxHeight: .infinity)
         }
-        .safeAreaPadding(.horizontal, 56)
+        .scrollClipDisabled()
+        .safeAreaPadding(.horizontal, 45)
         .scrollTargetBehavior(.viewAligned(limitBehavior: .always))
         .scrollPosition(id: $box, anchor: .center)
         .task { box = firstBox }
-        .frame(height: 262)
+        .frame(height: Carton.height + 64)
+    }
+
+    /// One tick per film, with a gap between kinds. The current one is long.
+    private var ticks: some View {
+        HStack(alignment: .bottom, spacing: 16) {
+            ForEach(FilmStock.Use.allCases, id: \.self) { use in
+                HStack(alignment: .bottom, spacing: 7) {
+                    ForEach(boxes.filter { $0.use == use }) { film in
+                        let on = film.id == (box ?? firstBox)
+                        Capsule().fill(on ? Color.ink : Color.mute.opacity(0.45)).frame(width: on ? 2 : 1.5, height: on ? 12 : 6)
+                    }
+                }
+            }
+        }
+        .frame(height: 12, alignment: .bottom)
+        .animation(.easeOut(duration: 0.15), value: box)
+        .accessibilityHidden(true)
     }
 }
 
-/// A film box as it stands on the shelf, with its settings printed on it.
-private struct LargeFilmBox: View {
-    var film: FilmStock
-    @Binding var push: Int
-    @Binding var format: FilmFormat
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            VStack(alignment: .leading, spacing: 6) {
-                Text(film.brand).font(.latin(14, heavy: true)).opacity(0.7)
-                Text(film.short).font(.box(38, extra: true)).lineLimit(1).minimumScaleFactor(0.6)
-                Spacer()
-                if film.push != nil {
-                    HStack(spacing: 6) {
-                        option("正常", isOn: push == 0) { push = 0 }
-                        option("+1", isOn: push == 1) { push = 1 }
-                        option("+2", isOn: push == 2) { push = 2 }
-                    }
-                    .foregroundStyle(Color.filmBlack)
-                    .accessibilityLabel("增感")
-                } else {
-                    Text(film.isNegative ? "负片" : "反转片").font(.system(size: 14, weight: .semibold))
-                }
-            }
-            .padding(16)
-            HStack(spacing: 6) {
-                option("135 · 36", isOn: format == .f135) { format = .f135 }
-                option("120 · 12", isOn: format == .f120) { format = .f120 }
-            }
-            .foregroundStyle(Sleeve.color(film.id))
-            .padding(12)
-            .background(Color.filmBlack)
+private extension FilmStock.Use {
+    var title: String {
+        switch self {
+        case .everyday: "日常"
+        case .portrait: "人像"
+        case .landscape: "风景"
+        case .cinema: "电影"
         }
-        .frame(maxWidth: .infinity, maxHeight: 250, alignment: .leading)
-        .foregroundStyle(Color.filmBlack)
-        .background(Sleeve.color(film.id))
-        .clipShape(RoundedRectangle(cornerRadius: 4))
-        .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color.filmBlack, lineWidth: 2))
-        .accessibilityElement(children: .contain)
-        .accessibilityLabel(film.name)
-    }
-
-    /// Drawn in the current foreground colour; the chosen one is filled with it.
-    private func option(_ title: String, isOn: Bool, choose: @escaping () -> Void) -> some View {
-        Button(action: choose) {
-            ZStack {
-                RoundedRectangle(cornerRadius: 3).strokeBorder(lineWidth: 1.5)
-                if isOn { RoundedRectangle(cornerRadius: 3) }
-                Text(title).font(.latin(15, heavy: true)).blendMode(isOn ? .destinationOut : .normal)
-            }
-            .compositingGroup()
-            .frame(maxWidth: .infinity).frame(height: 40)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }

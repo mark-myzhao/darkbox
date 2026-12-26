@@ -22,7 +22,7 @@ struct ExportPane: View {
                 Text(result).font(.system(size: 13)).foregroundStyle(Color.mute).frame(maxWidth: .infinity, alignment: .leading)
             }
             if isVideo {
-                MoreDivider(open: $more)
+                Fold(open: $more)
                 if more {
                     LabeledRow(title: "反转") {
                         Segments(options: [(false, "印相"), (true, "溶解")], selection: $room.settings.video.dissolve)
@@ -42,7 +42,7 @@ struct ExportPane: View {
             HStack(spacing: 12) {
                 GeometryReader { g in
                     ZStack(alignment: .leading) {
-                        Rectangle().fill(Color.rule)
+                        Rectangle().fill(Color.well)
                         Rectangle().fill(Color.ink).frame(width: g.size.width * progress)
                     }
                 }

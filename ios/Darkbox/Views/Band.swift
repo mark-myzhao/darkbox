@@ -1,9 +1,10 @@
 import SwiftUI
 
-/// The band on top: a film box lying on its side.
+/// The band on top, printed like the box of the current film.
 struct Band: View {
     @Environment(Darkroom.self) private var room
     @Environment(\.sleeve) private var sleeve
+    @Environment(\.colorScheme) private var scheme
     @Binding var sheet: Sheet?
 
     var body: some View {
@@ -16,7 +17,7 @@ struct Band: View {
             WorkspaceSwitch()
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 0) {
-                Text(mark).font(.box(15, extra: true)).lineLimit(1).minimumScaleFactor(0.7)
+                Text(mark).font(.box(15, .extraBold)).lineLimit(1).minimumScaleFactor(0.7)
                 Text(count).font(.latin(11, heavy: true))
             }
             .foregroundStyle(Color.filmBlack)
@@ -24,8 +25,14 @@ struct Band: View {
         }
         .padding(.horizontal, 16)
         .frame(height: 54)
-        .background(sleeve)
-        .overlay(alignment: .bottom) { Rectangle().fill(.black.opacity(0.16)).frame(height: 5) }
+        .background {
+            Board(color: sleeve)
+                .overlay(.black.opacity(scheme == .dark ? 0.18 : 0))        // the room is dark
+                .overlay(alignment: .bottom) { Rectangle().fill(.black.opacity(0.2)).frame(height: 1) }
+                .ignoresSafeArea(edges: .top)
+                .shadow(color: .black.opacity(0.35), radius: 6, y: 3)
+        }
+        .zIndex(1)
     }
 
     private var mark: String { room.isShooting ? room.roll?.name ?? "" : room.frame.map(room.label(of:)) ?? "" }
@@ -50,8 +57,7 @@ struct WorkspaceSwitch: View {
                         .frame(width: 50, height: 34)
                         .background {
                             if on {
-                                RoundedRectangle(cornerRadius: 4).fill(.white)
-                                    .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color.filmBlack, lineWidth: 2))
+                                RoundedRectangle(cornerRadius: 6).fill(LinearGradient.ivory).shadow(color: .black.opacity(0.3), radius: 1, y: 1)
                                     .matchedGeometryEffect(id: "knob", in: space)
                             }
                         }
@@ -61,8 +67,8 @@ struct WorkspaceSwitch: View {
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
-        .background(.black.opacity(0.18), in: RoundedRectangle(cornerRadius: 5))
-        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Color.filmBlack.opacity(0.55), lineWidth: 1.5))
+        .padding(3)
+        .background(Color.black.opacity(0.17).shadow(.inner(color: .black.opacity(0.25), radius: 1.5, y: 1)), in: RoundedRectangle(cornerRadius: 9))
         .sensoryFeedback(.impact(weight: .light), trigger: room.workspace)
         .disabled(room.isBusy)
     }

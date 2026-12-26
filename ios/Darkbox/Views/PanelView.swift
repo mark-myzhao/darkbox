@@ -21,8 +21,10 @@ struct PanelView: View {
             .containerRelativeFrame(.vertical) { height, _ in min(216, height * 0.28) }       // leaves small phones a larger picture
             tabs
         }
-        .background(Color.paper.ignoresSafeArea(edges: .bottom))
-        .overlay(alignment: .top) { Rectangle().fill(Color.rule).frame(height: 1) }
+        .background {
+            ZStack { Color.paper; Grain() }.ignoresSafeArea(edges: .bottom)
+                .overlay(alignment: .top) { Rectangle().fill(Color.edge).frame(height: 1) }
+        }
     }
 
     private func title(_ tab: PanelTab) -> String {
@@ -36,20 +38,11 @@ struct PanelView: View {
     private var tabs: some View {
         HStack(spacing: 0) {
             ForEach(PanelTab.allCases, id: \.self) { t in
-                let on = room.tab == t
-                Button { room.tab = t; room.setPick(nil) } label: {
-                    Text(title(t))
-                        .font(.system(size: 18, weight: .bold))
-                        .foregroundStyle(on ? Color.ink : Color.mute)
-                        .frame(maxWidth: .infinity, minHeight: 52)
-                        .overlay(alignment: .top) { if on { Rectangle().fill(Color.ink).frame(width: 46, height: 5) } }
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityAddTraits(on ? .isSelected : [])
+                UnderlinedTab(title: title(t), isOn: room.tab == t, fillsWidth: true) { room.tab = t; room.setPick(nil) }
             }
         }
-        .overlay(alignment: .top) { Rectangle().fill(Color.ink).frame(height: 2) }
+        .frame(height: 50)
+        .overlay(alignment: .top) { Rectangle().fill(Color.edge).frame(height: 1) }
     }
 }
 

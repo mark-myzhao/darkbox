@@ -15,19 +15,12 @@ struct StripView: View {
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: 6) {
-                        if room.isShooting, let r = room.roll {
-                            ForEach(Array(r.shots.enumerated()), id: \.element) { i, shot in LatentFrame(number: i + 1).id(shot) }
-                        } else {
-                            ForEach(room.strip) { f in FrameThumb(frame: f).id(f.id) }
-                            if room.frame != nil, !room.isLocked { addButton }
-                        }
+                        ForEach(room.strip) { f in FrameThumb(frame: f).id(f.id) }
+                        if room.frame != nil, !room.isLocked { addButton }
                     }
                     .padding(.horizontal, 10)
                 }
                 .onChange(of: room.frameID, initial: true) { withAnimation { proxy.scrollTo(room.frameID, anchor: .center) } }
-                .onChange(of: room.roll?.shots.last) {
-                    if let shot = room.roll?.shots.last { withAnimation { proxy.scrollTo(shot, anchor: .trailing) } }
-                }
             }
         }
         .frame(height: 76)
@@ -40,7 +33,7 @@ struct StripView: View {
         Button(action: importMore) {
             Image(systemName: "plus").font(.system(size: 18, weight: .medium)).foregroundStyle(.white)
                 .frame(width: 60, height: 42)
-                .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(.white.opacity(0.8), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4])))
+                .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color.cream.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -73,7 +66,7 @@ struct Canister: View {
         VStack(spacing: 4) {
             Text(roll?.name ?? "新卷").font(.system(size: 11, weight: .bold)).lineLimit(2).multilineTextAlignment(.center)
                 .minimumScaleFactor(0.8)
-            Image(systemName: "chevron.down").font(.system(size: 9, weight: .heavy))
+            Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
         }
         .foregroundStyle(Color.filmBlack)
         .padding(.horizontal, 3)
@@ -84,6 +77,7 @@ struct Canister: View {
                            startPoint: .leading, endPoint: .trailing)
                 .background(color)
         }
+        .overlay { Grain() }
         .overlay(alignment: .top) { cap }
         .overlay(alignment: .bottom) { cap }
         .clipShape(UnevenRoundedRectangle(bottomTrailingRadius: 4, topTrailingRadius: 4))
@@ -118,7 +112,7 @@ struct FrameThumb: View {
                 }
                 .frame(height: 42)
                 .clipShape(RoundedRectangle(cornerRadius: 2))
-                .overlay(RoundedRectangle(cornerRadius: 3).stroke(.white, lineWidth: on ? 2.5 : 0).padding(-2))
+                .overlay(RoundedRectangle(cornerRadius: 3).stroke(Color.cream, lineWidth: on ? 1.5 : 0).padding(-2.5))
                 .opacity(on ? 1 : 0.72)
             }
             .frame(height: 50)
@@ -128,18 +122,5 @@ struct FrameThumb: View {
         .accessibilityLabel("第 \(room.number(of: frame)) 张")
         .accessibilityAddTraits(on ? .isSelected : [])
         .onAppear { if room.previews.thumbnails[frame.id] == nil { room.previews.refreshThumbnail(of: frame) } }
-    }
-}
-
-/// Exposed but not developed: there is nothing to see yet.
-struct LatentFrame: View {
-    var number: Int
-    var body: some View {
-        HStack(spacing: 3) {
-            Text("▸\(number)").font(.latin(10, heavy: true)).foregroundStyle(Sleeve.yellow)
-            RoundedRectangle(cornerRadius: 2).fill(Color(hex: 0x6E5A50)).frame(width: 58, height: 42)
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("第 \(number) 张，还没冲扫")
     }
 }

@@ -315,6 +315,10 @@ final class DarkroomTests: XCTestCase {
         XCTAssertEqual(room.roll?.format, .f120)
         XCTAssertEqual(room.settings.border.style, .thin)
         XCTAssertEqual(room.settings.border.label, "MY ROLL")
+        XCTAssertEqual(room.settings.border.filmWidth, 0.9)     // was 0.8, the old default
+        room.settings.border.filmWidth = 0.8
+        room.save()
+        XCTAssertEqual(openDarkroom().settings.border.filmWidth, 0.8)
         XCTAssertEqual(room.frames.first?.simulation, Simulation(film: "kodak_portra_400", paper: "kodak_portra_endura"))
         XCTAssertEqual(room.frames.last?.adjustments.exposure, 40)
         XCTAssertEqual(room.frames.last?.pickedGray, [128, 120, 110])
