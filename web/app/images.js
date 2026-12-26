@@ -91,25 +91,54 @@
   // The fields upstream expects on a frame or its paired positive, backed by an image record.
   const frameFields = image => ({ image, blob: image.original, tex: null, c: pixelReader(image) });
 
-  // Runs upstream's loader on the original file, then swaps its full-size canvas and texture
-  // for a preview.
-  async function loadOriginal(image) {
-    const file = await Darkbox.read(image.original);
-    const loaded = await engine[image.loader](file);
-    gl.deleteTexture(loaded.tex);
-    const scale = Math.min(1, PREVIEW_SIZE / Math.max(loaded.W, loaded.H));
+  // Upstream caps pictures at this size.
+  const maxSize = () => Math.min(4096, gl.getParameter(gl.MAX_TEXTURE_SIZE));
+
+  function setSize(image, width, height) {
+    const scale = Math.min(1, PREVIEW_SIZE / Math.max(width, height));
     Object.assign(image, {
-      width: loaded.W, height: loaded.H,
-      previewWidth: Math.max(1, Math.round(loaded.W * scale)),
-      previewHeight: Math.max(1, Math.round(loaded.H * scale))
+      width, height,
+      previewWidth: Math.max(1, Math.round(width * scale)),
+      previewHeight: Math.max(1, Math.round(height * scale))
     });
-    const canvas = drawScaled(loaded.c || await decode(file), image.previewWidth, image.previewHeight);
-    release(loaded.c);
+  }
+
+  async function makePreview(image, source) {
+    const canvas = drawScaled(source, image.previewWidth, image.previewHeight);
     const preview = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', .95));
     if (preview) attachTexture(image, canvas);
     release(canvas);
     if (!preview) throw new Error('Out of canvas memory');
     image.preview = preview;
+  }
+
+  // Digital photos need no analysis, so upstream's loader only ever sees the small preview.
+  async function loadPhoto(image) {
+    const picture = await decode(await Darkbox.read(image.original));
+    const { naturalWidth: width, naturalHeight: height } = picture;
+    const scale = Math.min(1, maxSize() / Math.max(width, height));
+    setSize(image, Math.round(width * scale), Math.round(height * scale));
+    await makePreview(image, picture);
+    picture.src = '';                            // lets go of the full-size pixels right away
+    const loaded = await engine.loadPhoto(image.preview);
+    gl.deleteTexture(loaded.tex);
+    release(loaded.c);
+    return { ...loaded, W: image.width, H: image.height };
+  }
+
+  // Runs upstream's loader on the original file, then swaps its full-size canvas and texture
+  // for a preview.
+  async function loadOriginal(image) {
+    if (image.loader === 'loadPhoto') return loadPhoto(image);
+    const file = await Darkbox.read(image.original);
+    const loaded = await engine[image.loader](file);
+    gl.deleteTexture(loaded.tex);
+    setSize(image, loaded.W, loaded.H);
+    try {
+      await makePreview(image, loaded.c || await decode(file));
+    } finally {
+      release(loaded.c);
+    }
     return loaded;
   }
 

@@ -72,7 +72,7 @@ const addPhotos = (page, count, { width = 2400, height = 1600, negative = false,
 async function startRoll(page, shots) {
   await page.evaluate(() => __app.openNew('shoot'));
   await click(page, '#nrgo');
-  await page.waitForFunction(() => document.getElementById('vf').videoWidth > 0);
+  await page.waitForFunction(() => document.body.dataset.state === 'shoot' && document.getElementById('vf').videoWidth > 0);
   for (let i = 1; i <= shots; i++) {
     await click(page, '#shut');
     await page.waitForFunction(n => __app.rolls.at(-1).shots.length === n, i);
@@ -163,6 +163,15 @@ test('starts empty, without sample photos', async t => {
   await click(page, '#kind [data-v=negative]');
   assert.equal((await summary(page)).state, 'empty');
   assert.deepEqual(page.errors, []);
+});
+
+test('appears without waiting for the font server', async t => {
+  const page = await (await newContext(t)).newPage();
+  let answer;
+  await page.route(/fonts\.googleapis\.com/, route => new Promise(resolve => { answer = resolve; }).then(() => route.abort()));
+  await page.goto(url, { waitUntil: 'commit' });
+  await page.waitForFunction(() => performance.getEntriesByName('first-contentful-paint').length && Darkbox.isOpen);
+  answer();
 });
 
 test('links to the credits that the film data licence requires', async t => {
@@ -360,6 +369,88 @@ test('a failed restore never overwrites the library', async t => {
   assert.equal(await storedCount(broken), stored);
   await broken.close();
   assert.equal((await summary(await openApp(context))).frames, 2);
+});
+
+test('closing the app while developing loses nothing', async t => {
+  const context = await newContext(t), page = await openApp(context);
+  await startRoll(page, 4);
+  await flush(page);
+  await page.evaluate(() => { __app.develop(); });
+  await page.waitForFunction(() => __app.F.length === 2);
+  await page.close();
+  const reopened = await openApp(context);
+  assert.deepEqual((await summary(reopened)).shots, [4]);
+  await develop(reopened);
+  await relaunch(reopened);
+  assert.deepEqual(await summary(reopened), { frames: 4, readable: 4, shots: [0], state: 'work', notice: '' });
+});
+
+test('the finder stays visible after a shot when motion is reduced', async t => {
+  const page = await openApp(await newContext(t));
+  await startRoll(page, 1);
+  assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById('finder'), '::after').content), 'none');
+});
+
+test('camera shots are developed without encoding them again', async t => {
+  const page = await openApp(await newContext(t));
+  await startRoll(page, 2);
+  const shots = await page.evaluate(() => { window.shots = __app.rolls[0].shots; return shots.length; });
+  assert.equal(shots, 2);
+  await develop(page);
+  assert.ok(await page.evaluate(() => __app.F.every((frame, i) => frame.blob === shots[i])));
+});
+
+test('a shot still being encoded is developed with the others', async t => {
+  const page = await openApp(await newContext(t));
+  await startRoll(page, 1);
+  await page.evaluate(() => {
+    document.getElementById('shut').click();
+    document.getElementById('shut').click();
+    document.getElementById('dev').click();
+  });
+  await page.waitForFunction(() => __app.rolls.at(-1).state === 'done');
+  assert.equal((await summary(page)).frames, 3);
+});
+
+test('a shot still being encoded stays on its roll when another one is opened', async t => {
+  const page = await openApp(await newContext(t));
+  await startRoll(page, 0);
+  await page.evaluate(() => {
+    document.getElementById('shut').click();
+    document.querySelector('#kind [data-v=negative]').click();
+  });
+  await page.waitForFunction(() => !document.getElementById('finder').offsetParent && __app.rolls[0].shots.length === 1);
+});
+
+test('the camera is tried again for each new roll', async t => {
+  const page = await openApp(await newContext(t));
+  await page.evaluate(() => {
+    const devices = navigator.mediaDevices, original = devices.getUserMedia.bind(devices);
+    devices.getUserMedia = async () => { devices.getUserMedia = original; throw new Error('camera in use'); };
+    __app.openNew('shoot');
+  });
+  await click(page, '#nrgo');
+  await page.waitForFunction(() => document.body.dataset.cam === 'off');
+  await startRoll(page, 1);
+});
+
+test('nothing else can be touched while a video is saved', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 1);
+  await page.evaluate(() => { __app.setTab('export'); document.querySelector('#xk [data-v=vid]').click(); });
+  await click(page, '#sv');
+  assert.ok(await page.evaluate(() => !!document.getElementById('kind').closest('[inert]') && !document.getElementById('cancel').closest('[inert]')));
+  await page.waitForFunction(() => document.body.dataset.export === 'done', null, { timeout: 30000 });
+  assert.ok(await page.evaluate(() => !document.querySelector('[inert] #kind')));
+});
+
+test('changing the paper of a developed roll is kept', async t => {
+  const page = await openApp(await newContext(t));
+  await startRoll(page, 1);
+  await develop(page);
+  await click(page, '#spaper [data-v=kodak_2383]');
+  await relaunch(page);
+  assert.deepEqual(await page.evaluate(() => [__app.rolls.at(-1).paper, __app.F[0].sim.paper]), ['kodak_2383', 'kodak_2383']);
 });
 
 test('shots that fail to develop can always be developed later', async t => {

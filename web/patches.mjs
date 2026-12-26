@@ -17,6 +17,12 @@ export const patches = [
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="Darkbox">`
   },
+  // A slow font server must not hold up the first paint.
+  ...['Bricolage', 'ZCOOL'].map(family => ({
+    name: `load ${family} in the background`,
+    find: `<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=${family}`,
+    replace: `<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=${family}`
+  })),
   {
     name: 'loading message',
     find: '<span class="status-text" id="msg">正在载入示例</span>',
@@ -77,8 +83,55 @@ export const patches = [
   },
   {
     name: 'read stored shots',
-    find: 'const im=await createImageBitmap(blob),',
-    replace: 'const im=await createImageBitmap(await Darkbox.read(blob)),'
+    find: 'async function cropTo(blob,fmt){',
+    replace: 'async function cropTo(blob,fmt){blob=await Darkbox.read(blob);'
+  },
+  // Encoding a shot takes a moment. Upstream then adds it to whichever roll is open by that time,
+  // or drops it if developing has begun. Remember the roll and let developing wait.
+  {
+    name: 'add a shot to the roll it was taken on',
+    find: 'function takeShot(b){const r=roll();',
+    replace: 'let encoding=Promise.resolve();\nfunction takeShot(b,r=roll()){'
+  },
+  {
+    name: 'encode a shot',
+    find: "c.toBlob(takeShot,'image/jpeg',.95)}",
+    replace: `const r=roll();loads++;
+  const shot=new Promise(resolve=>c.toBlob(resolve,'image/jpeg',.95)).then(b=>{loads--;c.width=c.height=0;if(b)takeShot(b,r);else Darkbox.showNotice('刚才那张没有拍上，请再拍一次','dismiss')});
+  encoding=Promise.all([encoding,shot])}`
+  },
+  {
+    name: 'develop once every shot is encoded',
+    find: 'async function develop(){const r=roll();',
+    replace: 'async function develop(){const r=roll();await encoding;'
+  },
+  {
+    name: 'try the camera again for each new roll',
+    find: 'await camStart();   //',
+    replace: 'camOff=false;await camStart();   //'
+  },
+  // An export draws on the visible canvas, so nothing else may change the picture meanwhile.
+  {
+    name: 'lock the page while exporting',
+    find: 'const lock=b=>{busy=b;',
+    replace: "const lock=b=>{busy=b;for(const part of document.querySelectorAll('.band,.strip,.table,.tabs'))part.inert=b;"
+  },
+  {
+    name: 'add no files while exporting',
+    find: 'async function addFiles(fs,mode){',
+    replace: 'async function addFiles(fs,mode){if(busy)return;'
+  },
+  // Shots from the live camera already have the right shape. Encoding them again would cost
+  // time, quality and storage.
+  {
+    name: 'develop shots as they are when they need no cropping',
+    find: 'const s=Math.min(1,4096/Math.max(cw,ch)),c=document',
+    replace: 'const s=Math.min(1,4096/Math.max(cw,ch));if(s===1&&w-cw<2&&h-ch<2){im.close();return blob}const c=document'
+  },
+  {
+    name: 'free the cropping canvas',
+    find: "im.close?.();return new Promise(r=>c.toBlob(r,'image/jpeg',.95))}",
+    replace: "im.close?.();return new Promise(r=>c.toBlob(r,'image/jpeg',.95)).finally(()=>{c.width=c.height=0})}"
   },
   {
     name: 'read a stored picture when swapping',

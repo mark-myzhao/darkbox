@@ -20,3 +20,9 @@
 
 /* Dialogs take the focus themselves when they open; a ring around all of one says nothing. */
 dialog.dlg:focus-visible { box-shadow: none !important; }   /* upstream sets the ring with !important */
+
+/* Upstream turns animations off for people who prefer less motion, which would leave the
+   shutter's blackout covering the finder after the first shot. */
+@media (prefers-reduced-motion: reduce) {
+  .finder.snap::after { content: none !important; }
+}
