@@ -34,7 +34,6 @@ body[data-state="shoot"][data-vert="1"] #finder { --shape: .66667; }
 body[data-state="shoot"][data-fmt="120"] #finder { --shape: 1; }
 #finder video, #dbx-finder { position: absolute; inset: 0; width: 100%; height: 100%; }
 #finder video { opacity: 0; }
-#finder::before { z-index: 1; }   /* the glass highlight stays above the picture */
 body[data-cam="off"] #dbx-finder, body[data-shot="dev"] #dbx-finder { display: none; }
 body[data-shot="ready"] #dbx-finder { opacity: .25; }
 
