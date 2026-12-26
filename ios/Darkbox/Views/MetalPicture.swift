@@ -1,42 +1,40 @@
 import MetalKit
 import SwiftUI
 
-/// The picture on the light table. Redraws whenever its job changes.
+/// The picture on the light table.
 struct MetalPicture: UIViewRepresentable {
     var job: RenderJob
     var renderer: Renderer
 
-    func makeCoordinator() -> Coordinator { Coordinator(renderer: renderer) }
+    func makeUIView(context: Context) -> RenderView { RenderView(renderer: renderer) }
+    func updateUIView(_ v: RenderView, context: Context) { v.job = job }
+}
 
-    func makeUIView(context: Context) -> MTKView {
-        let v = MTKView(frame: .zero, device: renderer.device)
-        v.colorPixelFormat = .bgra8Unorm
-        v.framebufferOnly = true
-        v.enableSetNeedsDisplay = true
-        v.isPaused = true
-        v.delegate = context.coordinator
-        v.backgroundColor = .clear
-        (v.layer as? CAMetalLayer)?.colorspace = ImageLoading.sRGB
-        return v
+/// Draws a picture whenever its job or its size changes.
+final class RenderView: MTKView, MTKViewDelegate {
+    var job: RenderJob? { didSet { setNeedsDisplay() } }
+    private let renderer: Renderer
+
+    init(renderer: Renderer) {
+        self.renderer = renderer
+        super.init(frame: .zero, device: renderer.device)
+        colorPixelFormat = .bgra8Unorm
+        framebufferOnly = true
+        enableSetNeedsDisplay = true
+        isPaused = true
+        delegate = self
+        backgroundColor = .clear
+        (layer as? CAMetalLayer)?.colorspace = ImageLoading.sRGB
     }
 
-    func updateUIView(_ v: MTKView, context: Context) {
-        context.coordinator.job = job
-        v.setNeedsDisplay()
-    }
+    required init(coder: NSCoder) { fatalError("not used") }
 
-    final class Coordinator: NSObject, MTKViewDelegate {
-        let renderer: Renderer
-        var job: RenderJob?
-        init(renderer: Renderer) { self.renderer = renderer }
+    func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) { setNeedsDisplay() }
 
-        func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) { view.setNeedsDisplay() }
-
-        func draw(in view: MTKView) {
-            guard let job, let drawable = view.currentDrawable, let commands = renderer.queue.makeCommandBuffer() else { return }
-            guard (try? renderer.encode(job, into: drawable.texture, commands: commands)) != nil else { return }
-            commands.present(drawable)
-            commands.commit()
-        }
+    func draw(in view: MTKView) {
+        guard let job, let drawable = currentDrawable, let commands = renderer.queue.makeCommandBuffer() else { return }
+        guard (try? renderer.encode(job, into: drawable.texture, commands: commands)) != nil else { return }
+        commands.present(drawable)
+        commands.commit()
     }
 }

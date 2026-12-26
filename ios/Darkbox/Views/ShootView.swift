@@ -116,11 +116,6 @@ struct ShootView: View {
             Color.filmBlack.opacity(blink ? 1 : 0).allowsHitTesting(false)
         }
         .aspectRatio(a, contentMode: .fit)
-        .overlay {
-            LinearGradient(stops: [.init(color: .white.opacity(0.1), location: 0), .init(color: .white.opacity(0.02), location: 0.36),
-                                   .init(color: .clear, location: 0.361)], startPoint: .topLeading, endPoint: .bottomTrailing)
-                .allowsHitTesting(false)        // the glass
-        }
         .machined(RoundedRectangle(cornerRadius: 7))
         .frame(maxWidth: .infinity)
     }

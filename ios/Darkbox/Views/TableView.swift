@@ -71,10 +71,10 @@ struct TableView: View {
                             if room.pick != nil {
                                 room.pickColour(x: p.x / size.width, y: p.y / size.height)
                             } else {
-                                room.togglePlay()
+                                room.enlarge()
                             }
                         }
-                        .accessibilityLabel("当前画面，点一下播放或暂停")
+                        .accessibilityLabel("当前画面，点一下看大图")
                         .accessibilityAddTraits(.isButton)
                 } else if room.problem == nil {
                     ProgressView().tint(.ink)
@@ -83,6 +83,7 @@ struct TableView: View {
             .frame(width: g.size.width, height: g.size.height)
         }
         .frame(minHeight: 110)
+        .fullScreenCover(isPresented: Bindable(room).isEnlarged) { LargeView() }
         .simultaneousGesture(DragGesture(minimumDistance: 40).onEnded { v in
             guard room.pick == nil, abs(v.translation.width) > abs(v.translation.height) * 1.6 else { return }
             room.step(v.translation.width < 0 ? 1 : -1)

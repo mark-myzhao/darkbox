@@ -29,6 +29,9 @@ enum DebugScene {
             shoot(3, format: .f135)
             await room.develop()
             room.playback.scrub(to: 1)
+        case "large":
+            await importPictures(["photo"], into: .digital)
+            room.enlarge()
         case "film": await importPictures(["photo"], into: .digital)
         case "rolls":
             await importPictures(["photo"], into: .digital)

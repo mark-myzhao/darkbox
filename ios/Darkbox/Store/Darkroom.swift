@@ -29,6 +29,8 @@ final class Darkroom {
     var tab = PanelTab.look
     var isComparing = false
     var showsWholeScan = false
+    /// Whether the finished picture fills the screen.
+    var isEnlarged = false
     private(set) var pick: Pick?
     /// What is being worked on. While it is set, the current roll cannot be changed.
     private(set) var progress: String?
@@ -468,10 +470,13 @@ final class Darkroom {
         }
     }
 
-    func step(_ offset: Int) {
+    /// Returns false at the end of the roll.
+    @discardableResult
+    func step(_ offset: Int) -> Bool {
         let here = strip
-        guard let i = here.firstIndex(where: { $0.id == frameID }), here.indices.contains(i + offset) else { return }
+        guard let i = here.firstIndex(where: { $0.id == frameID }), here.indices.contains(i + offset) else { return false }
         select(here[i + offset])
+        return true
     }
 
     /// Changes the current frame. Call `finishEdit` once the change is complete, such as when a slider is let go.
@@ -622,6 +627,12 @@ final class Darkroom {
         playback.play(from: settings.video.fromNegative ? Timeline.negative : 0, duration: settings.video.duration)
     }
 
+    func enlarge() {
+        guard image != nil, !isBusy else { return }
+        playback.scrub(to: 1)
+        isEnlarged = true
+    }
+
     func togglePlay() { playback.isPlaying ? playback.stop() : play() }
 
     /// What the table shows right now.
@@ -639,6 +650,13 @@ final class Darkroom {
     func finishedJob() -> RenderJob? {
         guard let frame, let image else { return nil }
         return finishedJob(for: frame, image: image)
+    }
+
+    /// The finished picture, or a moment of its development while that plays.
+    func enlargedJob() -> RenderJob? {
+        guard var job = finishedJob() else { return nil }
+        job.time = playback.time
+        return job
     }
 
     func finishedJob(for frame: Frame, image: MTLTexture) -> RenderJob? {
