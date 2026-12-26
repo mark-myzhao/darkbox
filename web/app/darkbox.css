@@ -45,3 +45,6 @@ body[data-shot="ready"] #dbx-finder { opacity: .25; }
   body[data-state="shoot"] #finder { --around: 20px; }
   #nr #nrpair { position: sticky; bottom: env(safe-area-inset-bottom); }   /* no need to scroll to the buttons */
 }
+
+/* Above the camera, which covers the whole screen when the phone is held sideways. */
+#rollmenu { z-index: 41; }

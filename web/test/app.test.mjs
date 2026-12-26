@@ -325,7 +325,10 @@ test('the roll menu opens from the camera while the film strip is away', async t
   assert.equal((await summary(page)).state, 'work');
   await page.locator('#rollbtn').tap();
   await page.locator('#rollmenu .live').tap();
-  assert.equal((await summary(page)).state, 'shoot');
+  await page.setViewportSize({ width: 844, height: 390 });
+  await page.locator('#shmemo').tap();
+  await page.locator('#rollmenu [role=menuitemradio]').first().tap({ timeout: 5000 });
+  assert.equal((await summary(page)).state, 'work');
 });
 
 test('a long press selects nothing', async t => {
