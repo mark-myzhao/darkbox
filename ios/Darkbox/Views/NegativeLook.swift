@@ -7,7 +7,7 @@ struct NegativeLook: View {
     var body: some View {
         VStack(spacing: 14) {
             ScrollView(.horizontal, showsIndicators: false) {
-                HStack(spacing: 0) {
+                HStack(spacing: 9) {
                     ForEach(AdjustmentKind.allCases) { k in
                         AdjustmentTile(kind: k, preview: room.previews.adjustments[k], badge: badge(k), selected: open == k) {
                             open = open == k ? nil : k
@@ -15,8 +15,7 @@ struct NegativeLook: View {
                         }
                     }
                 }
-                .overlay(Rectangle().strokeBorder(Color.ink, lineWidth: 2))
-                .padding(.horizontal, 16)
+                .padding(.horizontal, 16).padding(.vertical, 6)
             }
             if let open {
                 Group {
@@ -57,7 +56,7 @@ struct NegativeLook: View {
             dropper("片基", .base, room.frame?.pickedBase)
             dropper("中性灰", .gray, room.frame?.pickedGray)
             Button { room.editColour { $0.ownColour.toggle() } } label: { Text("单独校色").font(.system(size: 14, weight: .semibold)) }
-                .buttonStyle(KeyStyle(selected: room.frame?.ownColour == true, height: 42))
+                .buttonStyle(KeyStyle(isOn: room.frame?.ownColour == true, height: 42))
         }
     }
 
@@ -73,7 +72,7 @@ struct NegativeLook: View {
                 }
             }
         }
-        .buttonStyle(KeyStyle(selected: room.pick == p, height: 42))
+        .buttonStyle(KeyStyle(isOn: room.pick == p, height: 42))
     }
 }
 
@@ -113,7 +112,7 @@ struct AdjustmentTile: View {
                     if let preview {
                         picture(preview.low)
                         picture(preview.high).clipShape(Half())
-                        Seam().stroke(.white, lineWidth: 2)
+                        Seam().stroke(.white, lineWidth: 1.5)
                     }
                 }
                 .frame(width: 98, height: 66).clipped()
@@ -124,12 +123,10 @@ struct AdjustmentTile: View {
                 }
                 .padding(.horizontal, 8)
                 .frame(width: 98, height: 30)
-                .foregroundStyle(selected ? Color.card : Color.ink)
-                .background(selected ? Color.ink : Color.card)
-                .overlay(alignment: .top) { Rectangle().fill(Color.ink).frame(height: 2) }
+                .foregroundStyle(Color.ink)
+                .background(Color.card)
             }
-            .overlay(alignment: .trailing) { Rectangle().fill(Color.ink).frame(width: 2) }
-            .contentShape(Rectangle())
+            .smallPrint(isOn: selected)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(kind.title + (badge.isEmpty ? "" : "，" + badge))

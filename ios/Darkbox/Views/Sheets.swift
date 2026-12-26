@@ -17,8 +17,9 @@ struct RollsSheet: View {
             .padding(16).padding(.top, 14)
         }
         .foregroundStyle(Color.ink)
-        .background(Color.paper)
+        .background { SheetPaper() }
         .presentationDetents([.medium, .large])
+        .presentationCornerRadius(20)
         .presentationDragIndicator(.visible)
         .confirmationDialog(deleting.map { warning($0) } ?? "",
                             isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } }, titleVisibility: .visible,
@@ -35,13 +36,20 @@ struct RollsSheet: View {
 
     private var newRoll: some View {
         let isNegative = room.workspace == .negative
-        return Button { open(isNegative ? .newNegative : .loadFilm) } label: {
+        return Button {
+            if isNegative {
+                room.newNegativeRoll()
+                dismiss()
+            } else {
+                open(.loadFilm)
+            }
+        } label: {
             HStack(spacing: 8) {
                 Image(systemName: "plus").font(.system(size: 15, weight: .bold))
-                Text("新卷").font(.system(size: 16, weight: .bold))
+                Text("新卷")
             }
         }
-        .buttonStyle(KeyStyle(fill: isNegative ? Sleeve.yellow : Sleeve.color(room.settings.lastFilm), height: 52))
+        .buttonStyle(PrimaryStyle())
     }
 
     private func row(_ r: Roll) -> some View {
@@ -49,7 +57,7 @@ struct RollsSheet: View {
         return HStack(spacing: 0) {
             Button { room.open(r); dismiss() } label: {
                 HStack(spacing: 12) {
-                    Rectangle().fill(colour).frame(width: 14)
+                    Board(color: colour).frame(width: 14)
                     Text(r.name).font(.system(size: 16, weight: .bold)).lineLimit(1)
                     if r.kind == .shot {
                         Text(r.format.rawValue).font(.latin(11, heavy: true)).padding(.horizontal, 6).padding(.vertical, 2)
@@ -57,7 +65,7 @@ struct RollsSheet: View {
                     }
                     Spacer()
                     Text(state(r)).font(.latin(14, heavy: !r.isDeveloped)).foregroundStyle(r.isDeveloped ? Color.mute : Color.ink)
-                    if on { Image(systemName: "checkmark").font(.system(size: 13, weight: .heavy)) }
+                    if on { Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)) }
                 }
                 .frame(height: 54).contentShape(Rectangle())
             }
@@ -71,32 +79,12 @@ struct RollsSheet: View {
             .accessibilityLabel("删除\(r.name)")
         }
         .background(Color.card)
-        .clipShape(RoundedRectangle(cornerRadius: 4))
-        .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(on ? Color.ink : Color.rule, lineWidth: 2))
+        .clipShape(RoundedRectangle(cornerRadius: 7))
+        .raised(RoundedRectangle(cornerRadius: 7))
     }
 
     private func state(_ r: Roll) -> String {
         r.isDeveloped ? "\(room.frames(in: r).count) 张" : r.isFull ? "待冲扫" : "\(r.shots.count)/\(r.format.capacity)"
-    }
-}
-
-struct NewNegativeSheet: View {
-    @Environment(Darkroom.self) private var room
-    @Environment(\.dismiss) private var dismiss
-    @State private var isGold = true
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 18) {
-            Text("这卷是什么胶卷").font(.system(size: 17, weight: .bold))
-            Segments(options: [(true, "Gold 200"), (false, "其他彩色负片")], selection: $isGold, height: 48)
-            Button("开始") { room.newNegativeRoll(isGold: isGold); dismiss() }.buttonStyle(PrimaryStyle())
-        }
-        .padding(20)
-        .foregroundStyle(Color.ink)
-        .frame(maxHeight: .infinity, alignment: .top).padding(.top, 14)
-        .background(Color.paper)
-        .presentationDetents([.height(236)])
-        .presentationDragIndicator(.visible)
     }
 }
 

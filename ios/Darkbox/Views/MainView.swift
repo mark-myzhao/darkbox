@@ -4,7 +4,7 @@ import UniformTypeIdentifiers
 
 /// What a sheet shows.
 enum Sheet: String, Identifiable {
-    case rolls, newNegative, loadFilm, about
+    case rolls, loadFilm, about
     var id: String { rawValue }
 }
 
@@ -19,24 +19,20 @@ struct MainView: View {
 
     private var sleeve: Color {
         if let film = room.frame?.simulation?.film ?? room.roll?.film { return Sleeve.color(film) }
-        return Sleeve.yellow
+        return room.workspace == .digital ? Sleeve.color(room.settings.lastFilm) : Sleeve.yellow
     }
 
     var body: some View {
         VStack(spacing: 0) {
             Band(sheet: $sheet)
-            StripView(sheet: $sheet, importMore: { startImport(intoNewRoll: false) })
             if room.isShooting {
-                ShootView()
-            } else if room.frame != nil {
-                TableView()
-                PanelView()
+                ShootView(sheet: $sheet)        // needs the room of the strip; its film label opens the rolls
             } else {
-                EmptyTable(sheet: $sheet, importPictures: { startImport(intoNewRoll: false) })
+                StripView(sheet: $sheet, importMore: { startImport(intoNewRoll: false) })
+                table
             }
         }
         .background(Color.table.ignoresSafeArea())
-        .background(alignment: .top) { sleeve.frame(height: 100).ignoresSafeArea(edges: .top) }
         .foregroundStyle(Color.ink)
         .environment(\.sleeve, sleeve)
         .animation(.linear(duration: 0.18), value: sleeve)
@@ -53,10 +49,18 @@ struct MainView: View {
             switch shown {
             case .rolls:
                 RollsSheet(open: { next in closeSheet { sheet = next } })
-            case .newNegative: NewNegativeSheet()
             case .loadFilm: LoadFilmSheet(last: room.settings.lastFilm, importPictures: { closeSheet { startImport(intoNewRoll: true) } })
             case .about: AboutView()
             }
+        }
+    }
+
+    @ViewBuilder private var table: some View {
+        if room.frame != nil {
+            TableView()
+            PanelView()
+        } else {
+            EmptyTable(sheet: $sheet, importPictures: { startImport(intoNewRoll: false) })
         }
     }
 

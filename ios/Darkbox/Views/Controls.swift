@@ -1,79 +1,119 @@
 import SwiftUI
 
-/// A key with a visible lip that sinks when pressed.
+/// A light key, for everything that is not the main action.
 struct KeyStyle: ButtonStyle {
-    var selected = false
-    var fill: Color?
+    /// Pressed in for good, like a tool in use.
+    var isOn = false
     var height: CGFloat = 44
+    var radius: CGFloat = 7
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
-        let down = selected || configuration.isPressed
+        let shape = RoundedRectangle(cornerRadius: radius)
         configuration.label
             .frame(maxWidth: .infinity, minHeight: height)
-            .foregroundStyle(fill != nil ? Color.filmBlack : selected ? Color.card : Color.ink)
-            .background(fill ?? (selected ? Color.ink : Color.card), in: RoundedRectangle(cornerRadius: 4))
-            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color.ink, lineWidth: 2))
-            .offset(y: down ? 2 : 0)
-            .background(alignment: .bottom) {
-                RoundedRectangle(cornerRadius: 4).fill(Color.ink).offset(y: 3)
-            }
-            .padding(.bottom, 3)
+            .foregroundStyle(isOn ? Color.card : Color.ink)
+            .background(isOn ? LinearGradient.mainKey : .key, in: shape)
+            .raised(shape, isPressed: configuration.isPressed)
+            .offset(y: configuration.isPressed ? 1 : 0)
             .opacity(enabled ? 1 : 0.4)
             .contentShape(Rectangle())
-            .animation(.easeOut(duration: 0.08), value: down)
+            .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
     }
 }
 
-/// The main button of a screen.
+/// The key for the main action of a screen.
 struct PrimaryStyle: ButtonStyle {
     /// Two equal choices side by side differ only in this.
     var isFilled = true
     @Environment(\.isEnabled) private var enabled
+
     func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: 7)
         configuration.label
-            .font(.system(size: 18, weight: .bold))
-            .frame(maxWidth: .infinity, minHeight: 50)
+            .font(.system(size: 16, weight: .bold))
+            .frame(maxWidth: .infinity, minHeight: 52)
             .foregroundStyle(isFilled ? Color.card : Color.ink)
-            .background(isFilled ? Color.ink : Color.card, in: RoundedRectangle(cornerRadius: 4))
-            .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color.ink, lineWidth: 2))
-            .offset(y: configuration.isPressed ? 2 : 0)
-            .background(RoundedRectangle(cornerRadius: 4).fill(Color.ink.opacity(0.35)).offset(y: 4))
-            .padding(.bottom, 4)
+            .background(isFilled ? LinearGradient.mainKey : .key, in: shape)
+            .raised(shape, isPressed: configuration.isPressed)
+            .offset(y: configuration.isPressed ? 1 : 0)
             .opacity(enabled ? 1 : 0.4)
+            .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
     }
 }
 
-/// Picks one of a few values, drawn as one bar of joined keys.
+/// Picks one of a few values: a shallow well with one raised key.
 struct Segments<Value: Hashable>: View {
     var options: [(value: Value, title: String)]
     @Binding var selection: Value
-    var height: CGFloat = 42
+    /// Shown, but cannot be chosen now.
+    var unavailable: Set<Value> = []
 
     var body: some View {
-        HStack(spacing: 0) {
-            ForEach(Array(options.enumerated()), id: \.element.value) { i, option in
-                let on = option.value == selection
+        HStack(spacing: 2) {
+            ForEach(options, id: \.value) { option in
+                let on = option.value == selection, shape = RoundedRectangle(cornerRadius: 6)
                 Button { selection = option.value } label: {
                     Text(option.title)
                         .font(.latin(15, heavy: on))
                         .lineLimit(1).minimumScaleFactor(0.7)
-                        .frame(maxWidth: .infinity, minHeight: height)
-                        .foregroundStyle(on ? Color.card : Color.ink)
-                        .background(on ? Color.ink : Color.card)
+                        .frame(maxWidth: .infinity, minHeight: 36)
+                        .foregroundStyle(on ? Color.ink : Color.mute)
+                        .background { if on { shape.fill(LinearGradient.key).raised(shape, isPressed: true) } }
                         .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
+                .disabled(unavailable.contains(option.value))
+                .opacity(unavailable.contains(option.value) ? 0.4 : 1)
                 .accessibilityAddTraits(on ? .isSelected : [])
-                if i < options.count - 1 { Rectangle().fill(Color.ink).frame(width: 2) }
             }
         }
-        .fixedSize(horizontal: false, vertical: true)
-        .clipShape(RoundedRectangle(cornerRadius: 4))
-        .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color.ink, lineWidth: 2))
-        .background(RoundedRectangle(cornerRadius: 4).fill(Color.ink).offset(y: 3))
-        .padding(.bottom, 3)
+        .padding(3)
+        .sunken(RoundedRectangle(cornerRadius: 9))
         .sensoryFeedback(.selection, trigger: selection)
+    }
+}
+
+/// A word that can be chosen, underlined when it is.
+struct UnderlinedTab: View {
+    var title: String
+    var isOn: Bool
+    /// Takes taps over the whole width it is given, not only on the word.
+    var fillsWidth = false
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Text(title).font(.system(size: 16, weight: isOn ? .bold : .medium))
+                .foregroundStyle(isOn ? Color.ink : Color.mute)
+                .padding(.vertical, 12)
+                .overlay(alignment: .bottom) { Capsule().frame(height: 2).scaleEffect(x: isOn ? 1 : 0).padding(.bottom, 6) }
+                .padding(.horizontal, 13)
+                .frame(maxWidth: fillsWidth ? .infinity : nil)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .animation(.easeOut(duration: 0.18), value: isOn)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
+extension View {
+    /// A tile like a small print lying on the paper.
+    func smallPrint(isOn: Bool) -> some View {
+        clipShape(RoundedRectangle(cornerRadius: 5))
+            .raised(RoundedRectangle(cornerRadius: 5))
+            .overlay { ChoiceRing(isOn: isOn, radius: 5) }
+            .contentShape(Rectangle())
+    }
+}
+
+/// The ring around the chosen one of many prints or papers.
+struct ChoiceRing: View {
+    var isOn: Bool
+    var radius: CGFloat
+    var body: some View {
+        if isOn { RoundedRectangle(cornerRadius: radius + 3).strokeBorder(Color.ink, lineWidth: 1.5).padding(-3.5) }
     }
 }
 
@@ -116,17 +156,16 @@ struct ScaleSlider: View {
                             Capsule().fill(Color.rule)
                         }
                     }
-                    .frame(width: w, height: 5).offset(x: 10, y: 12)
+                    .frame(width: w, height: 4).offset(x: 10, y: 12)
                     ForEach(0..<13) { i in
                         Rectangle().fill(Color.mute.opacity(i % 6 == 0 ? 0.9 : 0.45))
                             .frame(width: 1, height: i % 6 == 0 ? 8 : 5)
                             .offset(x: 10 + w * Double(i) / 12, y: 22)
                     }
-                    RoundedRectangle(cornerRadius: 3).fill(Color.card)
-                        .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color.ink, lineWidth: 2))
-                        .overlay(Rectangle().fill(Color.ink).frame(width: 2, height: 12))
+                    RoundedRectangle(cornerRadius: 6).fill(LinearGradient.key)
+                        .overlay(Capsule().fill(Color.mute).frame(width: 1.5, height: 10))
+                        .raised(RoundedRectangle(cornerRadius: 6))
                         .frame(width: 20, height: 28)
-                        .background(RoundedRectangle(cornerRadius: 3).fill(Color.ink).offset(y: 3))
                         .offset(x: w * x)
                 }
                 .contentShape(Rectangle())
@@ -166,44 +205,5 @@ struct Perforation: View {
                 $0.addLine(to: CGPoint(x: r.maxX - 2, y: r.midY))
             }
         }
-    }
-}
-
-/// A film box: the identity of a camera roll.
-struct FilmBox: View {
-    var film: FilmStock
-    var format: FilmFormat
-
-    var body: some View {
-        HStack(spacing: 0) {
-            VStack(alignment: .leading) {
-                Text(film.label).font(.box(27, extra: true)).lineLimit(1).minimumScaleFactor(0.6)
-                Spacer()
-                HStack(spacing: 8) {
-                    Text(film.isNegative ? "负片" : "反转片")
-                    Spacer()
-                    Image(systemName: "lock").accessibilityLabel("已锁定")
-                }
-                .font(.system(size: 13, weight: .semibold))
-            }
-            .padding(EdgeInsets(top: 12, leading: 14, bottom: 10, trailing: 12))
-            .frame(maxWidth: .infinity, alignment: .leading)
-            VStack(spacing: 0) {
-                Text(format.rawValue).font(.latin(12, heavy: true))
-                Text("\(format.capacity)").font(.box(36, extra: true))
-                Text("EXP").font(.latin(12, heavy: true))
-            }
-            .foregroundStyle(Sleeve.color(film.id))
-            .frame(width: 80).frame(maxHeight: .infinity)
-            .background(Color.filmBlack)
-        }
-        .foregroundStyle(Color.filmBlack)
-        .frame(height: 98)
-        .background(Sleeve.color(film.id))
-        .overlay(alignment: .top) { Rectangle().fill(.white.opacity(0.3)).frame(height: 4) }
-        .clipShape(RoundedRectangle(cornerRadius: 4))
-        .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color.filmBlack, lineWidth: 2))
-        .background(RoundedRectangle(cornerRadius: 4).fill(Color.ink.opacity(0.22)).offset(x: 4, y: 5))
-        .accessibilityElement(children: .combine)
     }
 }

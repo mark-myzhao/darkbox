@@ -120,6 +120,9 @@ final class Darkroom {
         rolls = library.rolls
         frames = library.frames
         settings = library.settings
+        if library.version == nil, settings.border.filmWidth == 0.8 {       // the old default
+            settings.border.filmWidth = BorderSettings().filmWidth
+        }
         openRolls = [.digital: library.openDigitalRoll, .negative: library.openNegativeRoll].compactMapValues { $0 }
         workspace = library.workspace
         open(roll)
@@ -190,8 +193,8 @@ final class Darkroom {
             return false
         }
         do {
-            try disk.save(Library(rolls: rolls, frames: frames, settings: settings, workspace: workspace,
-                                  openDigitalRoll: openRolls[.digital], openNegativeRoll: openRolls[.negative]))
+            try disk.save(Library(version: Library.currentVersion, rolls: rolls, frames: frames, settings: settings,
+                                  workspace: workspace, openDigitalRoll: openRolls[.digital], openNegativeRoll: openRolls[.negative]))
             return true
         } catch {
             problem = Self.notSaved
@@ -217,8 +220,8 @@ final class Darkroom {
         select(here.first { $0.id == roll?.lastFrame } ?? here.first)
     }
 
-    func newNegativeRoll(isGold: Bool) {
-        open(addRoll(.negative, isGold: isGold))
+    func newNegativeRoll() {
+        open(addRoll(.negative))
         save()
     }
 
@@ -248,11 +251,11 @@ final class Darkroom {
         for shot in roll.shots { try? FileManager.default.removeItem(at: disk.shot(shot)) }
     }
 
-    private func addRoll(_ kind: Roll.Kind, isGold: Bool = false) -> Roll {
+    private func addRoll(_ kind: Roll.Kind) -> Roll {
         func name(_ n: Int) -> String { kind == .negative ? "第 \(n) 卷" : "导入 \(n)" }
         var number = 1
         while rolls.contains(where: { $0.name == name(number) }) { number += 1 }
-        let new = Roll(kind: kind, name: name(number), isGold: isGold)
+        let new = Roll(kind: kind, name: name(number))
         rolls.append(new)
         return new
     }

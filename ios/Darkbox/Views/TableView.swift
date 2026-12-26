@@ -144,21 +144,18 @@ struct DevelopingLine: View {
                 GeometryReader { g in
                     let inset = 16.0, w = g.size.width - inset * 2, u = Timeline.position(of: room.playback.time)
                     ZStack(alignment: .leading) {
-                        Rectangle().fill(Color.ink).frame(width: w, height: 3).offset(x: inset)
+                        Rectangle().fill(Color.ink).frame(width: w, height: 2.5).offset(x: inset)
                         ForEach(0..<6) { i in
                             RoundedRectangle(cornerRadius: 4).fill(i < 5 ? Color(hex: trays[i]) : sleeve)
-                                .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color.card, lineWidth: 2).padding(2))
-                                .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color.ink, lineWidth: 2))
+                                .overlay(RoundedRectangle(cornerRadius: 4).strokeBorder(Color.mute, lineWidth: 1))
                                 .frame(width: 25, height: 16)
                                 .offset(x: inset - 12.5 + w * Double(i) / 5)
                         }
                         ZStack {
-                            RoundedRectangle(cornerRadius: 2).fill(.white)
-                            Rectangle().fill(sleeve).padding(EdgeInsets(top: 4, leading: 4, bottom: 9, trailing: 4))
-                            RoundedRectangle(cornerRadius: 2).strokeBorder(Color.filmBlack, lineWidth: 2)
+                            RoundedRectangle(cornerRadius: 4).fill(LinearGradient.ivory).shadow(color: .black.opacity(0.4), radius: 1.5, y: 1)
+                            Rectangle().fill(sleeve).padding(EdgeInsets(top: 5, leading: 5, bottom: 11, trailing: 5))
                         }
                         .frame(width: 21, height: 30)
-                        .background(RoundedRectangle(cornerRadius: 2).fill(.black.opacity(0.4)).offset(x: 2, y: 3))
                         .offset(x: inset - 10.5 + w * u)
                     }
                     .frame(height: 44)
@@ -198,7 +195,7 @@ struct DevelopingLine: View {
         let u = Timeline.position(of: room.playback.time)
         return Button { room.togglePlay() } label: {
             ZStack {
-                Circle().fill(Color.filmBlack)
+                Circle().fill(LinearGradient(colors: [Color(hex: 0x2A2823), Color(hex: 0x1C1A16)], startPoint: .top, endPoint: .bottom))
                 ForEach(0..<12) { i in
                     Capsule().fill(Double(i) / 12 < u ? sleeve : .white.opacity(0.3))
                         .frame(width: 2, height: 5).offset(y: -19).rotationEffect(.degrees(Double(i) * 30))
@@ -206,7 +203,7 @@ struct DevelopingLine: View {
                 Image(systemName: room.playback.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 14)).foregroundStyle(.white)
             }
             .frame(width: 48, height: 48)
-            .background(Circle().fill(Color.ink.opacity(0.35)).offset(y: 3))
+            .raised(Circle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(room.playback.isPlaying ? "暂停" : "播放显影过程")

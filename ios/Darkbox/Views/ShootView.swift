@@ -7,6 +7,7 @@ struct ShootView: View {
     @Environment(Darkroom.self) private var room
     @Environment(\.sleeve) private var sleeve
     @Environment(\.scenePhase) private var phase
+    @Binding var sheet: Sheet?
     @State private var camera = Camera()
     @State private var blink = false
     @State private var wheel = 0.0
@@ -15,23 +16,19 @@ struct ShootView: View {
 
     var body: some View {
         if let roll = room.roll {
-            VStack(spacing: 14) {
-                Spacer(minLength: 0)
+            VStack(spacing: 8) {
                 VStack(spacing: 14) {
                     top(roll)
-                    finder(roll)
+                    finder(roll).frame(maxHeight: .infinity)
                     bottom(roll)
                 }
                 .padding(14)
-                .background(Leather())
-                .clipShape(RoundedRectangle(cornerRadius: 16))
-                .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(Color.filmBlack, lineWidth: 2))
-                .background(RoundedRectangle(cornerRadius: 16).fill(Color.filmBlack).offset(y: 6))
-                .shadow(color: .black.opacity(0.3), radius: 16, y: 16)
-                Text(room.problem ?? "").font(.system(size: 13)).foregroundStyle(Color.mute).multilineTextAlignment(.center).frame(minHeight: 36)
-                Spacer(minLength: 0)
+                .background { CameraBody() }
+                if let problem = room.problem {
+                    Text(problem).font(.system(size: 13)).foregroundStyle(Color.mute).multilineTextAlignment(.center)
+                }
             }
-            .padding(.horizontal, 12)
+            .padding(EdgeInsets(top: 10, leading: 10, bottom: 8, trailing: 10))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
             .task(id: needsCamera(roll)) {
                 if needsCamera(roll) { await camera.start() } else { camera.stop() }
@@ -55,23 +52,29 @@ struct ShootView: View {
 
     private func top(_ roll: Roll) -> some View {
         HStack {
-            HStack(spacing: 8) {
-                Text(roll.name).font(.box(15, extra: true)).foregroundStyle(Color.filmBlack)
-                Text(roll.format.rawValue).font(.latin(11, heavy: true)).foregroundStyle(sleeve)
-                    .padding(.horizontal, 5).padding(.vertical, 2).background(Color.filmBlack, in: RoundedRectangle(cornerRadius: 3))
+            Button { sheet = .rolls } label: {
+                HStack(spacing: 8) {
+                    Text(roll.name).font(.box(16, .extraBold)).foregroundStyle(Color.filmBlack)
+                    Text(roll.format.rawValue).font(.latin(11, heavy: true)).foregroundStyle(sleeve)
+                        .padding(.horizontal, 5).padding(.vertical, 2)
+                        .background(Color(hex: 0x1C1A16), in: RoundedRectangle(cornerRadius: 2))
+                }
+                .padding(.horizontal, 11).frame(height: 32)
+                .background(Board(color: sleeve))
+                .machined(RoundedRectangle(cornerRadius: 6))
             }
-            .padding(.horizontal, 12).frame(height: 34)
-            .background(sleeve, in: RoundedRectangle(cornerRadius: 3))
-            .padding(3).background(Color(hex: 0x3A3A38), in: RoundedRectangle(cornerRadius: 5))
+            .buttonStyle(ShutterStyle())
+            .disabled(room.isBusy)
+            .accessibilityLabel("当前这一卷：\(roll.name)。换一卷或装新卷")
             Spacer()
             HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(String(format: "%02d", roll.shots.count)).font(.latin(22, heavy: true)).contentTransition(.numericText())
+                Text(String(format: "%02d", roll.shots.count)).font(.latin(20, heavy: true)).contentTransition(.numericText())
                 Text("/ \(roll.format.capacity)").font(.latin(13, heavy: true))
             }
             .monospacedDigit().foregroundStyle(Color.filmBlack)
-            .padding(.horizontal, 13).frame(height: 36)
-            .background(roll.isFull ? sleeve : .cream, in: Capsule())
-            .overlay(Capsule().strokeBorder(Color(hex: 0x8A887E), lineWidth: 3))
+            .padding(.horizontal, 11).frame(height: 32)
+            .background(LinearGradient.ivory.shadow(.inner(color: .black.opacity(0.35), radius: 2, y: 2)))
+            .machined(RoundedRectangle(cornerRadius: 6))
             .accessibilityElement(children: .ignore)
             .accessibilityLabel("已拍 \(roll.shots.count) 张，共 \(roll.format.capacity) 张")
         }
@@ -87,10 +90,12 @@ struct ShootView: View {
             } else {
                 switch camera.state {
                 case .running:
-                    CameraPreview(session: camera.session) { camera.focus(at: $0) }.opacity(roll.isFull ? 0.25 : 1)
-                    if let scale = camera.scale(focalLength: roll.lens, format: roll.format) {
-                        FrameLines(lens: roll.lens, scale: scale) { room.setLens(Lens.next(after: roll.lens)) }
-                    }
+                    // Enlarged so that the finder shows exactly what the picture keeps.
+                    let scale = camera.scale(focalLength: roll.lens, format: roll.format)
+                    CameraPreview(session: camera.session, magnification: 1 / (scale ?? 1)) { camera.focus(at: $0) }
+                        .opacity(roll.isFull ? 0.25 : 1)
+                    Circle().strokeBorder(.white.opacity(0.6), lineWidth: 1.5).frame(width: 22).allowsHitTesting(false)
+                    if scale != nil { lensKey(roll) }
                 case .denied:
                     VStack(spacing: 12) {
                         Text("没有相机权限").font(.system(size: 15, weight: .medium))
@@ -111,9 +116,28 @@ struct ShootView: View {
             Color.filmBlack.opacity(blink ? 1 : 0).allowsHitTesting(false)
         }
         .aspectRatio(a, contentMode: .fit)
-        .clipShape(RoundedRectangle(cornerRadius: 9))
-        .overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(Color(hex: 0x3A3A38), lineWidth: 3))
+        .overlay {
+            LinearGradient(stops: [.init(color: .white.opacity(0.1), location: 0), .init(color: .white.opacity(0.02), location: 0.36),
+                                   .init(color: .clear, location: 0.361)], startPoint: .topLeading, endPoint: .bottomTrailing)
+                .allowsHitTesting(false)        // the glass
+        }
+        .machined(RoundedRectangle(cornerRadius: 7))
         .frame(maxWidth: .infinity)
+    }
+
+    /// Shows the focal length. A tap changes the lens.
+    private func lensKey(_ roll: Roll) -> some View {
+        Button { room.setLens(Lens.next(after: roll.lens)) } label: {
+            Text("\(roll.lens)mm").font(.latin(13, heavy: true)).foregroundStyle(Color.filmBlack)
+                .padding(.horizontal, 9).frame(height: 26)
+                .background(LinearGradient.ivory.opacity(0.94), in: Capsule())
+                .padding(10).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
+        .sensoryFeedback(.selection, trigger: roll.lens)
+        .accessibilityLabel("焦距 \(roll.lens) 毫米")
+        .accessibilityHint("换下一个焦距")
     }
 
     private func bottom(_ roll: Roll) -> some View {
@@ -122,18 +146,30 @@ struct ShootView: View {
             Spacer()
             Button(action: shoot) {
                 ZStack {
-                    Circle().fill(Color.cream)
-                    Circle().fill(sleeve).padding(8).overlay(Circle().strokeBorder(Color.filmBlack, lineWidth: 3).padding(7))
+                    Circle().fill(AngularGradient(colors: [0xF6F3EA, 0xA9A69B, 0xF1EEE4, 0x8D8A80, 0xF6F3EA].map { Color(hex: $0) },
+                                                  center: .center, angle: .degrees(120)))
+                    Circle().fill(Color(hex: 0x0E0E0C)).padding(12)
+                    Circle().fill(sleeve).padding(14)
+                    Circle().fill(RadialGradient(colors: [.white.opacity(0.24), .clear], center: UnitPoint(x: 0.4, y: 0.35), startRadius: 0, endRadius: 24)).padding(14)
                 }
                 .frame(width: 74, height: 74)
+                .shadow(color: .black.opacity(0.6), radius: 3, y: 3)
             }
             .buttonStyle(ShutterStyle())
             .disabled(camera.state != .running || camera.isTaking || roll.isFull || room.isBusy)
             .accessibilityLabel("快门")
             Spacer()
             Button { roll.isFull ? develop() : (confirming = true) } label: {
-                Text("冲扫").font(.system(size: 18, weight: .bold)).foregroundStyle(Color.filmBlack).frame(width: 74, height: 44)
-                    .background(roll.isFull ? sleeve : .cream, in: RoundedRectangle(cornerRadius: 4))
+                Text("冲扫").font(.system(size: 16, weight: .bold)).foregroundStyle(roll.isFull ? Color.filmBlack : .cream)
+                    .frame(width: 74, height: 44)
+                    .background {
+                        if roll.isFull {
+                            Board(color: sleeve)
+                        } else {
+                            LinearGradient(colors: [Color(hex: 0x3A3935), Color(hex: 0x2A2926)], startPoint: .top, endPoint: .bottom)
+                        }
+                    }
+                    .machined(RoundedRectangle(cornerRadius: 7))
             }
             .buttonStyle(ShutterStyle())
             .disabled(roll.shots.isEmpty || room.isBusy || camera.isTaking)
@@ -176,39 +212,6 @@ struct ShootView: View {
     }
 }
 
-/// Shows what will be on the picture. A tap on the focal length changes the lens.
-struct FrameLines: View {
-    var lens: Int
-    /// The size of the frame relative to the finder.
-    var scale: Double
-    var changeLens: () -> Void
-
-    var body: some View {
-        GeometryReader { g in
-            let w = g.size.width * scale, h = g.size.height * scale
-            let frame = CGRect(x: (g.size.width - w) / 2, y: (g.size.height - h) / 2, width: w, height: h).insetBy(dx: 1, dy: 1)
-            Path { p in
-                p.addRect(CGRect(origin: .zero, size: g.size))
-                p.addRect(frame)
-            }
-            .fill(.black.opacity(0.5), style: FillStyle(eoFill: true)).allowsHitTesting(false)
-            Path(frame).stroke(.white.opacity(0.9), lineWidth: 1.5).allowsHitTesting(false)
-            Button(action: changeLens) {
-                Text("\(lens) mm").font(.latin(14, heavy: true)).foregroundStyle(.white)
-                    .padding(.horizontal, 10).padding(.vertical, 5)
-                    .background(Color.filmBlack.opacity(0.85), in: Capsule())
-                    .frame(width: 88, height: 44).contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .position(x: g.size.width / 2, y: min(frame.maxY, g.size.height - 24))      // stays inside the finder
-            .accessibilityLabel("焦距 \(lens) 毫米")
-            .accessibilityHint("换下一个焦距")
-        }
-        .animation(.easeOut(duration: 0.18), value: scale)
-        .sensoryFeedback(.selection, trigger: lens)
-    }
-}
-
 struct ShutterStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
@@ -228,48 +231,75 @@ struct WindWheel: View, Animatable {
                 c.fill(Path(CGRect(x: x + shift, y: 0, width: 3, height: s.height)), with: .color(Color(hex: 0x4A4A46)))
             }
         }
-        .clipShape(RoundedRectangle(cornerRadius: 5))
-        .overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Color.filmBlack, lineWidth: 2))
+        .overlay(LinearGradient(colors: [.white.opacity(0.2), .clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom))
+        .machined(RoundedRectangle(cornerRadius: 4))
         .accessibilityHidden(true)
     }
 }
 
-/// The grain of the camera's covering.
-struct Leather: View {
+/// The camera's leatherette body.
+struct CameraBody: View {
+    private let shape = RoundedRectangle(cornerRadius: 16)
     var body: some View {
-        Canvas { c, s in
-            c.fill(Path(CGRect(origin: .zero, size: s)), with: .color(Color(hex: 0x1D1D1B)))
-            var dots = Path()
-            for (row, y) in stride(from: 0.0, to: s.height, by: 4).enumerated() {
-                for x in stride(from: row % 2 == 0 ? 0.0 : 2.5, to: s.width, by: 5) {
-                    dots.addEllipse(in: CGRect(x: x, y: y, width: 1.6, height: 1.6))
-                }
-            }
-            c.fill(dots, with: .color(.white.opacity(0.07)))
-        }
+        LinearGradient(colors: [Color(hex: 0x302F2B), Color(hex: 0x1C1B19), Color(hex: 0x151412)], startPoint: .top, endPoint: .bottom)
+            .overlay { Grain(strength: 1) }
+            .clipShape(shape)
+            .overlay { shape.strokeBorder(LinearGradient(colors: [.white.opacity(0.2), .black.opacity(0.5)], startPoint: .top, endPoint: .bottom), lineWidth: 1) }
+            .shadow(color: .black.opacity(0.45), radius: 14, y: 12)
     }
 }
 
+private extension View {
+    /// Set into the camera body: a dark gap, and a rim that catches the light below.
+    func machined<S: InsettableShape>(_ shape: S) -> some View {
+        clipShape(shape)
+            .background { shape.inset(by: -1).fill(.black).shadow(color: .white.opacity(0.18), radius: 0, y: 1) }
+    }
+}
+
+/// The live picture, filling the view and enlarged around its centre.
 struct CameraPreview: UIViewRepresentable {
     var session: AVCaptureSession
+    var magnification: Double
     var onFocus: (CGPoint) -> Void
 
     final class View: UIView {
-        override class var layerClass: AnyClass { AVCaptureVideoPreviewLayer.self }
-        var preview: AVCaptureVideoPreviewLayer { layer as! AVCaptureVideoPreviewLayer }
+        let preview = AVCaptureVideoPreviewLayer()
         var onFocus: ((CGPoint) -> Void)?
-        @objc func tapped(_ g: UITapGestureRecognizer) {
-            onFocus?(preview.captureDevicePointConverted(fromLayerPoint: g.location(in: self)))
+        var magnification = 1.0 { didSet { if magnification != oldValue { place() } } }
+
+        init(session: AVCaptureSession) {
+            super.init(frame: .zero)
+            preview.session = session
+            preview.videoGravity = .resizeAspectFill
+            layer.addSublayer(preview)
+            clipsToBounds = true
+            addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
+        }
+        required init?(coder: NSCoder) { fatalError("not used") }
+
+        override func layoutSubviews() {
+            super.layoutSubviews()
+            CATransaction.begin()
+            CATransaction.setDisableActions(true)
+            place()
+            CATransaction.commit()
+        }
+
+        private func place() {
+            preview.bounds = bounds
+            preview.position = CGPoint(x: bounds.midX, y: bounds.midY)
+            preview.setAffineTransform(CGAffineTransform(scaleX: magnification, y: magnification))
+        }
+
+        @objc private func tapped(_ g: UITapGestureRecognizer) {
+            onFocus?(preview.captureDevicePointConverted(fromLayerPoint: preview.convert(g.location(in: self), from: layer)))
         }
     }
 
-    func makeUIView(context: Context) -> View {
-        let v = View()
-        v.preview.session = session
-        v.preview.videoGravity = .resizeAspectFill
+    func makeUIView(context: Context) -> View { View(session: session) }
+    func updateUIView(_ v: View, context: Context) {
         v.onFocus = onFocus
-        v.addGestureRecognizer(UITapGestureRecognizer(target: v, action: #selector(View.tapped)))
-        return v
+        v.magnification = magnification
     }
-    func updateUIView(_ v: View, context: Context) { v.onFocus = onFocus }
 }

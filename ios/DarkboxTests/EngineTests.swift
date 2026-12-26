@@ -179,6 +179,11 @@ final class EngineTests: XCTestCase {
         let catalog = FilmCatalog.shared
         XCTAssertEqual(Set(catalog.boxes.map(\.id)).union(FilmStock.pushes), Set(catalog.films.map(\.id)))
         XCTAssertEqual(catalog.boxes.count, catalog.films.count - 2)
+        XCTAssertEqual(catalog.boxes.filter { $0.formats == [.f135] }.count, 7)
+        XCTAssertEqual(catalog.film("kodak_portra_800_push2").formats, [.f135, .f120])
+        XCTAssertEqual(catalog.film("kodak_portra_800_push2").box.id, "kodak_portra_800")
+        XCTAssertEqual(catalog.film("kodak_ultramax_400").format(wanted: .f120), .f135)
+        XCTAssertEqual(catalog.film("kodak_gold_200").format(wanted: .f120), .f120)
         XCTAssertEqual(Simulation(film: "kodak_vision3_500t").paper, "kodak_2383")
         XCTAssertEqual(Simulation(film: "kodak_portra_400").paper, "kodak_portra_endura")
     }
