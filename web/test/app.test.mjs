@@ -1,6 +1,7 @@
 // End-to-end tests of the built app in Chromium emulating an iPhone.
 // Usage: npm test (in web/). Photos are generated, never real ones.
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import { after, before, test } from 'node:test';
 import { createReadStream, existsSync, readFileSync } from 'node:fs';
 import { createServer } from 'node:http';
@@ -230,7 +231,7 @@ for (const { name, camera, format, ratio, lens = 50 } of [
   { name: 'upright 135 with a wider lens', camera: [900, 1600], format: '135', ratio: 2 / 3, lens: 35 },
   { name: 'sideways 135', camera: [1600, 900], format: '135', ratio: 3 / 2 },
   { name: 'upright 120', camera: [900, 1600], format: '120', ratio: 1 }
-]) test(`a shot is what the bright frame shows: ${name}`, async t => {
+]) test(`a shot is what the finder shows: ${name}`, async t => {
   const page = await openApp(await newContext(t));
   await useGradientCamera(page, ...camera);
   await startRoll(page, 0);
@@ -240,23 +241,17 @@ for (const { name, camera, format, ratio, lens = 50 } of [
   assert.ok(await page.evaluate(() => document.getElementById('shut').getBoundingClientRect().bottom <= innerHeight), 'the shutter is on screen');
   await click(page, '#shut');
   await page.waitForFunction(() => __app.rolls[0].shots.length === 1);
-  // Both as fractions of the camera picture: the frame on screen, and what the shot contains.
-  const { frame, shot } = await page.evaluate(async () => {
-    const video = document.getElementById('vf'), box = video.getBoundingClientRect(), bright = document.querySelector('.brite').getBoundingClientRect();
-    const fit = getComputedStyle(video).objectFit === 'contain' ? Math.min : Math.max;
-    const zoom = fit(box.width / video.videoWidth, box.height / video.videoHeight);
-    const within = (edge, start, size, pixels) => .5 + (edge - start - size / 2) / zoom / pixels;
-    const picture = await createImageBitmap(__app.rolls[0].shots[0]), { width, height } = picture;
-    const context = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d');
-    context.drawImage(picture, 0, 0);
-    const at = (x, y) => [...context.getImageData(x, y, 1, 1).data].slice(0, 2).map(value => value / 255);
-    return {
-      frame: [within(bright.left, box.left, box.width, video.videoWidth), within(bright.top, box.top, box.height, video.videoHeight),
-        within(bright.right, box.left, box.width, video.videoWidth), within(bright.bottom, box.top, box.height, video.videoHeight)],
-      shot: [...at(1, 1), ...at(width - 2, height - 2)]
+  // The gradient tells which part of the camera picture each corner shows.
+  const [shown, shot] = await page.evaluate(async () => {
+    const corners = (source, width, height) => {
+      const context = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d');
+      context.drawImage(source, 0, 0);
+      return [[1, 1], [width - 2, height - 2]].flatMap(([x, y]) => [...context.getImageData(x, y, 1, 1).data].slice(0, 2).map(value => value / 255));
     };
+    const finder = document.getElementById('dbx-finder'), picture = await createImageBitmap(__app.rolls[0].shots[0]);
+    return [corners(finder, finder.width, finder.height), corners(picture, picture.width, picture.height)];
   });
-  frame.forEach((edge, i) => assert.ok(Math.abs(edge - shot[i]) < .025, `edge ${i}: frame ${edge}, shot ${shot[i]}`));
+  shown.forEach((edge, i) => assert.ok(Math.abs(edge - shot[i]) < .025, `edge ${i}: finder ${edge}, shot ${shot[i]}`));
   const width = (shot[2] - shot[0]) * camera[0], height = (shot[3] - shot[1]) * camera[1];
   assert.ok(Math.abs(width / height - ratio) < .04, `ratio ${width / height}`);
   // 26 mm covers the camera's long side, so a lens has a diagonal of 26/lens of a full 3:2 frame.
@@ -266,18 +261,33 @@ for (const { name, camera, format, ratio, lens = 50 } of [
   assert.equal(await page.textContent('#fl'), `${lens}mm`);
 });
 
-test('the bright frame follows a phone turned sideways', async t => {
+test('the finder follows a phone turned sideways', async t => {
   const page = await openApp(await newContext(t));
   await useGradientCamera(page, 900, 1600);
   await startRoll(page, 0);
-  await page.setViewportSize({ width: 734, height: 343 });
-  const frameIs = (minWidth, ratio) => page.waitForFunction(([minWidth, ratio]) => {
-    const { width, height } = document.querySelector('.brite').getBoundingClientRect();
-    return width > minWidth && Math.abs(width / height - ratio) < .05;
+  const finderIs = (minWidth, ratio) => page.waitForFunction(([minWidth, ratio]) => {
+    const { width, height } = document.getElementById('finder').getBoundingClientRect();
+    return width > minWidth && height <= innerHeight && Math.abs(width / height - ratio) < .05;
   }, [minWidth, ratio], { timeout: 5000 });
-  await frameIs(100, 2 / 3);                      // the camera picture has not turned yet
+  await finderIs(200, 2 / 3);
+  await page.setViewportSize({ width: 734, height: 343 });
+  await finderIs(150, 2 / 3);                     // the camera picture has not turned yet
   await page.evaluate(() => { cameraCanvas.width = 1600; cameraCanvas.height = 900; });
-  await frameIs(300, 3 / 2);
+  await finderIs(300, 3 / 2);
+});
+
+test('the focal length can be changed by touch, also after a shot', async t => {
+  const page = await openApp(await newContext(t));
+  await startRoll(page, 1);
+  await page.locator('#fl').tap();
+  assert.equal(await page.textContent('#fl'), '50mm');
+  await page.locator('#fl').tap();
+  assert.equal(await page.textContent('#fl'), '28mm');
+});
+
+test('a long press selects nothing', async t => {
+  const page = await openApp(await newContext(t));
+  assert.deepEqual(await page.evaluate(() => ['shut', 'shfilm', 'bl'].map(id => getComputedStyle(document.getElementById(id)).userSelect)), ['none', 'none', 'text']);
 });
 
 test('exports JPG in full detail, and video', async t => {
@@ -683,6 +693,28 @@ test('a small photo in a large window does not hang', async t => {
   await addPhotos(page, 1, { width: 1440, height: 1080 });
   await relaunch(page);
   assert.equal((await summary(page)).readable, 1);
+});
+
+test('an update replaces an untouched page at once, and is offered on a used one', async t => {
+  const page = await openApp(await newContext(t, { serviceWorkers: 'allow' }));
+  t.after(() => { for (const path in overrides) delete overrides[path]; });
+  await page.waitForFunction(() => navigator.serviceWorker.controller);
+  await page.reload(); await ready(page);
+  const publish = version => {
+    overrides['share.js'] = `${readFileSync(join(dist, 'share.js'), 'utf8')}\nself.publishedVersion = ${version};`;
+    const hash = createHash('sha256').update(overrides['share.js']).digest('hex');
+    overrides['sw.js'] = readFileSync(join(dist, 'sw.js'), 'utf8').replace(/("share\.js":")[0-9a-f]+/, `$1${hash}`);
+    return page.evaluate(() => { navigator.serviceWorker.ready.then(registration => registration.update()); });
+  };
+  // Playwright's own scripts count as use, so say that nobody has touched the page yet.
+  await page.evaluate(() => Object.defineProperty(navigator, 'userActivation', { value: { hasBeenActive: false } }));
+  await publish(1);
+  await page.waitForFunction(() => self.publishedVersion === 1);
+  await ready(page);
+  await page.locator('#theme').tap();
+  await publish(2);
+  await page.getByRole('button', { name: '重新载入' }).tap();
+  await page.waitForFunction(() => self.publishedVersion === 2);
 });
 
 test('works offline, repairs its cache, and rejects a stale file during an update', async t => {

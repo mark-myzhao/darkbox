@@ -9,10 +9,10 @@ self.Darkbox = {};
   element.hidden = true;
   document.body.append(element);
 
-  // `button` is null, 'reload' or 'dismiss'.
-  Darkbox.showNotice = (text, button = null) => {
+  // `buttons` are any of 'reload' and 'dismiss'.
+  Darkbox.showNotice = (text, ...buttons) => {
     element.textContent = text;
-    if (button) {
+    for (const button of buttons) {
       const control = document.createElement('button');
       control.type = 'button';
       control.className = 'btn-line';
@@ -23,4 +23,5 @@ self.Darkbox = {};
     element.hidden = false;
   };
   Darkbox.hideNotice = () => { element.hidden = true; };
+  Darkbox.hasNotice = () => !element.hidden;
 }
