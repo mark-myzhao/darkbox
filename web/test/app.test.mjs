@@ -206,6 +206,45 @@ test('an undeveloped roll survives and can be developed later', async t => {
   assert.deepEqual(page.errors, []);
 });
 
+test('a shot captures what the bright frame shows, and the roll keeps its focal length', async t => {
+  const page = await openApp(await newContext(t));
+  // A still 1600x900 camera picture: red grows from left to right, green from top to bottom.
+  await page.evaluate(() => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 1600, height: 900 }), context = canvas.getContext('2d');
+    const paint = () => {
+      const pixels = context.createImageData(1600, 900);
+      for (let i = 0; i < pixels.data.length; i += 4) {
+        const pixel = i / 4;
+        pixels.data.set([pixel % 1600 / 1600 * 255, Math.floor(pixel / 1600) / 900 * 255, 0, 255], i);
+      }
+      context.putImageData(pixels, 0, 0);
+    };
+    paint();
+    setInterval(paint, 200);
+    navigator.mediaDevices.getUserMedia = async () => canvas.captureStream(10);
+  });
+  await startRoll(page, 1);                       // 35 mm by default
+  await click(page, '#fl');                       // 50 mm
+  await click(page, '#shut');
+  await page.waitForFunction(() => __app.rolls[0].shots.length === 2);
+  await relaunch(page);
+  assert.equal(await page.evaluate(() => document.getElementById('fl').textContent), '50mm');
+  const edges = await page.evaluate(() => Promise.all(__app.rolls[0].shots.map(async shot => {
+    const picture = await createImageBitmap(await Darkbox.read(shot)), { width, height } = picture;
+    const context = Object.assign(document.createElement('canvas'), { width, height }).getContext('2d');
+    context.drawImage(picture, 0, 0);
+    const [red] = context.getImageData(1, height / 2, 1, 1).data, [, green] = context.getImageData(width / 2, 1, 1, 1).data;
+    return { left: red / 255, top: green / 255, ratio: width / height };
+  })));
+  // The finder shows the central 3:2 part (1350x900); the frame is 26/35 or 26/50 of it.
+  for (const [i, focalLength] of [35, 50].entries()) {
+    const scale = 26 / focalLength;
+    assert.ok(Math.abs(edges[i].ratio - 1.5) < .01, `ratio ${edges[i].ratio}`);
+    assert.ok(Math.abs(edges[i].left - (.5 - 1350 / 1600 * scale / 2)) < .04, `left ${edges[i].left}`);
+    assert.ok(Math.abs(edges[i].top - (.5 - scale / 2)) < .04, `top ${edges[i].top}`);
+  }
+});
+
 test('exports JPG in full detail, and video', async t => {
   const page = await openApp(await newContext(t));
   await addPhotos(page, 2, { width: 3000, height: 2000, stripes: true });

@@ -1365,6 +1365,23 @@ body[data-shot="ready"] .cam .btn { background: var(--sleeve); animation: due 1s
 .rm-ico.bin { border: 0; background: none; }
 .rm-ico.bin::before { content: ""; position: absolute; left: 50%; top: 50%; width: 12px; height: 13px; margin: -5px 0 0 -6px; border: 1.5px solid currentColor; border-top: 0; border-radius: 0 0 2px 2px; box-shadow: 0 -3px 0 -0.5px currentColor; }
 
+
+/* Focal length: the bright frame is what the shot keeps; the rest of the live view is dimmed */
+.brite { inset: auto; left: 50%; top: 50%; width: calc(var(--k, 1) * 100%); height: calc(var(--k, 1) * 100%); transform: translate(-50%, -50%); border-radius: 6px; box-shadow: 0 0 0 999px rgba(0,0,0,.5); }
+body[data-cam="off"] .brite { width: 88%; height: 86%; box-shadow: none; }
+.fl { position: absolute; left: calc(50% - var(--k, 1) * 50% + 10px); top: calc(50% - var(--k, 1) * 50% + 10px); height: 24px; padding: 0 8px; border-radius: 12px; background: rgba(255,255,255,.9); color: #0E0E0E; font: 700 12px/24px var(--f-text); font-variant-numeric: tabular-nums; }
+.fl::after { content: ""; position: absolute; inset: -10px; }
+body[data-cam="off"] .fl, body[data-shot="dev"] .fl, body[data-shot="ready"] .fl { display: none; }
+
+/* Loading a roll: the film list is quiet type with a colour dot; only the chosen film is a solid box */
+#nrf { gap: 2px 6px; }
+#nrf button, #nrf button:active { height: 36px; margin: 0; border: 0; border-radius: 4px; background: none; padding: 0 6px 0 24px; position: relative; font-weight: 500; text-align: left; transform: none; }
+#nrf button::before { content: ""; position: absolute; left: 8px; top: 50%; width: 9px; height: 9px; margin-top: -5px; border-radius: 50%; background: var(--tile); box-shadow: 0 0 0 1.5px var(--ink); }
+#nrf button[aria-checked="true"] { height: 36px; margin: 0; background: var(--tile); color: #0E0E0E; font-weight: 700; box-shadow: 0 0 0 2px var(--ink); }
+#nrf button[aria-checked="true"]::before { background: #0E0E0E; box-shadow: none; }
+#nrf button:hover { background: color-mix(in srgb, var(--tile) 28%, transparent); }
+#nrf button[aria-checked="true"]:hover { background: var(--tile); }
+#nrmore > summary { margin-top: 2px; }
 </style>
 </head>
 <body data-kind="digital" data-tab="look" data-border="film" data-state="empty">
@@ -1475,6 +1492,7 @@ body[data-shot="ready"] .cam .btn { background: var(--sleeve); animation: due 1s
           <video id="vf" playsinline muted></video>
           <div class="nocam" aria-hidden="true"><svg class="icon" style="width:48px;height:48px"><use href="#i-cam"/></svg></div>
           <i class="brite" aria-hidden="true"></i>
+          <button class="fl" type="button" id="fl" aria-label="焦距"></button>
           <p class="tank" id="shmsg" role="status"></p>
         </div>
         <div class="cam-bot">
@@ -1677,12 +1695,14 @@ body[data-shot="ready"] .cam .btn { background: var(--sleeve); animation: due 1s
   <div class="stack" id="nrs">
     <div id="nrbox"></div>
     <div class="chips" role="radiogroup" aria-label="胶卷" id="nrf"></div>
+    <details class="fold" id="nrmore"><summary>相纸和画幅</summary><div class="stack">
     <div class="row" id="nrpw"><span class="label" id="l-nrp">相纸</span><div class="chips c4" role="radiogroup" aria-labelledby="l-nrp" id="nrp"></div></div>
     <div class="row"><span class="label" id="l-nrfmt">画幅</span>
       <div class="seg" role="radiogroup" aria-labelledby="l-nrfmt" id="nrfmt">
         <button type="button" role="radio" aria-checked="true" data-v="135">135</button>
         <button type="button" role="radio" aria-checked="false" data-v="120">120</button>
       </div></div>
+    </div></details>
   </div>
   <div class="pair" id="nrpair"><button class="btn-line" type="button" id="nrx">取消</button><button class="btn-line" type="button" id="nrimp">导入照片</button><button class="btn" type="button" id="nrgo">开始</button></div>
 </div></dialog>
@@ -1845,10 +1865,12 @@ async function setRef(x,blob){const R=await E.loadRef(blob);attach(x,R,blob,E.al
 function dropRef(x){if(!x.ref)return;dropUrl(x);E.freeRef(x);x.ref=null;x.rot=x.rotN;x.flip=x.flipN}
 const nameOf=b=>b.name.replace(/\.\w+$/,'');
 // mode: 'neg' always a negative; 'photo' always a digital photo; 'auto' looks for the orange mask, and treats the batch as photos if no negative is found
-async function addFiles(fs,mode){fs=fs.filter(b=>/^image\//.test(b.type)||/\.(jpe?g|png|tiff?|webp)$/i.test(b.name));if(!fs.length)return;if(mode==='photo')return addPhotos(fs);stop();const L=[];let n=0;body.dataset.state='work';
+async function addFiles(fs,mode){fs=fs.filter(b=>/^image\//.test(b.type)||/\.(jpe?g|png|tiff?|webp)$/i.test(b.name));if(!fs.length)return;if(mode==='photo')return addPhotos(fs);loads++;try{return await addNegs(fs,mode)}finally{loads--;rollMenu()}}
+// Negatives (or auto-detection): counted in loads so a roll cannot be deleted while its frames are still arriving
+async function addNegs(fs,mode){stop();const L=[];let n=0;body.dataset.state='work';
   for(const b of fs){msg('正在分析 '+(++n)+'/'+fs.length,'busy');try{L.push({b,im:await E.load(b)})}catch(_){msg('打不开 '+b.name,'warn');await new Promise(r=>setTimeout(r,1800))}}
   if(!L.length){ui();draw();return}
-  if(mode==='auto'&&LM&&!L.some(o=>o.im.negScore>0)){for(const o of L)E.free(o.im);return addPhotos(L.map(o=>o.b))}
+  if(mode==='auto'&&LM&&!L.some(o=>o.im.negScore>0)){for(const o of L)E.free(o.im);loads--;try{return await addPhotos(L.map(o=>o.b))}finally{loads++}}
   let negs=L.filter(o=>o.im.negScore>0);if(L.length===1)negs=L;else if(!negs.length)negs=[...L].sort((a,b)=>b.im.ring-a.im.ring).slice(0,Math.ceil(L.length/2));   // Adding several at once: each negative becomes a frame, the rest are matched as reference prints
   if(F.some(x=>x.demo&&x.roll===rollFor('neg').id))newRoll('neg');const ids=[];for(const o of negs)ids.push(await add(o.b,nameOf(o.b),false,0,o.im));solve();
   for(const o of L)if(!negs.includes(o)){E.free(o.im);msg('正在对齐成片','busy');const R=await E.loadRef(o.b);let bi=-1,ba={score:-9};for(const i of ids){const A=E.align(F[i],R);if(A.score>ba.score){ba=A;bi=i}}attach(F[bi],R,o.b,ba)}
@@ -1883,11 +1905,11 @@ function rollMenu(){const r=roll();$('rolln').textContent=r?r.name:'新卷';cons
 let delR=null;function askDel(r){delR=r;const n=nOf(r)+r.shots.length;$('delt').textContent='删除「'+r.name+'」和里面的 '+n+' 张？';$('delq').showModal();$('delx').focus()}
 function delRoll(r){if(!r||!rolls.includes(r)||r.state==='developing'||loads||busy)return false;stop();if(roll()===r&&r.state==='shooting')stopCam();
   for(let i=F.length-1;i>=0;i--)if(F[i].roll===r.id){const x=F[i];if(x.ref)dropRef(x);E.free(x);frames()[i].remove();F.splice(i,1)}
-  r.shots=[];rolls.splice(rolls.indexOf(r),1);for(const k in cr)if(cr[k]===r)cr[k]=null;cur=-1;pick='';full=false;T=1;solve();latent(0);
+  r.shots=[];rolls.splice(rolls.indexOf(r),1);for(const k in cr)if(cr[k]===r)cr[k]=null;cur=-1;pick='';full=false;T=1;solve();latent(0);ui();
   openRoll([...rolls].reverse().find(q=>modeOf(q)===mode));return true}
 $('delx').onclick=()=>$('delq').close();$('delgo').onclick=()=>{$('delq').close();delRoll(delR);delR=null};
 {const b=$('rollbtn'),m=$('rollmenu'),shut=()=>{m.hidden=true;b.setAttribute('aria-expanded','false')};
-  b.onclick=()=>{if(!m.hidden){shut();return}m.hidden=false;b.setAttribute('aria-expanded','true');const r=b.getBoundingClientRect();m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.min(r.bottom+6,innerHeight-m.offsetHeight-8)+'px';m.querySelector('[aria-checked=true]')?.focus()};
+  b.onclick=()=>{if(!m.hidden){shut();return}rollMenu();m.hidden=false;b.setAttribute('aria-expanded','true');const r=b.getBoundingClientRect();m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.min(r.bottom+6,innerHeight-m.offsetHeight-8)+'px';m.querySelector('[aria-checked=true]')?.focus()};
   m.addEventListener('click',shut);addEventListener('pointerdown',e=>{if(!m.hidden&&!m.contains(e.target)&&!b.contains(e.target))shut()});addEventListener('keydown',e=>{if(e.key==='Escape')shut()});addEventListener('resize',shut)}
 seg('kind',setMode);
 const step=d=>{for(let i=cur+d;i>=0&&i<F.length;i+=d)if(inRoll(F[i])){sel(i);return}};
@@ -1909,24 +1931,29 @@ const NR={kind:'shoot',fmt:'135',film:'',paper:'',stock:'roll'},nrSync=()=>{$('n
 function openNew(k){if(k==='sim'){newImp=true;$('file').click();return}if(!LM){msg('胶片数据没有载入','warn');return}NR.kind=k;$('nrs').hidden=k!=='shoot';$('nrn').hidden=k!=='neg';setSeg('nrn',NR.stock);$('nrgo').textContent=k==='shoot'?'去拍':'开始';$('nrimp').hidden=k!=='shoot';$('nrpair').classList.toggle('three',k==='shoot');$('nr').dataset.k=k;
   if(!$('nrf').children.length){$('nrf').innerHTML=[['neg','负片'],['pos','反转片']].map(([t,l])=>'<p class="group">'+l+'</p>'+LM.films.filter(m=>m.type===t).map(m=>'<button type="button" role="radio" aria-checked="false" data-v="'+m.id+'" title="'+m.name+'" style="--tile:'+SLEEVE(m.id)+'">'+m.name.replace(/^\S+ /,'').replace('Vision3 ','')+'</button>').join('')).join('');
     $('nrp').innerHTML=LM.papers.map(p=>'<button type="button" role="radio" aria-checked="false" data-v="'+p.id+'" title="'+p.name+'">'+(PSHORT[p.id]||p.name)+'</button>').join('')}
-  NR.film=SIM.film;NR.paper=SIM.paper;nrSync();$('nr').showModal();$('nrgo').focus();if(k==='shoot')$('nrf').querySelector('[aria-checked=true]')?.scrollIntoView({block:'nearest'})}
+  NR.film=SIM.film;NR.paper=SIM.paper;nrSync();$('nrmore').open=false;$('nr').showModal();$('nrgo').focus();if(k==='shoot')$('nrf').querySelector('[aria-checked=true]')?.scrollIntoView({block:'nearest'})}
 seg('nrn',v=>{NR.stock=v;setSeg('nrn',v)});seg('nrf',v=>{NR.film=v;nrSync()});seg('nrp',v=>{NR.paper=v;nrSync()});seg('nrfmt',v=>{NR.fmt=v;nrSync()});
 $('nrx').onclick=()=>$('nr').close();
 // Importing from the same dialog: the chosen film and paper become the starting look of the imported photos
 $('nrimp').onclick=()=>{SIM.film=NR.film;SIM.paper=NR.paper;$('nr').close();newImp=true;$('file').click()};$('shootb').onclick=()=>openNew('shoot');
 $('nrgo').onclick=async()=>{if(NR.kind==='neg'){newRoll('neg',{stock:NR.stock});$('nr').close();openRoll(roll());return}
   await camStart();   // The page reloads the first time the camera is allowed, so ask for the camera first, then open the roll
-  const m=LM.films.find(x=>x.id===NR.film);newRoll('shoot',{film:m.id,paper:NR.paper,fmt:NR.fmt,cap:NR.fmt==='135'?36:12,state:'shooting',name:m.label});$('nr').close();openRoll(roll())};
+  const m=LM.films.find(x=>x.id===NR.film);newRoll('shoot',{film:m.id,paper:NR.paper,fmt:NR.fmt,cap:NR.fmt==='135'?36:12,state:'shooting',name:m.label,fl:35});$('nr').close();openRoll(roll())};
 let cam=null,camOff=false;
+// Focal length: browsers do not expose the lens, so the rear camera is assumed to be LENS_EQ mm (35mm equivalent).
+// The bright frame marks exactly what a shot keeps; longer focal lengths are a centre crop of the live view.
+const LENS_EQ=26,FLS=[28,35,50],flK=r=>camOff?1:LENS_EQ/(r.fl||35);
+$('fl').onclick=()=>{const r=roll();if(!r||r.state!=='shooting')return;r.fl=FLS[(FLS.indexOf(r.fl||35)+1)%FLS.length];shootUi()};
 async function camStart(){if(cam||camOff)return;try{cam=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:3840},height:{ideal:2160}},audio:false});$('vf').srcObject=cam;await $('vf').play().catch(()=>{})}catch(_){cam=null;camOff=true}}
 // A shot frame is just an undeveloped frame on the strip
 function latent(n){const L=$$('.latent',$('thumbs'));while(L.length>n)$('thumbs').removeChild(L.pop());for(let i=L.length;i<n;i++){const d=document.createElement('div');d.className='latent';d.setAttribute('aria-hidden','true');d.innerHTML='<span>▸'+(i+1)+'</span><i></i>';$('rollbtn').after(d)}}
 function stopCam(){if(cam){for(const t of cam.getTracks())t.stop();cam=null;$('vf').srcObject=null}}
-function shootUi(){const r=roll(),on=r.state==='shooting';body.dataset.fmt=r.fmt;body.dataset.shot=!on?'dev':r.shots.length>=r.cap?'ready':'on';$('shfmt').textContent=r.fmt;body.style.setProperty('--sleeve',SLEEVE(r.film));$('shn').textContent=String(r.shots.length).padStart(2,'0');$('shc').textContent=r.cap;$('shfilm').textContent=r.name;latent(r.shots.length);
+function shootUi(){const r=roll(),on=r.state==='shooting';body.dataset.fmt=r.fmt;body.dataset.shot=!on?'dev':r.shots.length>=r.cap?'ready':'on';$('shfmt').textContent=r.fmt;body.style.setProperty('--sleeve',SLEEVE(r.film));$('shn').textContent=String(r.shots.length).padStart(2,'0');$('shc').textContent=r.cap;$('shfilm').textContent=r.name;latent(r.shots.length);$('finder').style.setProperty('--k',flK(r));$('fl').textContent=(r.fl||35)+'mm';
   $('shut').disabled=!on||r.shots.length>=r.cap;$('dev').disabled=!on||!r.shots.length;body.dataset.cam=camOff?'off':'on';if(on&&!cam&&!camOff)camStart().then(()=>{if(camOff)body.dataset.cam='off'})}
 // Shots go into the roll without being shown; nothing is visible before developing
 function takeShot(b){const r=roll();if(!r||r.state!=='shooting'||r.shots.length>=r.cap||!b)return;r.shots.push(b);const fd=$('finder');fd.classList.remove('snap');void fd.offsetWidth;fd.classList.add('snap');const c=$('cam');c.classList.remove('adv');void c.offsetWidth;c.classList.add('adv');rollMenu();shootUi()}
-$('shut').onclick=()=>{const v=$('vf');if(cam&&v.videoWidth){const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);c.toBlob(takeShot,'image/jpeg',.95)}else $('shf').click()};
+$('shut').onclick=()=>{const v=$('vf');if(cam&&v.videoWidth){const r=roll(),A=r.fmt==='120'?1:1.5,w=v.videoWidth,h=v.videoHeight,k=flK(r);let cw=w,ch=w/A;if(ch>h){ch=h;cw=h*A}cw=Math.round(cw*k);ch=Math.round(ch*k);   // the part of the live view inside the bright frame
+  const c=document.createElement('canvas');c.width=cw;c.height=ch;c.getContext('2d').drawImage(v,(w-cw)/2,(h-ch)/2,cw,ch,0,0,cw,ch);c.toBlob(takeShot,'image/jpeg',.95)}else $('shf').click()};
 $('shf').onchange=e=>{const fs=[...e.target.files];e.target.value='';for(const b of fs)takeShot(b)};
 // Centre crop to format: 135 is 3:2 (2:3 in portrait), 120 is 6x6
 async function cropTo(blob,fmt){const im=await createImageBitmap(blob),w=im.width,h=im.height,a=fmt==='120'?1:w>=h?1.5:1/1.5;let cw=w,ch=Math.round(w/a);if(ch>h){ch=h;cw=Math.round(h*a)}

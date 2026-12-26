@@ -106,23 +106,6 @@ export const patches = [
     find: "openRoll([...rolls].reverse().find(q=>modeOf(q)==='digital'));return}}all()};",
     replace: "openRoll([...rolls].reverse().find(q=>modeOf(q)==='digital'));return}}solve();F.forEach((_,i)=>thumb(i));if(cur<0){ui();draw()}else sel(cur)};"
   },
-  // The next roll may take a moment to load. Until then the deleted one must not stay usable.
-  {
-    name: 'leave a deleted roll at once',
-    find: 'solve();latent(0);',
-    replace: 'solve();latent(0);ui();'
-  },
-  // Deleting a roll during an import would hit photos that the confirmation didn't count.
-  {
-    name: 'refresh the roll menu when it opens',
-    find: 'if(!m.hidden){shut();return}m.hidden=false;',
-    replace: 'if(!m.hidden){shut();return}rollMenu();m.hidden=false;'
-  },
-  {
-    name: 'hide roll deletion during an import',
-    find: "if(r&&r.state!=='developing'&&!loads&&!busy){",
-    replace: "if(r&&r.state!=='developing'&&!bridge.busy){"
-  },
   // Upstream drops shots that fail to develop. Keep them undeveloped: in the same roll if
   // nothing came out, otherwise in a roll of their own next to the developed one.
   {
