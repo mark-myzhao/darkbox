@@ -1,0 +1,19 @@
+/* Uses the design tokens and button classes from upstream/index.html. */
+.dbx-notice {
+  position: fixed;
+  z-index: 50;
+  left: 50%;
+  bottom: calc(72px + env(safe-area-inset-bottom));
+  transform: translateX(-50%);
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 10px 16px;
+  border: 2px solid var(--ink);
+  border-radius: 6px;
+  background: var(--paper);
+  color: var(--ink);
+}
+.dbx-notice .btn-line { flex: none; padding: 0 14px; }

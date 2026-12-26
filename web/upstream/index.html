@@ -1,0 +1,1947 @@
+<!doctype html>
+<html lang="zh-Hans">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>暗盒 Darkbox</title>
+<meta name="description" content="给数码照片做胶片模拟，像拍胶卷一样拍一卷再冲扫，也能把翻拍的彩色负片转成正片。">
+
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<!-- Latin + numerals, and Chinese text -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Bricolage+Grotesque:opsz,wdth,wght@12..96,75..100,400..800&family=Noto+Sans+SC:wght@400;500;700&display=swap">
+<!-- Chinese display face, subset to the fixed strings that use it -->
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=ZCOOL+QingKe+HuangYou&display=swap&text=一上下不个中么了什从他以会传住体作例保停像光入全其再冲冷几出分到制前功加动区单印卷原去反取只可台和品器图在地场基境处备复多失始字存定宽寸对导尺工差己已幅应底度开式张当录影待快性成我或所手打扫拍拖拟持按换据授接播支改放数整新方旋无时是显暂暖暗曝更有本机权来松析校模橙次款正没法浅浏消深添溶漂潜灰点照片独环理用由画白的盒直相看码示秒移程第粘纸细绿罩翻者胶能自色装视览解设试该请调负败贴转载边过这进选部里重锁镜长门阵除面页项频饱驱黑齐">
+
+<style>
+/* ───────────── Tokens ───────────── */
+:root {
+  --ink: #0E0E0E;
+  --paper: #FFFFFF;
+  --table: #ECECE8;
+  --rule: #D2D2CC;
+  --mute: #5C5C56;
+  --warn: #D92B0F;
+  --sleeve: #FF5A36;            /* set per frame / per film by script */
+
+  --dot-latent: #C9C9C2;
+  --dot-develop: #8A4A1F;
+  --dot-fix: #F2A05A;
+  --dot-mask: #8FCFDB;
+  --dot-invert: #0E0E0E;
+
+  --f-display: "ZCOOL QingKe HuangYou", "Bricolage Grotesque", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+  --f-text: "Bricolage Grotesque", "Noto Sans SC", "PingFang SC", "Microsoft YaHei", sans-serif;
+
+  --band-h: 56px;
+  --ctl-h: 40px;                /* secondary control height; 44 on phone */
+  --thumb: 24px;                /* slider thumb diameter */
+  --pad: 24px;                  /* paper padding */
+}
+
+/* ───────────── Base ───────────── */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { height: 100%; }
+body {
+  margin: 0;
+  overflow-x: hidden;
+  background: var(--table);
+  color: var(--ink);
+  font: 400 15px/22px var(--f-text);
+  font-variant-numeric: tabular-nums;
+  -webkit-font-smoothing: antialiased;
+}
+button, input, output { font: inherit; color: inherit; }
+button { cursor: pointer; padding: 0; border: 0; background: none; -webkit-tap-highlight-color: transparent; }
+img { display: block; }
+[hidden] { display: none !important; }
+.icon { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 1.75; stroke-linecap: round; stroke-linejoin: round; flex: none; }
+.sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+
+/* Focus: a paper ring inside an ink ring, readable on every surface */
+:focus-visible {
+  outline: 2px solid var(--paper);
+  outline-offset: 0;
+  box-shadow: 0 0 0 5px var(--ink);
+  position: relative;
+  z-index: 2;
+}
+
+/* ───────────── Sleeve band ───────────── */
+.band {
+  height: var(--band-h);
+  background: var(--sleeve);
+  transition: background-color .18s linear;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 0 var(--pad);
+}
+.wordmark {
+  margin: 0;
+  font: 400 26px/32px var(--f-display);
+  letter-spacing: .04em;
+}
+
+
+/* ───────────── Dark mode (optional; follows the system until the person chooses) ───────────── */
+:root { color-scheme: light; }
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --ink: #F1EFE8;
+  --paper: #1B1B19;
+  --table: #101010;
+  --rule: #3B3B37;
+  --mute: #A5A49C;
+  --warn: #FF6A4D;
+  --dot-latent: #55554F;
+  --dot-invert: #F1EFE8;
+}
+/* anything printed on the sleeve colour, and the film strip, keep daylight ink */
+:root[data-theme="dark"] .band,
+:root[data-theme="dark"] .strip,
+:root[data-theme="dark"] .tile[aria-checked="true"] .tile-name,
+:root[data-theme="dark"] .veil {
+  --ink: #0E0E0E;
+  --paper: #FFFFFF;
+  color: #0E0E0E;
+}
+:root[data-theme="dark"] .strip { --ink: #000; }
+:root[data-theme="dark"] .picture { box-shadow: 0 0 0 1px #2A2A27, 0 24px 48px -20px #000; }
+.band-actions { display: flex; align-items: center; gap: 8px; }
+.theme {
+  width: 40px; height: 40px; border-radius: 50%;
+  display: inline-grid; place-items: center;
+  border: 2px solid var(--ink);
+}
+.theme .icon { width: 20px; height: 20px; }
+:root[data-theme="dark"] .theme .i-moon, :root:not([data-theme="dark"]) .theme .i-sun { display: none; }
+
+/* ───────────── Buttons ───────────── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: 48px;
+  padding: 0 20px;
+  border-radius: 4px;
+  background: var(--ink);
+  color: var(--paper);
+  font: 400 20px/24px var(--f-display);
+  letter-spacing: .06em;
+  transition: transform .08s;
+}
+.btn:hover { transform: translateY(-1px); }
+.btn:active { transform: none; }
+.btn .meta { font: 500 12px/16px var(--f-text); letter-spacing: 0; opacity: .75; margin-left: auto; }
+.btn-wide { width: 100%; justify-content: flex-start; }
+.band .btn { height: 40px; padding: 0 16px; }
+
+.btn-line {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  height: var(--ctl-h);
+  padding: 0 14px;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: var(--paper);
+  font-weight: 500;
+}
+.btn-line[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+.btn-dashed { border-style: dashed; width: 100%; height: 48px; }
+.swatch { width: 14px; height: 14px; border: 2px solid currentColor; border-radius: 2px; }
+
+/* ───────────── App frame (desktop) ───────────── */
+.app {
+  display: grid;
+  grid-template-columns: 104px minmax(0, 1fr) 440px;
+  height: calc(100dvh - var(--band-h));
+}
+
+/* ───────────── Film strip of frames ───────────── */
+.strip {
+  background-color: var(--ink);
+  /* sprocket holes down both edges */
+  background-image:
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='16'%3E%3Crect y='3' width='8' height='10' rx='2' fill='%23ECECE8'/%3E%3C/svg%3E"),
+    url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='8' height='16'%3E%3Crect y='3' width='8' height='10' rx='2' fill='%23ECECE8'/%3E%3C/svg%3E");
+  background-repeat: repeat-y;
+  background-position: 5px 0, calc(100% - 5px) 0;
+  background-attachment: local;
+  overflow-y: auto;
+  scrollbar-width: none;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 6px;
+  padding: 14px 0;
+}
+.strip::-webkit-scrollbar { display: none; }
+.frame {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  color: #FFC800;
+  font: 700 11px/14px var(--f-text);
+  border-radius: 2px;
+}
+.frame img {
+  width: 72px;
+  height: 48px;
+  object-fit: cover;
+  border-radius: 2px;
+}
+.frame[aria-current="true"] img { outline: 2px solid var(--paper); outline-offset: 2px; }
+.frame-add {
+  width: 72px;
+  height: 48px;
+  margin-top: 16px;
+  border: 2px dashed var(--paper);
+  border-radius: 2px;
+  color: var(--paper);
+  display: grid;
+  place-items: center;
+  flex: none;
+}
+
+/* ───────────── Table: tools, picture, developing line, status ───────────── */
+.table {
+  min-width: 0;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  padding: 16px 32px 16px;
+  background: var(--table);
+}
+.table-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+.tools { display: flex; }
+.tool {
+  width: 40px;
+  height: 40px;
+  border-radius: 999px;
+  display: grid;
+  place-items: center;
+}
+.tool:hover { background: var(--paper); }
+.tool[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+
+/* Tooltip for pictogram buttons (pointer devices only) */
+@media (hover: hover) {
+  [data-tip]:hover::after,
+  [data-tip]:focus-visible::after {
+    content: attr(data-tip);
+    position: absolute;
+    top: calc(100% + 6px);
+    left: 50%;
+    transform: translateX(-50%);
+    padding: 4px 8px;
+    border-radius: 4px;
+    background: var(--ink);
+    color: var(--paper);
+    font: 500 12px/16px var(--f-text);
+    white-space: nowrap;
+    pointer-events: none;
+    z-index: 5;
+  }
+  .tool[data-tip] { position: relative; }
+  .tools .tool:last-child[data-tip]::after { left: auto; right: 0; transform: none; }
+}
+
+.print {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  margin: 12px 0 16px;
+}
+.print img {
+  position: absolute;
+  inset: 0;
+  margin: auto;
+  max-width: 100%;
+  max-height: 100%;
+  width: auto;
+  height: auto;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, .10), 0 22px 44px -22px rgba(0, 0, 0, .45);
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
+/* Developing line */
+.line {
+  display: grid;
+  grid-template-columns: 44px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: start;
+  max-width: 760px;
+  width: 100%;
+  margin: 0 auto;
+}
+.play {
+  width: 44px;
+  height: 44px;
+  border-radius: 999px;
+  background: var(--ink);
+  color: var(--paper);
+  display: grid;
+  place-items: center;
+}
+.play .icon { fill: currentColor; stroke: none; }
+.play .i-pause, .play[aria-pressed="true"] .i-play { display: none; }
+.play[aria-pressed="true"] .i-pause { display: block; }
+
+.rail { position: relative; --p: 1; }
+.rail-track {
+  position: absolute;
+  left: calc(var(--thumb) / 2);
+  right: calc(var(--thumb) / 2);
+  top: 22px;
+  height: 0;
+}
+.rail-track::before,
+.rail-track .played {
+  content: "";
+  position: absolute;
+  left: 0;
+  top: -2px;
+  height: 4px;
+  border-radius: 2px;
+}
+.rail-track::before { width: 100%; background: var(--rule); }
+.rail-track .played { width: calc(var(--p) * 100%); background: var(--ink); }
+.stop-dot {
+  position: absolute;
+  top: 0;
+  width: 14px;
+  height: 14px;
+  margin: -7px 0 0 -7px;
+  border-radius: 999px;
+  border: 2px solid var(--ink);
+  background: var(--paper);
+  transition: background-color .12s;
+}
+.stop-dot.reached { background: var(--c); }
+
+.stage-names {
+  display: flex;
+  justify-content: space-between;
+  /* each name is 56 wide and centred on its stop */
+  margin: -6px calc(var(--thumb) / 2 - 28px) 0;
+}
+.stage-names button {
+  width: 56px;
+  height: 36px;
+  font: 500 13px/20px var(--f-text);
+  color: var(--mute);
+  border-radius: 4px;
+}
+.stage-names button[aria-current="true"] { color: var(--ink); font-weight: 700; }
+.stage-names button:hover { color: var(--ink); }
+
+/* Range inputs (developing line and every slider share this) */
+.range {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  position: relative;
+  width: 100%;
+  height: 44px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+.range::-webkit-slider-runnable-track { height: var(--thumb); background: transparent; }
+.range::-moz-range-track { height: var(--thumb); background: transparent; }
+.range::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: var(--thumb);
+  height: var(--thumb);
+  border-radius: 50%;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+}
+.range::-moz-range-thumb {
+  width: var(--thumb);
+  height: var(--thumb);
+  border-radius: 50%;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+}
+.range:focus-visible { outline: none; box-shadow: none; }
+.range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--paper), 0 0 0 5px var(--ink); }
+.range:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px var(--paper), 0 0 0 5px var(--ink); }
+
+/* Status line */
+.status {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 760px;
+  width: 100%;
+  min-height: 20px;
+  margin: 8px auto 0;
+  font-size: 13px;
+  line-height: 20px;
+  color: var(--mute);
+}
+.status-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--ink); flex: none; }
+.status[data-tone="warn"] .status-dot { background: var(--warn); }
+.status[data-tone="busy"] .status-dot {
+  background: none;
+  width: 12px;
+  height: 12px;
+  border: 2px solid var(--ink);
+  border-right-color: transparent;
+  animation: spin .8s linear infinite;
+}
+.status-text { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.status:has(.status-text:empty) .status-dot { visibility: hidden; }
+@keyframes spin { to { transform: rotate(1turn); } }
+
+/* ───────────── Paper (panel) ───────────── */
+.paper {
+  background: var(--paper);
+  overflow-y: auto;
+  min-height: 0;
+}
+.tabs {
+  position: sticky;
+  top: 0;
+  z-index: 3;
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  background: var(--paper);
+  border-bottom: 1px solid var(--rule);
+  padding: 0 var(--pad);
+}
+.tab {
+  height: 56px;
+  font: 400 22px/28px var(--f-display);
+  letter-spacing: .06em;
+  color: var(--mute);
+  position: relative;
+  text-align: left;
+}
+.tab:hover { color: var(--ink); }
+.tab[aria-selected="true"] { color: var(--ink); }
+.tab[aria-selected="true"]::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  bottom: -1px;
+  width: 44px;
+  height: 4px;
+  background: var(--ink);
+}
+.pane { display: none; padding: var(--pad); }
+body[data-tab="look"] .pane-look,
+body[data-tab="border"] .pane-border,
+body[data-tab="export"] .pane-export { display: block; }
+
+.stack > * + * { margin-top: 16px; }
+.sep { height: 1px; background: var(--rule); border: 0; margin: 20px 0; }
+.fine { font-size: 12px; line-height: 18px; color: var(--mute); margin: 0; }
+.fine a { color: inherit; text-underline-offset: 2px; }
+
+/* Segmented choice */
+.seg {
+  display: flex;
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  background: var(--paper);
+}
+.seg button {
+  flex: 1 1 0;
+  min-width: 0;
+  height: calc(var(--ctl-h) - 4px);
+  padding: 0 6px;
+  font-size: 14px;
+  font-weight: 500;
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+.seg button + button { border-left: 2px solid var(--ink); }
+.seg button[aria-checked="true"] { background: var(--ink); color: var(--paper); }
+.seg-kind { width: 112px; }
+.seg .pict { width: 18px; height: 14px; flex: none; }
+.dotfont { font-family: ui-monospace, "Courier New", monospace; letter-spacing: .08em; }
+.widefont { font-stretch: 100%; font-weight: 800; letter-spacing: .12em; }
+
+/* Labelled row: short label + control */
+.row {
+  display: grid;
+  grid-template-columns: 3.2em minmax(0, 1fr);
+  align-items: center;
+  gap: 12px;
+}
+.row > .label { font-weight: 500; }
+.pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+
+/* Slider */
+.slider {
+  display: grid;
+  grid-template-columns: 1fr auto auto;
+  align-items: center;
+  column-gap: 4px;
+  --a: .5;                      /* fill start, 0..1 */
+  --b: .5;                      /* fill end */
+  --d: .5;                      /* default position */
+}
+.slider label { font-weight: 500; }
+.slider output { font-weight: 700; min-width: 3ch; text-align: right; }
+.undo {
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+}
+.undo .icon { width: 16px; height: 16px; stroke-width: 2; }
+.undo:hover { background: var(--table); }
+.groove { grid-column: 1 / -1; position: relative; height: 36px; }
+.groove .range { height: 36px; }
+.groove::before,
+.groove .fill,
+.groove .tick { content: ""; position: absolute; top: 50%; pointer-events: none; }
+.groove::before {
+  left: calc(var(--thumb) / 2);
+  right: calc(var(--thumb) / 2);
+  height: 4px;
+  margin-top: -2px;
+  border-radius: 2px;
+  background: var(--rule);
+}
+.groove .fill {
+  left: calc(var(--thumb) / 2 + var(--a) * (100% - var(--thumb)));
+  width: calc((var(--b) - var(--a)) * (100% - var(--thumb)));
+  height: 4px;
+  margin-top: -2px;
+  background: var(--ink);
+}
+.groove .tick {
+  left: calc(var(--thumb) / 2 + var(--d) * (100% - var(--thumb)) - 1px);
+  width: 2px;
+  height: 12px;
+  margin-top: -6px;
+  background: var(--ink);
+}
+.slider.tint .groove::before { height: 6px; margin-top: -3px; border-radius: 3px; }
+.slider.tint .fill { display: none; }
+.slider.tint-wb .groove::before { background: linear-gradient(90deg, #7FB2FF, #FFC800); }
+.slider.tint-gm .groove::before { background: linear-gradient(90deg, #5FD68B, #FF7AD1); }
+
+/* Film wall */
+.group {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 16px;
+  color: var(--mute);
+}
+.wall + .group { margin-top: 20px; }
+.wall {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 2px;
+  padding: 2px;
+}
+.tile {
+  display: block;
+  text-align: left;
+  background: var(--paper);
+  box-shadow: 0 0 0 2px var(--ink);
+}
+.tile-pic { display: block; position: relative; aspect-ratio: 3 / 2; overflow: hidden; }
+.tile-pic img { width: 100%; height: 100%; object-fit: cover; }
+.tile-name {
+  display: block;
+  height: 28px;
+  padding: 0 6px;
+  font: 700 12px/28px var(--f-text);
+  font-stretch: 78%;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.tile[aria-checked="true"] .tile-name { background: var(--tile); }
+.tile[aria-checked="true"] .tile-pic::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  box-shadow: inset 0 0 0 4px var(--ink);
+}
+
+/* Own positive card */
+.own-card { display: grid; grid-template-columns: 96px 1fr; gap: 16px; align-items: center; }
+.own-card img { width: 96px; height: 64px; object-fit: cover; }
+.own-card h3 { margin: 0 0 8px; font: 500 15px/22px var(--f-text); }
+.own-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+
+/* Text field */
+.field {
+  display: flex;
+  align-items: center;
+  height: var(--ctl-h);
+  border: 2px solid var(--ink);
+  border-radius: 4px;
+  padding: 0 10px;
+  gap: 8px;
+}
+.field input {
+  flex: 1;
+  min-width: 0;
+  border: 0;
+  outline: 0;
+  background: none;
+  font-weight: 700;
+  letter-spacing: .04em;
+}
+.field:focus-within { box-shadow: 0 0 0 2px var(--paper), 0 0 0 5px var(--ink); }
+.field input:focus-visible { box-shadow: none; }
+.field .count { font-size: 12px; color: var(--mute); }
+
+/* Progress */
+.progress { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 12px; }
+.bar { height: 12px; border: 2px solid var(--ink); border-radius: 999px; overflow: hidden; }
+.bar i { display: block; height: 100%; width: 62%; background: var(--sleeve); border-right: 2px solid var(--ink); }
+.progress b { font-weight: 700; }
+.result { margin: 0; font-size: 13px; line-height: 20px; }
+
+/* ───────────── State switches ───────────── */
+body[data-kind="digital"] .only-neg,
+body[data-kind="negative"] .only-dig { display: none !important; }
+
+body:not([data-own="1"]) .own-on,
+body[data-own="1"] .own-off { display: none !important; }
+
+body:not([data-border="film"]) .film-only { display: none !important; }
+body[data-border="none"] .border-any { display: none !important; }
+body[data-reversal="1"] .paper-row { display: none !important; }
+
+body:not([data-export="running"]) .export-running,
+body[data-export="running"] .export-idle,
+body:not([data-export="done"]) .export-done { display: none !important; }
+
+/* Empty state */
+.empty { display: none; }
+body[data-state="empty"] .app { grid-template-columns: 104px minmax(0, 1fr); }
+body[data-state="empty"] .paper,
+body[data-state="empty"] .work,
+body[data-state="empty"] .frame { display: none; }
+body[data-state="empty"] .frame-add { margin-top: 0; }
+body[data-state="empty"] .empty {
+  flex: 1;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 12px;
+  text-align: center;
+  border: 2px dashed var(--ink);
+  border-radius: 4px;
+  margin: 16px 0;
+  padding: 24px;
+}
+body[data-state="empty"] .band .btn { opacity: .3; pointer-events: none; }
+.empty h2 { margin: 0; font: 400 40px/44px var(--f-display); letter-spacing: .04em; }
+.empty p { margin: 0; }
+.empty .btn { margin: 12px 0; }
+
+/* Drag veil */
+.veil { display: none; }
+body[data-state="drag"] .veil {
+  display: grid;
+  place-items: center;
+  position: fixed;
+  inset: 0;
+  z-index: 20;
+  background: var(--sleeve);
+}
+.veil::before {
+  content: "";
+  position: absolute;
+  inset: 24px;
+  border: 3px dashed var(--ink);
+  border-radius: 4px;
+}
+.veil strong { font: 400 clamp(64px, 14vw, 160px)/1 var(--f-display); letter-spacing: .08em; }
+
+/* ───────────── Phone and narrow windows ───────────── */
+@media (max-width: 999px) {
+  :root { --band-h: 52px; --ctl-h: 44px; --pad: 16px; }
+
+  .band .btn { width: 44px; height: 44px; padding: 0; border-radius: 999px; margin-right: -4px; }
+  .band .btn span { display: none; }
+
+  .app { display: block; height: auto; min-height: calc(100dvh - var(--band-h)); background: var(--paper); }
+
+  .strip {
+    flex-direction: row;
+    align-items: center;
+    gap: 8px;
+    height: 76px;
+    padding: 0 12px;
+    overflow: auto hidden;
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='7'%3E%3Crect x='3' width='10' height='7' rx='2' fill='%23ECECE8'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='7'%3E%3Crect x='3' width='10' height='7' rx='2' fill='%23ECECE8'/%3E%3C/svg%3E");
+    background-repeat: repeat-x;
+    background-position: 0 4px, 0 calc(100% - 4px);
+  }
+  .frame { flex: none; grid-template-columns: auto auto; align-items: center; gap: 3px; height: 44px; }
+  .frame img { width: 60px; height: 40px; }
+  .frame-add { width: 60px; height: 44px; margin: 0 0 0 8px; }
+  body[data-state="empty"] .frame-add { margin-left: 0; }
+
+  .table {
+    position: sticky;
+    top: 0;
+    z-index: 4;
+    padding: 4px 12px 8px;
+    border-bottom: 1px solid var(--rule);
+  }
+  .tool { width: 44px; height: 44px; }
+  .seg-kind { width: 100px; }
+  .print { flex: none; height: 32vh; margin: 4px 0 4px; }
+  .line { column-gap: 8px; }
+  .rail { margin-right: 8px; }
+  .stage-names { margin-top: -8px; }
+  .stage-names button { height: 44px; }
+  .status { margin-top: -4px; }
+
+  body[data-state="empty"] .table { position: static; min-height: calc(100dvh - var(--band-h) - 76px); }
+
+  .paper { overflow: visible; padding-bottom: calc(56px + env(safe-area-inset-bottom)); }
+  .tabs {
+    position: fixed;
+    top: auto;
+    left: 0;
+    right: 0;
+    bottom: 0;
+    z-index: 6;
+    padding: 0 0 env(safe-area-inset-bottom);
+    border-bottom: 0;
+    border-top: 2px solid var(--ink);
+  }
+  .tab { text-align: center; }
+  .tab[aria-selected="true"]::after { top: 0; bottom: auto; left: 50%; margin-left: -22px; }
+
+  .groove, .groove .range { height: 44px; }
+  .undo { width: 44px; height: 44px; margin: -8px -8px -8px 0; }
+
+  /* The wall becomes one row that swipes sideways */
+  .films {
+    display: flex;
+    gap: 2px;
+    overflow: auto hidden;
+    scroll-snap-type: x proximity;
+    margin: 0 calc(var(--pad) * -1);
+    padding: 2px var(--pad) 10px;
+    scrollbar-width: none;
+  }
+  .films::-webkit-scrollbar { display: none; }
+  .films .wall { display: contents; }
+  .films .tile { flex: 0 0 112px; scroll-snap-align: center; }
+  .films .group {
+    writing-mode: vertical-rl;
+    margin: 0 6px 0 0;
+    flex: none;
+    letter-spacing: .2em;
+    text-align: center;
+  }
+  .films .wall + .group { margin: 0 6px 0 14px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition: none !important; animation: none !important; }
+}
+
+/* ───────────── Reviewer's state switcher: NOT part of the design ───────────── */
+.mock {
+  position: fixed;
+  left: 50%;
+  top: 12px;
+  transform: translateX(-50%);
+  z-index: 30;
+  font: 500 12px/16px var(--f-text);
+  background: #777;
+  color: #fff;
+  border-radius: 4px;
+}
+.mock summary { padding: 6px 10px; cursor: pointer; list-style: none; }
+.mock summary::-webkit-details-marker { display: none; }
+.mock div { display: grid; gap: 2px; padding: 0 6px 6px; }
+.mock button { color: #fff; text-align: left; padding: 6px 8px; border-radius: 3px; background: #555; font: inherit; }
+@media (max-width: 999px) { .mock { top: 10px; } }
+/* ───────────── Real engine hooks ───────────── */
+@font-face{font-family:Michroma;src:url(michroma.woff2) format('woff2');font-display:swap}
+@font-face{font-family:Silkscreen;font-weight:700;src:url(silkscreen.woff2) format('woff2');font-display:swap}
+.print canvas {
+  position: absolute; inset: 0; margin: auto; display: block;
+  box-shadow: 0 1px 0 rgba(0, 0, 0, .10), 0 22px 44px -22px rgba(0, 0, 0, .45);
+  cursor: pointer; touch-action: manipulation;
+}
+.print canvas.pick { cursor: crosshair; }
+:root[data-theme="dark"] .print canvas { box-shadow: 0 0 0 1px #2A2A27, 0 24px 48px -20px #000; }
+.frame canvas { width: 72px; height: 48px; object-fit: cover; border-radius: 2px; display: block; }
+.frame[aria-current="true"] canvas { outline: 2px solid var(--paper); outline-offset: 2px; }
+.tile-pic canvas { width: 100%; height: 100%; object-fit: cover; display: block; }
+.seg button:disabled, .btn:disabled { opacity: .4; cursor: default; }
+.swatch:not([style*="rgb"]) { opacity: .45; }
+@media (max-width: 999px) { .frame canvas { width: 60px; height: 40px; } }
+
+/* ───────────── Workspaces, second-level menus ───────────── */
+.band-left { display: flex; align-items: center; gap: 20px; min-width: 0; }
+.band .seg-kind { width: 132px; flex: none; }
+.table-top { justify-content: flex-end; }
+.more { position: relative; }
+.more > summary { list-style: none; cursor: pointer; }
+.more > summary::-webkit-details-marker { display: none; }
+.more[open] > summary { background: var(--ink); color: var(--paper); }
+.more[open] > summary::after { display: none; }
+.menu {
+  position: absolute; right: 0; top: calc(100% + 6px); z-index: 30;
+  min-width: 184px; padding: 4px; display: grid;
+  background: var(--paper); border: 2px solid var(--ink); border-radius: 4px;
+}
+.menu button { display: flex; align-items: center; gap: 10px; height: 44px; padding: 0 12px; border-radius: 2px; text-align: left; font-weight: 500; white-space: nowrap; }
+.menu button:hover, .menu button[aria-pressed="true"] { background: var(--ink); color: var(--paper); }
+/* More: a labelled divider; label and chevron sit together, the rule fills the row */
+.fold > summary {
+  display: flex; align-items: center; gap: 8px;
+  height: var(--ctl-h); cursor: pointer; list-style: none; font-size: 14px; font-weight: 500; color: var(--mute);
+}
+.fold > summary::-webkit-details-marker { display: none; }
+.fold > summary::before { content: ""; order: 1; width: 7px; height: 7px; border-right: 2px solid; border-bottom: 2px solid; transform: translateY(-2px) rotate(45deg); transition: transform .15s; }
+.fold > summary::after { content: ""; order: 2; flex: 1; height: 1px; margin-left: 6px; background: var(--rule); }
+.fold > summary:hover, .fold[open] > summary { color: var(--ink); }
+.fold[open] > summary { margin-bottom: 8px; }
+.fold[open] > summary::before { transform: translateY(2px) rotate(-135deg); }
+
+/* ───────────── Adjustment wall (negatives): same tiles as the film wall; tapping one reveals its tray ───────────── */
+.adj-wall { grid-template-columns: repeat(3, minmax(0, 1fr)); --tile: var(--sleeve); }
+.adj-wall .tile-pic { background: var(--table); }
+.adj-wall .tile-name { display: flex; justify-content: space-between; gap: 4px; font-size: 13px; }
+.adj-wall .tile-name b { font-weight: 800; font-stretch: 100%; }
+.adj-wall .tile.chg[data-v="cal"] .tile-name b { width: 8px; height: 8px; border-radius: 50%; background: currentColor; align-self: center; }
+.tray { margin-top: 14px; }
+.adj-one .slider:not(.on) { display: none; }
+.adj-one .slider { grid-template-columns: minmax(0, 1fr) auto auto; column-gap: 6px; }
+.adj-one .slider label { display: none; }
+.adj-one .slider .groove { grid-column: 1; grid-row: 1; }
+.adj-one .slider output { grid-column: 2; grid-row: 1; min-width: 4ch; }
+.adj-one .slider .undo { grid-column: 3; grid-row: 1; }
+.adj-one .slider .undo[hidden] { display: grid !important; visibility: hidden; }
+.cal { display: grid; gap: 12px; }
+.cal .btn-line { width: 100%; }
+.cal .swatch { margin-left: 2px; }
+@media (max-width: 999px) {
+  .band-left { gap: 10px; }
+  .band .seg-kind { width: 104px; }
+  .band .wordmark { font-size: 22px; letter-spacing: 0; }
+}
+
+/* ───────────── Type roles ─────────────
+   Chinese is set in two faces only: ZCOOL QingKe HuangYou for the wordmark, tabs, primary buttons and the big
+   state words; Noto Sans SC for everything else, at 400 / 500 / 700 (the weights that are loaded). */
+.rollbtn, .rollbtn *, .pop button, .pop button * { font-synthesis: none; }
+:lang(zh) b, :lang(zh) strong { font-synthesis-weight: none; }
+
+/* ───────────── Export: one thing at a time ───────────── */
+.pane-export > .seg { margin-bottom: 20px; }
+body[data-xk="vid"] .x-jpg, body:not([data-xk="vid"]) .x-vid { display: none; }
+.pane-export .result { margin: 16px 0 0; }
+
+/* ───────────── Rolls, shooting ───────────── */
+.rollbtn { flex: none; width: 72px; height: 32px; margin-bottom: 10px; padding: 0 6px; display: flex; align-items: center; justify-content: space-between; gap: 4px; color: #FFC800; border: 1.5px solid #FFC800; border-radius: 3px; font: 700 11px/1 var(--f-text); }
+.rollbtn span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.rollbtn::after { content: ""; flex: none; width: 5px; height: 5px; border-right: 1.5px solid; border-bottom: 1.5px solid; transform: translateY(-2px) rotate(45deg); }
+.pop { position: fixed; right: auto; min-width: 208px; max-height: 60vh; overflow: auto; }
+.pop button::before { content: ""; width: 8px; height: 8px; border-radius: 50%; flex: none; }
+.pop button[aria-checked="true"]::before { background: currentColor; }
+.pop .new { border-top: 1px solid var(--rule); border-radius: 0; margin-top: 4px; }
+.pop .new::before { display: none; }
+.chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; max-height: 44vh; overflow: auto; padding: 2px; }
+.chips.c4 { grid-template-columns: repeat(4, minmax(0, 1fr)); max-height: none; overflow: visible; flex: 1; min-width: 0; }
+.paper-row, #nrpw { align-items: flex-start; }
+.paper-row .label, #nrpw .label { line-height: 38px; }
+.chips .group { grid-column: 1 / -1; margin: 6px 0 0; font-size: 12px; color: var(--mute); }
+.chips .group:first-child { margin-top: 0; }
+.chips button { height: 38px; padding: 0 6px; border: 2px solid var(--ink); border-radius: 4px; font: 600 13px var(--f-text); font-stretch: 78%; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.chips button[aria-checked="true"] { background: var(--ink); color: var(--paper); }
+.empty-acts { display: flex; gap: 12px; justify-content: center; align-items: center; flex-wrap: wrap; margin: 20px 0 16px; }
+.empty .empty-acts .btn, .empty .empty-acts .btn-line { margin: 0; height: 48px; box-sizing: border-box; }
+.empty-acts .btn-line { height: 48px; padding: 0 20px; }
+.shoot { display: none; }
+body[data-state="shoot"] .app { grid-template-columns: 104px minmax(0, 1fr); }
+body[data-state="shoot"] .paper, body[data-state="shoot"] .work, body[data-state="shoot"] .empty, body[data-state="shoot"] .frame-add { display: none; }
+body[data-state="shoot"] .band .btn { opacity: .3; pointer-events: none; }
+body[data-state="shoot"] .shoot { flex: 1; min-height: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 16px; }
+.finder { position: relative; background: #0E0E0E; border-radius: 4px; overflow: hidden; aspect-ratio: 3 / 2; width: min(100%, calc((100dvh - 300px) * 1.5)); }
+body[data-fmt="120"] .finder { aspect-ratio: 1; width: min(100%, calc(100dvh - 300px)); }
+.finder video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.finder .nocam { display: none; position: absolute; inset: 0; place-items: center; color: #5C5C56; }
+body[data-cam="off"] .finder video { display: none; }
+body[data-cam="off"] .finder .nocam { display: grid; }
+.finder.snap::after { content: ""; position: absolute; inset: 0; background: #000; animation: snap .3s forwards; }
+@keyframes snap { from { opacity: 1; } to { opacity: 0; } }
+.counter { position: absolute; right: 12px; bottom: 10px; color: #FFC800; font: 700 22px/1 var(--f-text); font-variant-numeric: tabular-nums; }
+.shoot-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; width: min(100%, 560px); font-weight: 700; }
+.shoot-bar .btn { justify-self: end; }
+.shutter { width: 72px; height: 72px; border-radius: 50%; background: var(--sleeve); border: 4px solid var(--ink); box-shadow: inset 0 0 0 4px var(--paper); }
+.shutter:active { transform: scale(.94); }
+.shutter:disabled { opacity: .35; }
+.shoot .fine { margin: 0; text-align: center; }
+body[data-locked="1"] #films, body[data-locked="1"] .paper-row, body[data-locked="1"] #retype { display: none !important; }
+.dlg { border: 2px solid var(--ink); border-radius: 6px; background: var(--paper); color: var(--ink); padding: 20px; width: min(420px, calc(100vw - 32px)); }
+.dlg::backdrop { background: rgba(0, 0, 0, .5); }
+@media (max-width: 999px) {
+  /* On phones, one horizontally scrolling row, like the film wall */
+  .adj-wall {
+    display: flex; gap: 2px; overflow: auto hidden; scroll-snap-type: x proximity;
+    margin: 0 calc(var(--pad) * -1); padding: 2px var(--pad); scrollbar-width: none;
+  }
+  .adj-wall::-webkit-scrollbar { display: none; }
+  .adj-wall .tile { flex: 0 0 96px; scroll-snap-align: center; }
+  .tray { margin-top: 10px; }
+  .adj-one .slider .undo { margin: 0 -8px 0 0; }
+}
+@media (max-width: 999px) {
+  .rollbtn { width: 84px; height: 40px; margin: 0 2px 0 0; }
+  body[data-state="shoot"] .table { position: static; min-height: calc(100dvh - var(--band-h) - 76px); }
+  .finder, body[data-fmt="120"] .finder { width: 100%; }
+}
+/*SKEUO-START*/
+
+/* ═════════════ Skeuomorphism: film on a light table, a paper box, darkroom keys ═════════════
+   Only two ways of drawing: things on the table (film, prints, the camera) cast real shadows;
+   things on paper and on the box are flat fills with ink outlines, and anything pressable has a 3px key lip. */
+:root { --thumb: 20px; --lip: color-mix(in srgb, var(--ink) 42%, transparent); --key: 3px; }
+
+/* ───── Box: the band is the face of a film box, its lower edge the side of the box ───── */
+.band {
+  position: relative; z-index: 7;
+  background-image: linear-gradient(180deg, rgba(255,255,255,.16) 0 2px, transparent 2px calc(100% - 5px), rgba(0,0,0,.16) calc(100% - 5px));
+  box-shadow: 0 8px 12px -8px rgba(0,0,0,.35);
+}
+.boxmark {
+  margin: 0 12px 0 0; display: flex; align-items: center; gap: 10px;
+  font: 800 13px/16px var(--f-text); font-stretch: 78%; letter-spacing: .04em; white-space: nowrap; color: #0E0E0E;
+}
+.boxmark b { font-weight: 800; }
+.boxmark span { font-weight: 600; opacity: .72; }
+.boxmark b:empty, .boxmark b:empty ~ span, .boxmark:has(b:empty) .reg { display: none; }
+.boxmark span:not(:empty)::before { content: ""; display: inline-block; width: 2px; height: 11px; margin-right: 10px; background: currentColor; vertical-align: -1px; }
+/* Print registration mark */
+.reg { width: 14px; height: 14px; border-radius: 50%; border: 1.5px solid #0E0E0E; opacity: .72;
+  background: linear-gradient(#0E0E0E, #0E0E0E) center / 20px 1.5px no-repeat, linear-gradient(#0E0E0E, #0E0E0E) center / 1.5px 20px no-repeat; }
+
+/* Workspace switch: a slide switch; the white thumb slides to the selected side */
+.band .seg-kind { position: relative; border-radius: 6px; background: rgba(0,0,0,.2); box-shadow: inset 0 2px 0 rgba(0,0,0,.18); border-bottom-width: 2px; }
+.band .seg-kind::before {
+  content: ""; position: absolute; top: 2px; bottom: 3px; left: 2px; width: calc(50% - 2px);
+  background: #fff; border-radius: 3px; box-shadow: 0 0 0 2px #0E0E0E, 0 3px 0 #0E0E0E;
+  transition: transform .18s cubic-bezier(.3, 1.5, .6, 1);
+}
+.band .seg-kind:has([data-v="negative"][aria-checked="true"])::before { transform: translateX(100%); }
+.band .seg-kind button { position: relative; z-index: 1; border: 0; background: none; color: #0E0E0E; font-weight: 700; }
+.band .seg-kind button[aria-checked="true"] { background: none; color: #0E0E0E; }
+.band .seg-kind button[aria-checked="false"] { opacity: .8; }
+
+/* ───── Keys: they press down ───── */
+.btn { box-shadow: 0 var(--key) 0 var(--lip); transition: transform .07s, box-shadow .07s; }
+.btn:hover { transform: none; }
+.btn:active:not(:disabled) { transform: translateY(var(--key)); box-shadow: 0 0 0 var(--lip); }
+.band .btn, .band .theme { --lip: rgba(0,0,0,.34); }
+.theme { background: rgba(255,255,255,.22); box-shadow: 0 var(--key) 0 var(--lip); transition: transform .07s, box-shadow .07s; }
+.theme:active { transform: translateY(var(--key)); box-shadow: 0 0 0 var(--lip); }
+
+.btn-line { border-bottom-width: 5px; transition: transform .07s, border-color .07s; }
+.btn-line:active, .btn-line[aria-pressed="true"] { border-bottom-width: 2px; margin-top: 3px; height: calc(var(--ctl-h) - 3px); }
+.btn-dashed { border-bottom-width: 2px; }
+.btn-dashed:active { margin-top: 0; height: 48px; transform: translateY(1px); }
+.empty-acts .btn-line { height: 51px; }
+.empty-acts .btn-line:active { height: 48px; }
+
+/* Segmented control: a row of keys, the selected one fully pressed */
+.seg { border-bottom-width: 5px; height: calc(var(--ctl-h) + 3px); }
+.seg button { height: auto; align-self: stretch; }
+.seg button[aria-checked="true"] { margin-bottom: -3px; padding-top: 3px; }
+.seg button[aria-checked="false"]:active { background: var(--table); }
+.band .seg-kind { height: var(--ctl-h); }
+.band .seg-kind button[aria-checked="true"] { margin: 0; padding-top: 0; }
+
+.chips button { height: 38px; border-bottom-width: 5px; transition: transform .07s; }
+.chips button[aria-checked="true"], .chips button:active { border-bottom-width: 2px; height: 35px; margin-top: 3px; }
+.chips.c4 { align-items: start; }
+
+/* Menus and dialogs: a cut piece of paper with a hard-edged shadow */
+.menu { box-shadow: 4px 5px 0 rgba(0,0,0,.22); }
+.dlg { box-shadow: 8px 9px 0 rgba(0,0,0,.4); }
+.paper, .chips, .pop { scrollbar-width: thin; scrollbar-color: var(--rule) transparent; }
+
+/* ───── Light table: bright in the middle, table colour at the edges; prints and film cast shadows on it ───── */
+.table { background: radial-gradient(ellipse 75% 70% at 50% 42%, #F7F7F4 0%, var(--table) 100%); }
+:root[data-theme="dark"] .table { background: radial-gradient(ellipse 75% 70% at 50% 42%, #1B1B1A 0%, var(--table) 100%); }
+.print canvas { box-shadow: 0 1px 1px rgba(0,0,0,.28), 0 6px 10px -4px rgba(0,0,0,.28), 0 30px 44px -24px rgba(0,0,0,.5); }
+:root[data-theme="dark"] .print canvas { box-shadow: 0 0 0 1px #2A2A27, 0 8px 12px -4px rgba(0,0,0,.6), 0 30px 48px -20px #000; }
+.tool { transition: transform .07s; }
+.tool:hover { box-shadow: 0 2px 0 rgba(0,0,0,.14); }
+.tool:active { transform: translateY(2px); box-shadow: none; }
+
+/* ───── Film strip: a length of film pulled out of the canister ───── */
+.rollbtn {
+  position: sticky; z-index: 3; flex: none; display: block; padding: 0; margin: 0; border: 0; border-radius: 0; color: #0E0E0E;
+  font: 800 12px/1 var(--f-text); font-stretch: 78%; letter-spacing: .02em;
+}
+.rollbtn::after { content: ""; position: absolute; width: auto; height: auto; border: 0; transform: none; background: #0E0E0E; }
+.can {
+  position: absolute; display: flex; align-items: center; gap: 4px; border: 2px solid #0E0E0E; border-radius: 6px;
+  background-color: var(--sleeve); transition: background-color .18s linear, transform .07s;
+}
+.can::after { content: ""; flex: none; width: 5px; height: 5px; border-right: 2px solid; border-bottom: 2px solid; transform: translateY(-2px) rotate(45deg); }
+#rolln { flex: 1; min-width: 0; text-align: left; }
+.rollbtn:active .can { transform: translateY(2px); }
+.frame canvas { transition: opacity .12s; }
+.frame:not([aria-current="true"]) canvas { opacity: .74; }
+.frame:hover canvas { opacity: 1; }
+.latent { flex: none; display: grid; justify-items: start; gap: 2px; color: #FFC800; font: 700 11px/14px var(--f-text); }
+.latent i { display: block; width: 72px; height: 48px; border-radius: 2px; background: #2A211B linear-gradient(135deg, rgba(255,255,255,.05) 0 50%, transparent 50%); }
+.latent:first-of-type { animation: adv .32s cubic-bezier(.2, .8, .3, 1) .12s backwards; }
+@keyframes adv { from { margin-top: -70px; opacity: 0; } }
+
+@media (min-width: 1000px) {
+  .app { grid-template-columns: 116px minmax(0, 1fr) 440px; }
+  body[data-state="empty"] .app, body[data-state="shoot"] .app { grid-template-columns: 116px minmax(0, 1fr); }
+  .strip {
+    padding: 0 0 14px; background-color: transparent;
+    background-image:
+      linear-gradient(90deg, transparent 20%, rgba(255,255,255,.035) 50%, transparent 80%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='16'%3E%3Cpath fill='%230E0E0E' fill-rule='evenodd' d='M0 0h14v16H0zM6 3h3a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='16'%3E%3Cpath fill='%230E0E0E' fill-rule='evenodd' d='M0 0h14v16H0zM5 3h3a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z'/%3E%3C/svg%3E"),
+      linear-gradient(#0E0E0E, #0E0E0E),
+      linear-gradient(90deg, rgba(0,0,0,.26), rgba(0,0,0,0));
+    background-repeat: repeat-y;
+    background-position: 22px 0, 8px 0, 94px 0, 22px 0, 108px 0;
+    background-size: 72px 16px, 14px 16px, 14px 16px, 72px 16px, 6px 16px;
+    background-attachment: local;
+  }
+  :root[data-theme="dark"] .strip {
+    background-image:
+      linear-gradient(90deg, transparent 20%, rgba(255,255,255,.04) 50%, transparent 80%),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='16'%3E%3Cpath fill='%23000' fill-rule='evenodd' d='M0 0h14v16H0zM6 3h3a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z'/%3E%3Cpath d='M.5 0v16' stroke='%23fff' stroke-opacity='.2'/%3E%3Crect x='4.5' y='3.5' width='6' height='9' rx='1.5' fill='none' stroke='%23fff' stroke-opacity='.28'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='16'%3E%3Cpath fill='%23000' fill-rule='evenodd' d='M0 0h14v16H0zM5 3h3a2 2 0 0 1 2 2v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z'/%3E%3Cpath d='M13.5 0v16' stroke='%23fff' stroke-opacity='.2'/%3E%3Crect x='3.5' y='3.5' width='6' height='9' rx='1.5' fill='none' stroke='%23fff' stroke-opacity='.28'/%3E%3C/svg%3E"),
+      linear-gradient(#000, #000),
+      linear-gradient(90deg, rgba(0,0,0,.5), rgba(0,0,0,0));
+  }
+  /* The canister lies across the top of the strip; film pulls downward from its lip */
+  .rollbtn { top: 0; width: 116px; height: 68px; margin-bottom: 2px; font-size: 13px; background: linear-gradient(var(--table) 0 54px, transparent 54px); }
+  .rollbtn::before { content: ""; position: absolute; left: 0; top: 24px; width: 7px; height: 16px; border-radius: 3px 0 0 3px; background: #0E0E0E; }
+  .rollbtn::after { left: 8px; right: 8px; top: 52px; height: 10px; }
+  .can {
+    left: 5px; right: 3px; top: 10px; height: 44px; padding: 0 17px 0 19px;
+    background-image:
+      linear-gradient(180deg, transparent 6px, rgba(255,255,255,.55) 6px 9px, transparent 9px 68%, rgba(0,0,0,.18) 68%),
+      linear-gradient(90deg, #C9C6BA 0 9px, #0E0E0E 9px 11px, transparent 11px calc(100% - 11px), #0E0E0E calc(100% - 11px) calc(100% - 9px), #C9C6BA calc(100% - 9px));
+  }
+  .rollbtn #rolln { white-space: normal; max-height: 28px; line-height: 14px; overflow: hidden; text-wrap: balance; }
+  /* Edge print: a short barcode next to the frame number */
+  .frame span { display: block; width: 72px; background: linear-gradient(90deg, #FFC800 0 2px, transparent 2px 4px, #FFC800 4px 5px, transparent 5px 7px, #FFC800 7px 10px, transparent 10px 12px, #FFC800 12px 13px, transparent 13px 16px, #FFC800 16px 18px) right center / 18px 4px no-repeat; }
+  .frame:not([aria-current="true"]) span { opacity: .8; }
+}
+@media (max-width: 999px) {
+  .strip { padding-left: 0; }
+  :root[data-theme="dark"] .strip {
+    background-image:
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='7'%3E%3Crect x='3' width='10' height='7' rx='2' fill='%2334342F'/%3E%3C/svg%3E"),
+      url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='7'%3E%3Crect x='3' width='10' height='7' rx='2' fill='%2334342F'/%3E%3C/svg%3E");
+  }
+  /* On phones the canister stands upright and the film pulls to the right */
+  .rollbtn { left: 0; width: 60px; height: 76px; margin: 0 2px 0 0; font-size: 11px; line-height: 12px; background: none; }
+  .rollbtn::after { right: 0; top: 0; bottom: 0; width: 9px; }
+  .can {
+    left: 0; right: 8px; top: 0; bottom: 0; padding: 11px 3px 9px; border-left: 0; border-radius: 0 6px 6px 0;
+    flex-direction: column; justify-content: center; gap: 5px;
+    background-image:
+      linear-gradient(90deg, transparent 6px, rgba(255,255,255,.55) 6px 9px, transparent 9px 72%, rgba(0,0,0,.18) 72%),
+      linear-gradient(180deg, #C9C6BA 0 6px, #0E0E0E 6px 8px, transparent 8px calc(100% - 8px), #0E0E0E calc(100% - 8px) calc(100% - 6px), #C9C6BA calc(100% - 6px));
+  }
+  .rollbtn #rolln { flex: none; max-width: 100%; max-height: 36px; white-space: normal; text-align: center; overflow: hidden; }
+  .can::after { transform: rotate(45deg); }
+  .boxmark { display: none; }
+  .theme { width: 44px; height: 44px; }
+  .chips button { height: 44px; padding: 0 3px; }
+  .chips button[aria-checked="true"], .chips button:active { height: 41px; }
+  #nrf button { font-size: 12px; padding: 0 2px 0 10px; background: linear-gradient(90deg, var(--tile) 0 5px, #0E0E0E 5px 7px, transparent 7px); }
+  #nrf button[aria-checked="true"] { background: linear-gradient(90deg, rgba(0,0,0,.22) 0 5px, #0E0E0E 5px 7px, transparent 7px) var(--tile); }
+  .paper-row .label, #nrpw .label { line-height: 44px; }
+  .latent { grid-template-columns: auto auto; align-items: center; gap: 3px; }
+  .latent i { width: 60px; height: 40px; }
+  @keyframes adv { from { margin-left: -70px; opacity: 0; } }
+}
+
+/* ───── Developing line: a timer, six chemistry trays, a sheet of paper travelling through them ───── */
+.line { grid-template-columns: 48px minmax(0, 1fr); --p: 1; }
+.play { width: 48px; height: 48px; position: relative; background: #0E0E0E; color: #fff; box-shadow: 0 var(--key) 0 var(--lip); transition: transform .07s, box-shadow .07s; }
+.play:active { transform: translateY(var(--key)); box-shadow: 0 0 0 var(--lip); }
+.play .icon { width: 18px; height: 18px; position: relative; }
+.play::before {
+  content: ""; position: absolute; inset: 3px; border-radius: 50%;
+  background: conic-gradient(var(--sleeve) calc(var(--p) * 360deg), rgba(255,255,255,.3) 0);
+  -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 5px), #000 calc(100% - 4.5px)), repeating-conic-gradient(from -4deg, #000 0 8deg, transparent 8deg 30deg);
+  -webkit-mask-composite: source-in;
+  mask: radial-gradient(closest-side, transparent calc(100% - 5px), #000 calc(100% - 4.5px)), repeating-conic-gradient(from -4deg, #000 0 8deg, transparent 8deg 30deg);
+  mask-composite: intersect;
+}
+:root[data-theme="dark"] .play { box-shadow: 0 0 0 2px var(--ink), 0 var(--key) 0 2px var(--lip); }
+.rail-track { top: 24px; }
+.rail .range { height: 48px; }
+.stop-dot {
+  width: 24px; height: 16px; margin: -8px 0 0 -12px; border-radius: 5px;
+  background: var(--paper); box-shadow: inset 0 0 0 2px var(--paper);
+}
+.stop-dot.reached { background: var(--c); }
+.stage-names { margin-top: -8px; }
+#t::-webkit-slider-runnable-track { height: 28px; }
+#t::-moz-range-track { height: 28px; }
+#t::-webkit-slider-thumb {
+  width: var(--thumb); height: 28px; border-radius: 2px; border: 2px solid #0E0E0E; cursor: grab;
+  background: linear-gradient(var(--sleeve), var(--sleeve)) 50% 3px / calc(100% - 6px) 14px no-repeat, #fff;
+  box-shadow: 2px 3px 0 rgba(0,0,0,.28);
+}
+#t::-moz-range-thumb {
+  width: var(--thumb); height: 28px; border-radius: 2px; border: 2px solid #0E0E0E; cursor: grab; box-sizing: border-box;
+  background: linear-gradient(var(--sleeve), var(--sleeve)) 50% 3px / calc(100% - 6px) 14px no-repeat, #fff;
+  box-shadow: 2px 3px 0 rgba(0,0,0,.28);
+}
+#t:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--paper), 0 0 0 5px var(--ink); }
+#t:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px var(--paper), 0 0 0 5px var(--ink); }
+
+/* ───── Sliders: the scale and knob on an enlarger column ───── */
+.groove .range::-webkit-slider-runnable-track { height: 28px; }
+.groove .range::-moz-range-track { height: 28px; }
+.groove .range::-webkit-slider-thumb {
+  width: var(--thumb); height: 28px; border-radius: 4px;
+  background: linear-gradient(var(--ink), var(--ink)) center / 2px 12px no-repeat, var(--paper);
+  box-shadow: 0 3px 0 var(--ink);
+  margin-top: -2px;
+}
+.groove .range::-moz-range-thumb {
+  width: var(--thumb); height: 28px; border-radius: 4px; box-sizing: border-box;
+  background: linear-gradient(var(--ink), var(--ink)) center / 2px 12px no-repeat, var(--paper);
+  box-shadow: 0 3px 0 var(--ink);
+}
+.groove .range:active::-webkit-slider-thumb { box-shadow: 0 1px 0 var(--ink); margin-top: 0; }
+.groove .range:focus-visible::-webkit-slider-thumb { box-shadow: 0 0 0 2px var(--paper), 0 0 0 5px var(--ink); }
+.groove .range:focus-visible::-moz-range-thumb { box-shadow: 0 0 0 2px var(--paper), 0 0 0 5px var(--ink); }
+.groove::after {
+  content: ""; position: absolute; pointer-events: none; top: calc(50% + 7px); height: 7px;
+  left: calc(var(--thumb) / 2); width: calc(100% - var(--thumb) + 1px);
+  background:
+    linear-gradient(90deg, var(--mute) 1px, transparent 1px) 0 0 / calc((100% - 1px) / 4) 7px repeat-x,
+    linear-gradient(90deg, var(--mute) 1px, transparent 1px) 0 0 / calc((100% - 1px) / 20) 4px repeat-x;
+  opacity: .7;
+}
+.groove .tick { height: 10px; margin-top: -5px; }
+/* Adjustment tray: a shallow drawer pulled out of the paper */
+.tray { padding: 6px 12px; border: 2px solid var(--ink); border-radius: 4px; background: var(--table); box-shadow: inset 0 3px 0 rgba(0,0,0,.08); }
+.tray .cal { padding: 6px 0; }
+.tray .undo:hover { background: var(--paper); }
+
+/* ───── Paper: a darkroom record sheet with index tabs and perforations ───── */
+.paper {
+  position: relative; z-index: 1;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 .07 0 0 0 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+:root[data-theme="dark"] .paper {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.85' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 1 0 0 0 0 1 0 0 0 0 1 .05 0 0 0 0'/%3E%3C/filter%3E%3Crect width='160' height='160' filter='url(%23n)'/%3E%3C/svg%3E");
+}
+/* Perforation: a row of small holes showing the table underneath */
+.sep { height: 5px; margin: 18px 0; background: radial-gradient(circle at 50% 50%, var(--table) 0 1.6px, var(--rule) 1.7px 2.3px, transparent 2.4px) 0 0 / 10px 5px repeat-x; }
+/* Film wall: each tile's name tag has a stripe in that film box's colour */
+.films .tile-name { box-shadow: inset 5px 0 0 var(--tile); padding-left: 11px; }
+.tile { transition: transform .07s; }
+.tile:active .tile-pic { filter: brightness(.92); }
+
+@media (min-width: 1000px) {
+  .paper { box-shadow: -1px 0 0 rgba(0,0,0,.14), -14px 0 22px -16px rgba(0,0,0,.4); }
+  :root[data-theme="dark"] .paper { box-shadow: -1px 0 0 #000, -14px 0 22px -14px #000; }
+  /* Index tabs: the selected one joins the sheet, the others sit behind */
+  .tabs {
+    display: flex; align-items: flex-end; gap: 6px; height: 58px; padding: 0 var(--pad);
+    background: var(--table); border-bottom: 2px solid var(--ink);
+    box-shadow: inset 0 10px 10px -10px rgba(0,0,0,.25);
+  }
+  .tab {
+    flex: none; min-width: 84px; height: 40px; padding: 0 18px; text-align: center;
+    border: 2px solid var(--ink); border-bottom: 0; border-radius: 8px 8px 0 0;
+    background: color-mix(in srgb, var(--paper) 50%, var(--table)); transition: height .1s;
+  }
+  .tab:hover { height: 43px; }
+  .tab[aria-selected="true"] { height: 48px; margin-bottom: -2px; background: var(--paper); }
+  .tab[aria-selected="true"]::after { display: none; }
+}
+
+/* ───── Camera back ───── */
+body[data-state="shoot"] .shoot { gap: 14px; }
+.cam {
+  width: min(100%, calc((100dvh - 356px) * 1.5 + 40px)); display: grid; gap: 12px; padding: 12px 20px 16px;
+  border-radius: 22px; color: #F1EFE8;
+  background: #1A1A18 radial-gradient(circle at 1px 1px, rgba(255,255,255,.07) 0 .7px, transparent 1px) 0 0 / 5px 5px;
+  box-shadow: inset 0 0 0 2px #000, inset 0 3px 0 2px rgba(255,255,255,.08), 0 5px 0 #000, 0 36px 40px -26px rgba(0,0,0,.6);
+}
+:root[data-theme="dark"] .cam { box-shadow: inset 0 0 0 2px #3B3B37, 0 5px 0 #000, 0 36px 40px -26px #000; }
+body[data-fmt="120"] .cam { width: min(100%, calc(100dvh - 356px + 40px)); }
+.cam-top { display: flex; align-items: center; justify-content: space-between; gap: 12px; height: 38px; }
+/* The film box end flap, torn off and slipped into the memo holder on the back */
+.memo {
+  min-width: 0; height: 28px; padding: 0 12px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  background: var(--sleeve); color: #0E0E0E; border-radius: 2px; box-shadow: 0 0 0 2px #000, 0 0 0 4px #4A4A45;
+  font: 800 13px/28px var(--f-text); font-stretch: 78%; letter-spacing: .05em;
+}
+/* Mechanical frame counter window */
+.counter {
+  position: static; flex: none; display: flex; align-items: baseline; gap: 2px; height: 32px; padding: 0 10px; overflow: hidden;
+  background: #F4F1E6; color: #0E0E0E; border-radius: 16px; box-shadow: inset 0 4px 0 rgba(0,0,0,.2), 0 0 0 2px #000, 0 0 0 4px #4A4A45;
+  font: 800 13px/36px var(--f-text); font-variant-numeric: tabular-nums;
+}
+.counter b { display: block; font-size: 21px; font-weight: 800; }
+.counter i { font-style: normal; opacity: .5; }
+.cam.adv #shn { animation: roll .3s cubic-bezier(.2, .8, .3, 1) .14s backwards; }
+@keyframes roll { from { transform: translateY(-90%); } }
+.finder, body[data-fmt="120"] .finder { width: 100%; border-radius: 8px; background: #0A0A0A; box-shadow: 0 0 0 3px #000, 0 0 0 5px #4A4A45; }
+body[data-cam="off"] .finder { background: #0A0A0A linear-gradient(118deg, rgba(255,255,255,.05) 0 34%, transparent 34% 40%, rgba(255,255,255,.03) 40% 46%, transparent 46%); }
+/* Bright frame lines */
+.brite { position: absolute; inset: 7% 6%; border: 2px solid rgba(255,255,255,.82); border-radius: 12px; pointer-events: none;
+  -webkit-mask: linear-gradient(#000, #000) 50% 0 / 30% 100% no-repeat, linear-gradient(#000, #000) 0 50% / 100% 30% no-repeat, conic-gradient(#000 0 0);
+  -webkit-mask-composite: xor; mask-composite: exclude;
+}
+.brite { -webkit-mask: none; mask: none; }
+.brite::after { content: ""; position: absolute; left: 50%; top: 50%; width: 22px; height: 22px; margin: -11px; border: 2px solid rgba(255,255,255,.6); border-radius: 50%; }
+body[data-cam="off"] .brite { opacity: .4; }
+body[data-cam="off"] .brite::after { display: none; }
+.cam-bot { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; }
+/* Film advance wheel */
+.wheel { justify-self: start; width: 68px; height: 24px; border-radius: 5px; box-shadow: 0 0 0 2px #000, inset 0 5px 0 rgba(255,255,255,.1), inset 0 -5px 0 rgba(0,0,0,.4);
+  background: repeating-linear-gradient(90deg, #3A3A36 0 3px, #111 3px 6px); }
+.cam.adv .wheel { animation: knurl .42s cubic-bezier(.3, .6, .3, 1) .1s; }
+@keyframes knurl { to { background-position: 36px 0; } }
+.shutter {
+  width: 72px; height: 72px; border: 0; border-radius: 50%; position: relative;
+  background: radial-gradient(circle, var(--sleeve) 0 22px, #0E0E0E 22.6px 25px, #E2DFD3 25.6px 32px, #000 32.6px);
+  box-shadow: 0 4px 0 #000; transition: transform .06s, box-shadow .06s;
+}
+.shutter::after { content: ""; position: absolute; inset: 17px; border-radius: 50%; border: 3px solid transparent; border-top-color: rgba(255,255,255,.55); transform: rotate(-35deg); }
+.shutter:active:not(:disabled) { transform: translateY(3px); box-shadow: 0 1px 0 #000; background: radial-gradient(circle, var(--sleeve) 0 20px, #0E0E0E 20.6px 25px, #E2DFD3 25.6px 32px, #000 32.6px); }
+/* Develop and scan: a photo lab pick-up tag */
+.cam .btn { justify-self: end; height: 44px; padding: 0 16px 0 32px; position: relative; background: #F4F1E6; color: #0E0E0E; --lip: #77756C; border-radius: 4px 10px 10px 4px; }
+.cam .btn::before { content: ""; position: absolute; left: 11px; top: 50%; width: 10px; height: 10px; margin-top: -5px; border-radius: 50%; background: #1A1A18; box-shadow: inset 0 2px 0 rgba(0,0,0,.6); }
+@media (max-width: 999px) {
+  .cam, body[data-fmt="120"] .cam { width: 100%; padding: 10px 14px 14px; border-radius: 18px; }
+  body[data-state="shoot"] .table { padding: 12px 12px 16px; }
+}
+
+/* ───── New roll: film boxes on a shelf. White boxes show a stripe of colour; the one picked up is fully coloured ───── */
+#nrf button { text-align: left; padding: 0 6px 0 16px; background: linear-gradient(90deg, var(--tile) 0 9px, #0E0E0E 9px 11px, transparent 11px); }
+#nrf button[aria-checked="true"] { background: linear-gradient(90deg, rgba(0,0,0,.22) 0 9px, #0E0E0E 9px 11px, transparent 11px) var(--tile); color: #0E0E0E; }
+
+
+/* ═════════════ Digital: two kinds of roll ═════════════
+   An import roll is a stack of prints: its canister is white and unbranded. A shot roll is a box of film: its canister takes the film's colour.
+   The film box (.fbox) is the identity of a shot roll: in the dialog while loading, and on the film tab after developing. */
+body[data-kind="digital"]:not([data-roll="shoot"]) .can { background-color: #F4F1E6; }
+body[data-roll="shoot"] .frame-add, body[data-state="empty"][data-kind="digital"] .frame-add { display: none; }
+
+/* Empty table: two objects, each a door */
+.doors { display: flex; gap: 28px; justify-content: center; margin: 4px 0 20px; }
+.door {
+  width: 216px; padding: 18px 12px 16px; display: grid; justify-items: center; gap: 10px;
+  background: var(--paper); border: 2px solid var(--ink); border-bottom-width: 6px; border-radius: 6px;
+}
+.door:active { transform: translateY(4px); border-bottom-width: 2px; margin-bottom: 4px; }
+.door-art { width: 160px; max-width: 100%; height: auto; aspect-ratio: 4 / 3; filter: drop-shadow(3px 4px 0 rgba(0,0,0,.2)); transition: transform .18s cubic-bezier(.3, 1.5, .6, 1); }
+.door:hover .door-art { transform: translateY(-5px) rotate(-2deg); }
+.door b { font: 400 26px/30px var(--f-display); letter-spacing: .06em; }
+:root[data-theme="dark"] .door-art { filter: drop-shadow(0 0 .6px #F1EFE8) drop-shadow(0 0 .6px #F1EFE8) drop-shadow(3px 4px 0 #000); }
+
+/* Film box */
+.fbox {
+  --c: #FFC800; display: grid; grid-template-columns: minmax(0, 1fr) 84px; height: 96px; overflow: hidden;
+  color: #0E0E0E; background: var(--c); border: 2px solid #0E0E0E; border-radius: 4px;
+  box-shadow: 4px 5px 0 rgba(0,0,0,.22); transition: background-color .18s linear;
+}
+:root[data-theme="dark"] .fbox { box-shadow: 0 0 0 1px #3B3B37, 4px 5px 0 #000; }
+.fbox-main {
+  position: relative; min-width: 0; padding: 13px 14px 10px; display: flex; flex-direction: column; justify-content: space-between; text-align: left;
+  background: linear-gradient(180deg, rgba(255,255,255,.3) 0 3px, transparent 3px);
+}
+.fbox-main b { font: 800 30px/30px var(--f-text); font-stretch: 75%; letter-spacing: .01em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.fbox-main span { display: flex; gap: 8px; font: 700 12px/16px var(--f-text); }
+.fbox i { font-style: normal; }
+.fbox-main span i + i { padding-left: 8px; border-left: 2px solid currentColor; }
+.fbox-main .icon { position: absolute; right: 10px; bottom: 9px; width: 18px; height: 18px; }
+.fbox-side { display: grid; place-content: center; justify-items: center; background: #0E0E0E; color: var(--c); font: 800 11px/12px var(--f-text); letter-spacing: .1em; transition: color .18s linear; }
+.fbox-side b { font: 800 40px/38px var(--f-text); font-stretch: 75%; letter-spacing: 0; font-variant-numeric: tabular-nums; }
+.lockbox { display: none; }
+body[data-locked="1"] .lockbox { display: block; }
+
+/* Loading a roll */
+.dlg[data-k="shoot"] { width: min(460px, calc(100vw - 24px)); }
+.dlg[data-k="shoot"] #nrf { max-height: max(96px, min(44vh, calc(100dvh - 500px))); }
+.dlg .seg button { font-variant-numeric: tabular-nums; }
+
+/* Roll shelf */
+.pop { min-width: 248px; padding: 6px; }
+.pop button { gap: 10px; height: 46px; padding: 0 10px 0 12px; }
+.pop button::before { display: none; }
+.pop button[aria-checked="true"] { background: var(--ink); color: var(--paper); }
+.pop button span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 700; font-stretch: 85%; }
+.pop button em { font: 700 11px/15px var(--f-text); font-style: normal; padding: 0 4px; border: 1.5px solid currentColor; border-radius: 3px; }
+.pop button b { min-width: 40px; text-align: right; font: 600 12px/16px var(--f-text); font-variant-numeric: tabular-nums; opacity: .68; }
+.pop button b.live { opacity: 1; }
+.pop button b.live::before { content: ""; display: inline-block; width: 7px; height: 7px; margin-right: 5px; border-radius: 50%; background: #D92B0F; }
+.pop .new { margin-top: 0; border-top: 0; border-radius: 2px; }
+.pop :not(.new) + .new { margin-top: 6px; }
+.pop :not(.new) + .new::after { content: ""; position: absolute; left: 6px; right: 6px; margin-top: -52px; height: 1px; background: var(--rule); }
+.rm-ico { position: relative; flex: none; width: 22px; height: 16px; margin: 0 5px 0 1px; border: 1.5px solid currentColor; }
+.rm-ico.cn { border-radius: 3px; background: linear-gradient(90deg, #C9C6BA 0 3px, transparent 3px calc(100% - 3px), #C9C6BA calc(100% - 3px)) var(--c); }
+.rm-ico.cn::after { content: ""; position: absolute; right: -5.5px; top: 2px; width: 4px; height: 9px; background: currentColor; }
+.rm-ico.pr { width: 20px; background: var(--c); transform: translate(-1px, 2px); box-shadow: 3px -3px 0 -1.5px var(--c), 3px -3px 0 0 currentColor; }
+.rm-ico.add { background: none; border-style: dashed; box-shadow: none; }
+.rm-ico.add::before { content: ""; position: absolute; inset: 0; background: linear-gradient(currentColor, currentColor) center / 8px 1.5px no-repeat, linear-gradient(currentColor, currentColor) center / 1.5px 8px no-repeat; }
+
+/* Camera back: shooting, full and waiting to be developed, developing */
+.memo { display: flex; align-items: center; gap: 8px; padding: 0 6px 0 12px; }
+.memo b { min-width: 0; overflow: hidden; text-overflow: ellipsis; font-weight: 800; }
+.memo i { flex: none; font-style: normal; height: 18px; padding: 0 5px; border-radius: 2px; background: #0E0E0E; color: var(--sleeve); font-size: 11px; line-height: 18px; letter-spacing: .04em; }
+.tank { display: none; }
+body[data-shot="dev"] .tank {
+  position: absolute; inset: 0; margin: 0; display: grid; place-items: center; color: #F4F1E6;
+  font: 400 34px/1 var(--f-display); letter-spacing: .08em; font-variant-numeric: tabular-nums;
+  background: #150806 radial-gradient(ellipse at 50% 60%, rgba(217,43,15,.38), transparent 70%);
+}
+body[data-shot="dev"] .nocam, body[data-shot="dev"] .brite, body[data-shot="dev"] .finder video { display: none; }
+body[data-shot="ready"] .finder video, body[data-shot="ready"] .brite, body[data-shot="ready"] .nocam { opacity: .25; }
+body[data-shot="ready"] .counter { background: var(--sleeve); }
+body[data-shot="ready"] .cam .btn { background: var(--sleeve); animation: due 1s ease-in-out infinite alternate; }
+@keyframes due { to { box-shadow: 0 var(--key) 0 var(--lip), 0 0 0 5px color-mix(in srgb, var(--sleeve) 45%, transparent); } }
+
+@media (max-width: 999px) {
+  .doors { gap: 12px; width: 100%; }
+  .door { flex: 1; min-width: 0; width: auto; padding: 14px 8px 12px; }
+  .door b { font-size: 22px; }
+  .fbox { height: 88px; grid-template-columns: minmax(0, 1fr) 72px; }
+  .fbox-main b { font-size: 26px; }
+  .dlg { padding: 16px; }
+}
+
+/* Keyboard focus: hard-edged shadows must not hide the focus ring */
+:focus-visible { box-shadow: 0 0 0 5px var(--ink) !important; }
+.range:focus-visible, .field input:focus-visible { box-shadow: none !important; }
+.band .seg-kind button:focus-visible { border-radius: 3px; }
+
+/*SKEUO-END*/
+</style>
+</head>
+<body data-kind="digital" data-tab="look" data-border="film" data-state="empty">
+
+<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="i-save" viewBox="0 0 24 24"><path d="M12 4v11M7 11l5 5 5-5M5 20h14"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 0 1 9.5 4a8 8 0 1 0 10.500 10.500z"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2.500v2.500M12 19v2.500M2.500 12H5M19 12h2.500M5.300 5.300l1.800 1.800M16.900 16.900l1.800 1.800M5.300 18.700l1.800-1.800M16.900 7.100l1.800-1.800"/></symbol>
+  <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="i-rotate" viewBox="0 0 24 24"><rect x="3" y="10" width="11" height="11" rx="1"/><path d="M9 5h6a4 4 0 0 1 4 4v4"/><path d="M16.5 10.5 19 13l2.5-2.5"/></symbol>
+  <symbol id="i-mirror" viewBox="0 0 24 24"><path d="M12 3v18" stroke-dasharray="2 3"/><path d="M8.5 7 3.5 17h5z"/><path d="M15.5 7l5 10h-5z" fill="currentColor"/></symbol>
+  <symbol id="i-whole" viewBox="0 0 24 24"><path d="M3 8V4h4M17 4h4v4M21 16v4h-4M7 20H3v-4"/><rect x="8" y="8.5" width="8" height="7"/></symbol>
+  <symbol id="i-compare" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M12 5h8v14h-8z" fill="currentColor"/><path d="M12 2.5v19"/></symbol>
+  <symbol id="i-undo" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5"/><path d="M4 4v5h5"/></symbol>
+  <symbol id="i-trash" viewBox="0 0 24 24"><path d="M4 7h16M10 7V4h4v3M6.5 7l1 13h9l1-13M10 11v5M14 11v5"/></symbol>
+  <symbol id="i-dropper" viewBox="0 0 24 24"><path d="M13 7l4 4M11.5 8.5l4 4L8 20H4v-4z"/><path d="M14 6l1.8-1.8a2.5 2.5 0 0 1 3.6 0l.4.4a2.5 2.5 0 0 1 0 3.6L18 10"/></symbol>
+  <symbol id="i-play" viewBox="0 0 24 24"><path d="M8 5.5v13l11-6.5z"/></symbol>
+  <symbol id="i-pause" viewBox="0 0 24 24"><path d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></symbol>
+  <symbol id="i-film" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="14" rx="1"/><path d="M10 9.5v5l4.5-2.5z" fill="currentColor"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.4" fill="currentColor"/><circle cx="12" cy="12" r="1.4" fill="currentColor"/><circle cx="19" cy="12" r="1.4" fill="currentColor"/></symbol>
+  <symbol id="i-cam" viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.5"/><path d="M3 3l18 18"/></symbol>
+  <symbol id="i-lock" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="9" rx="1.500"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/></symbol>
+  <symbol id="i-swap" viewBox="0 0 24 24"><path d="M4 8h14M14 4l4 4-4 4M20 16H6M10 12l-4 4 4 4"/></symbol>
+</svg>
+
+<header class="band">
+  <div class="band-left">
+    <h1 class="wordmark">暗盒</h1>
+    <div class="seg seg-kind" role="radiogroup" aria-label="工作区" id="kind">
+      <button type="button" role="radio" aria-checked="true" data-v="digital">数码</button>
+      <button type="button" role="radio" aria-checked="false" data-v="negative">负片</button>
+    </div>
+  </div>
+  <div class="band-actions">
+    <p class="boxmark" aria-hidden="true"><i class="reg"></i><b id="bm1"></b><span id="bm2"></span></p>
+    <button class="theme" type="button" id="theme" aria-label="深色模式" aria-pressed="false" title="深色模式">
+      <svg class="icon i-moon"><use href="#i-moon"/></svg><svg class="icon i-sun"><use href="#i-sun"/></svg>
+    </button>
+    <button class="btn" type="button" id="sj-top" aria-label="保存成片">
+      <svg class="icon"><use href="#i-save"/></svg><span>保存成片</span>
+    </button>
+  </div>
+</header>
+
+<div class="app">
+
+  <nav class="strip" aria-label="已打开的图片" id="thumbs">
+    <button class="rollbtn" type="button" id="rollbtn" aria-haspopup="menu" aria-expanded="false" aria-label="当前这一卷"><span class="can"><span id="rolln"></span></span></button>
+    <button class="frame-add" type="button" id="addb" aria-label="添加图片" title="添加图片"><svg class="icon"><use href="#i-plus"/></svg></button>
+  </nav>
+
+  <main class="table">
+    <div class="table-top work">
+      <div class="tools" role="toolbar" aria-label="这张图片">
+        <button class="tool" type="button" id="rot" aria-label="旋转 90°" data-tip="旋转 90°"><svg class="icon"><use href="#i-rotate"/></svg></button>
+        <button class="tool only-neg cmp" type="button" aria-label="按住看负片" data-tip="按住看负片"><svg class="icon"><use href="#i-compare"/></svg></button>
+        <button class="tool only-dig cmp" type="button" aria-label="按住看原片" data-tip="按住看原片"><svg class="icon"><use href="#i-compare"/></svg></button>
+        <details class="more" id="more">
+          <summary class="tool" aria-label="更多" data-tip="更多"><svg class="icon"><use href="#i-more"/></svg></summary>
+          <div class="menu" role="menu">
+            <button type="button" role="menuitem" id="flip"><svg class="icon"><use href="#i-mirror"/></svg>镜像</button>
+            <button type="button" role="menuitem" id="crop" class="only-neg" aria-pressed="false"><svg class="icon"><use href="#i-whole"/></svg>显示整张翻拍</button>
+            <button type="button" role="menuitem" id="reset"><svg class="icon"><use href="#i-undo"/></svg>全部复原</button>
+            <button type="button" role="menuitem" id="retype"><svg class="icon"><use href="#i-swap"/></svg><span id="retl">移到数码</span></button>
+            <button type="button" role="menuitem" id="rm"><svg class="icon"><use href="#i-trash"/></svg>移除这张</button>
+          </div>
+        </details>
+      </div>
+    </div>
+
+    <div class="print work" id="stage">
+      <canvas id="cv" width="10" height="10" aria-label="当前画面，点一下播放或暂停"></canvas>
+    </div>
+
+    <div class="line work">
+      <button class="play" type="button" id="play" aria-pressed="false" aria-label="播放显影过程">
+        <svg class="icon i-play"><use href="#i-play"/></svg>
+        <svg class="icon i-pause"><use href="#i-pause"/></svg>
+      </button>
+      <div class="rail" id="rail">
+        <div class="rail-track" aria-hidden="true">
+          <i class="played"></i>
+          <i class="stop-dot" style="left:0%;   --c: var(--dot-latent)"></i>
+          <i class="stop-dot" style="left:20%;  --c: var(--dot-develop)"></i>
+          <i class="stop-dot" style="left:40%;  --c: var(--dot-fix)"></i>
+          <i class="stop-dot" style="left:60%;  --c: var(--dot-mask)"></i>
+          <i class="stop-dot" style="left:80%;  --c: var(--dot-invert)"></i>
+          <i class="stop-dot" style="left:100%; --c: var(--sleeve)"></i>
+        </div>
+        <input class="range" type="range" id="t" min="0" max="1000" value="1000" aria-label="显影进度">
+        <div class="stage-names" id="steps">
+          <button type="button">潜影</button><button type="button">显影</button><button type="button">漂定</button><button type="button">去色罩</button><button type="button">反转</button><button type="button">成片</button>
+        </div>
+      </div>
+    </div>
+
+    <p class="status work" role="status" id="status" data-tone="busy">
+      <i class="status-dot"></i><span class="status-text" id="msg">正在载入示例</span>
+    </p>
+
+    <div class="shoot">
+      <div class="cam" id="cam">
+        <div class="cam-top">
+          <span class="memo"><b id="shfilm"></b><i id="shfmt"></i></span>
+          <span class="counter"><b id="shn">00</b><i>/</i><span id="shc">36</span></span>
+        </div>
+        <div class="finder" id="finder">
+          <video id="vf" playsinline muted></video>
+          <div class="nocam" aria-hidden="true"><svg class="icon" style="width:48px;height:48px"><use href="#i-cam"/></svg></div>
+          <i class="brite" aria-hidden="true"></i>
+          <p class="tank" id="shmsg" role="status"></p>
+        </div>
+        <div class="cam-bot">
+          <i class="wheel" aria-hidden="true"></i>
+          <button class="shutter" type="button" id="shut" aria-label="快门"></button>
+          <button class="btn" type="button" id="dev">冲扫</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="empty">
+      <h2 class="only-neg">放几张底片</h2>
+      <p class="only-neg">拖进来，或者直接粘贴</p>
+      <div class="empty-acts only-neg"><button class="btn" type="button" id="pickb">选图片</button></div>
+      <div class="doors only-dig">
+        <button class="door" type="button" id="pickd">
+          <svg class="door-art" viewBox="0 0 160 120" aria-hidden="true">
+            <g transform="rotate(-9 62 62)"><rect x="24" y="26" width="76" height="62" fill="#fff" stroke="#0E0E0E" stroke-width="2.5"/><rect x="31" y="33" width="62" height="42" fill="#2ED3C6"/><path d="M31 75l18-20 14 12 12-9 18 17z" fill="#0E0E0E"/></g>
+            <g transform="rotate(7 100 60)"><rect x="60" y="22" width="76" height="62" fill="#fff" stroke="#0E0E0E" stroke-width="2.5"/><rect x="67" y="29" width="62" height="42" fill="#FF5A36"/><circle cx="111" cy="44" r="8" fill="#FFC800"/><path d="M67 71l20-17 16 10 26-6v13z" fill="#0E0E0E"/></g>
+            <g><rect x="42" y="44" width="76" height="62" fill="#fff" stroke="#0E0E0E" stroke-width="2.5"/><rect x="49" y="51" width="62" height="42" fill="#C6ABFF"/><circle cx="66" cy="65" r="6" fill="#fff"/><path d="M49 93l22-16 12 8 14-12 14 12v8z" fill="#0E0E0E"/></g>
+          </svg>
+          <b>导入照片</b>
+        </button>
+        <button class="door" type="button" id="shootb">
+          <svg class="door-art" viewBox="0 0 160 120" aria-hidden="true">
+            <g transform="rotate(-6 60 66)"><rect x="18" y="30" width="84" height="66" rx="2" fill="#FFC800" stroke="#0E0E0E" stroke-width="2.5"/><rect x="74" y="30" width="28" height="66" fill="#0E0E0E"/><text x="88" y="70" text-anchor="middle" font-family="Bricolage Grotesque,sans-serif" font-weight="800" font-size="19" fill="#FFC800">36</text><rect x="26" y="40" width="38" height="7" fill="#0E0E0E"/><rect x="26" y="52" width="24" height="5" fill="#0E0E0E" opacity=".55"/><rect x="18" y="82" width="56" height="14" fill="#FF5A36"/><path d="M18 82h56" stroke="#0E0E0E" stroke-width="2.5"/></g>
+            <g transform="rotate(8 118 70)"><rect x="100" y="34" width="12" height="60" fill="#0E0E0E"/><rect x="106" y="30" width="40" height="68" rx="5" fill="#FFC800" stroke="#0E0E0E" stroke-width="2.5"/><rect x="106" y="30" width="40" height="9" rx="4" fill="#C9C6BA" stroke="#0E0E0E" stroke-width="2.5"/><rect x="106" y="89" width="40" height="9" rx="4" fill="#C9C6BA" stroke="#0E0E0E" stroke-width="2.5"/><rect x="119" y="22" width="14" height="9" fill="#0E0E0E"/><rect x="114" y="50" width="24" height="5" fill="#0E0E0E"/><rect x="114" y="60" width="16" height="4" fill="#0E0E0E" opacity=".55"/></g>
+          </svg>
+          <b>拍一卷</b>
+        </button>
+      </div>
+      <p class="fine">图片只在本机处理，不会上传。</p>
+    </div>
+  </main>
+
+  <aside class="paper">
+    <div class="tabs" role="tablist" id="tabs">
+      <button class="tab" type="button" role="tab" aria-selected="true" data-tab="look"><span class="only-neg">调色</span><span class="only-dig">胶片</span></button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="border">片边</button>
+      <button class="tab" type="button" role="tab" aria-selected="false" data-tab="export">导出</button>
+    </div>
+
+    <section class="pane pane-look only-dig" role="tabpanel" aria-label="胶片">
+      <div class="lockbox" id="lockbox"></div>
+      <div class="films" role="radiogroup" aria-label="胶片" id="films"></div>
+      <hr class="sep">
+      <div class="stack">
+        <div class="row paper-row">
+          <span class="label" id="l-paper">相纸</span>
+          <div class="chips c4" role="radiogroup" aria-labelledby="l-paper" id="spaper"></div>
+        </div>
+        <div class="slider" data-default="0.5" data-format="ev">
+          <label for="sev">曝光</label><output for="sev">+0.5</output>
+          <button class="undo" type="button" aria-label="复原曝光" hidden><svg class="icon"><use href="#i-undo"/></svg></button>
+          <div class="groove"><i class="fill"></i><i class="tick"></i><input class="range" type="range" id="sev" min="-2" max="1.5" step="0.1" value="0.5"></div>
+        </div>
+      </div>
+      <hr class="sep">
+      <p class="fine">胶片模拟由 <a href="https://github.com/andreavolpato/spektrafilm" target="_blank" rel="noopener">spektrafilm</a> 驱动，胶片数据以 CC BY-SA 4.0 授权</p>
+    </section>
+
+    <section class="pane pane-look only-neg" role="tabpanel" aria-label="调色">
+      <div class="own-off">
+        <div class="wall adj-wall" role="radiogroup" aria-label="调整项" id="adjk"></div>
+        <div class="tray" id="tray" hidden>
+          <div id="sl" class="adj-one"></div>
+          <div class="cal" id="cal" hidden>
+            <div class="pair">
+              <button class="btn-line" type="button" id="pbase" aria-pressed="false"><svg class="icon"><use href="#i-dropper"/></svg>片基<i class="swatch" id="swb"></i></button>
+              <button class="btn-line" type="button" id="pgray" aria-pressed="false"><svg class="icon"><use href="#i-dropper"/></svg>中性灰<i class="swatch" id="swg"></i></button>
+            </div>
+            <button class="btn-line" type="button" id="solo" aria-pressed="false">这张单独校色</button>
+          </div>
+        </div>
+      </div>
+      <hr class="sep own-off">
+      <button class="btn-line btn-dashed own-off" type="button" id="own-add"><svg class="icon"><use href="#i-plus"/></svg>用我的成片</button>
+      <div class="own-card own-on">
+        <img id="ownimg" alt="">
+        <div>
+          <h3>我的成片</h3>
+          <div class="own-actions">
+            <button class="btn-line" type="button" id="refc" aria-pressed="true">去白边</button>
+            <button class="btn-line" type="button" id="refs">对调</button>
+            <button class="btn-line" type="button" id="refx">移除</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="pane pane-border" role="tabpanel" aria-label="片边">
+      <p class="own-on" style="margin:0">用了自己的成片，这张不加片边</p>
+      <div class="stack own-off">
+        <div class="seg" role="radiogroup" aria-label="片边" id="bon">
+          <button type="button" role="radio" aria-checked="false" data-v="none"><svg class="pict" viewBox="0 0 18 14" aria-hidden="true"><rect x="1" y="1" width="16" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-dasharray="2 2"/></svg>无边</button>
+          <button type="button" role="radio" aria-checked="false" data-v="thin"><svg class="pict" viewBox="0 0 18 14" aria-hidden="true"><rect x="1.5" y="1.5" width="15" height="11" fill="none" stroke="currentColor" stroke-width="3"/></svg>细黑边</button>
+          <button type="button" role="radio" aria-checked="true" data-v="full"><svg class="pict" viewBox="0 0 18 14" aria-hidden="true"><rect width="18" height="14" fill="currentColor"/><rect x="3" y="4" width="12" height="6" fill="var(--paper)"/><path d="M2 2h2M6 2h2M10 2h2M14 2h2M2 12h2M6 12h2M10 12h2M14 12h2" stroke="var(--paper)" stroke-width="1.2"/></svg>胶片片边</button>
+        </div>
+        <div class="slider border-any" data-default="80" data-format="plain">
+          <label for="bw">宽度</label><output for="bw">80</output>
+          <button class="undo" type="button" aria-label="复原宽度" hidden><svg class="icon"><use href="#i-undo"/></svg></button>
+          <div class="groove"><i class="fill"></i><i class="tick"></i><input class="range" type="range" id="bw" min="0" max="100" value="80"></div>
+        </div>
+        <details class="fold film-only"><summary>更多</summary><div class="stack">
+        <div class="row">
+          <span class="label" id="l-format">画幅</span>
+          <div class="seg" role="radiogroup" aria-labelledby="l-format" id="bf">
+            <button type="button" role="radio" aria-checked="true" data-v="auto">自动</button>
+            <button type="button" role="radio" aria-checked="false" data-v="135">135</button>
+            <button type="button" role="radio" aria-checked="false" data-v="120">120</button>
+          </div>
+        </div>
+        <div class="row">
+          <span class="label" id="l-face">字体</span>
+          <div class="seg" role="radiogroup" aria-labelledby="l-face" id="bfont">
+            <button type="button" role="radio" aria-checked="true" data-v="pix">点阵字</button>
+            <button type="button" role="radio" aria-checked="false" class="widefont" data-v="wide">宽体字</button>
+          </div>
+        </div>
+        <div class="row">
+          <label class="label" for="bl">片边字</label>
+          <div class="field">
+            <input type="text" id="bl" maxlength="24" autocomplete="off" spellcheck="false">
+            <span class="count" id="blc">0/24</span>
+          </div>
+        </div>
+        </div></details>
+      </div>
+    </section>
+
+    <section class="pane pane-export" role="tabpanel" aria-label="导出">
+      <div class="seg" role="radiogroup" aria-label="导出什么" id="xk">
+        <button type="button" role="radio" aria-checked="true" data-v="jpg">成片</button>
+        <button type="button" role="radio" aria-checked="false" data-v="vid">视频</button>
+      </div>
+      <div class="stack x-jpg">
+        <div class="row">
+          <span class="label" id="l-jsize">尺寸</span>
+          <div class="seg" role="radiogroup" aria-labelledby="l-jsize" id="jres">
+            <button type="button" role="radio" aria-checked="true" data-v="4096">原图</button>
+            <button type="button" role="radio" aria-checked="false" data-v="2880">2880</button>
+            <button type="button" role="radio" aria-checked="false" data-v="2160">2160</button>
+            <button type="button" role="radio" aria-checked="false" data-v="1440">1440</button>
+          </div>
+        </div>
+        <button class="btn btn-wide" type="button" id="sj"><svg class="icon"><use href="#i-save"/></svg>保存成片<span class="meta" id="sjm">JPG</span></button>
+      </div>
+      <div class="stack x-vid">
+        <div class="row">
+          <span class="label" id="l-dur">时长</span>
+          <div class="seg" role="radiogroup" aria-labelledby="l-dur" id="dur">
+            <button type="button" role="radio" aria-checked="true" data-v="3">3 秒</button>
+            <button type="button" role="radio" aria-checked="false" data-v="6">6 秒</button>
+          </div>
+        </div>
+        <div class="row">
+          <span class="label" id="l-size">尺寸</span>
+          <div class="seg" role="radiogroup" aria-labelledby="l-size" id="vres">
+            <button type="button" role="radio" aria-checked="true" data-v="4096">原图</button>
+            <button type="button" role="radio" aria-checked="false" data-v="2880">2880</button>
+            <button type="button" role="radio" aria-checked="false" data-v="2160">2160</button>
+            <button type="button" role="radio" aria-checked="false" data-v="1440">1440</button>
+          </div>
+        </div>
+        <details class="fold"><summary>更多</summary><div class="stack">
+        <div class="row">
+          <span class="label" id="l-rev">反转</span>
+          <div class="seg" role="radiogroup" aria-labelledby="l-rev" id="iv">
+            <button type="button" role="radio" aria-checked="true" data-v="0">印相</button>
+            <button type="button" role="radio" aria-checked="false" data-v="1">溶解</button>
+          </div>
+        </div>
+        <div class="row">
+          <span class="label" id="l-open">开场</span>
+          <div class="seg" role="radiogroup" aria-labelledby="l-open" id="cov">
+            <button type="button" role="radio" aria-checked="true" data-v="0" title="从潜影开始">潜影</button>
+            <button type="button" role="radio" aria-checked="false" data-v="1" title="从负片开始">负片</button>
+          </div>
+        </div>
+        </div></details>
+        <button class="btn btn-wide export-idle" type="button" id="sv"><svg class="icon"><use href="#i-film"/></svg>保存视频</button>
+        <div class="export-running stack">
+          <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" aria-label="正在保存" id="prog">
+            <div class="bar"><i id="bar"></i></div><b id="pct">0%</b>
+          </div>
+          <button class="btn-line" type="button" id="cancel" style="width:100%">取消</button>
+        </div>
+      </div>
+      <p class="result export-done" role="status" id="xmsg"></p>
+      <hr class="sep">
+      <p class="fine">图片只在本机处理，不会上传。</p>
+    </section>
+  </aside>
+</div>
+
+<div class="veil" aria-hidden="true"><strong>松手</strong></div>
+<div class="menu pop" id="rollmenu" role="menu" hidden></div>
+<dialog id="nr" class="dlg" aria-label="新卷"><div class="stack">
+  <div class="seg" role="radiogroup" aria-label="胶卷" id="nrn">
+    <button type="button" role="radio" aria-checked="true" data-v="gold">Gold 200</button>
+    <button type="button" role="radio" aria-checked="false" data-v="roll">其他胶卷</button>
+  </div>
+  <div class="stack" id="nrs">
+    <div id="nrbox"></div>
+    <div class="chips" role="radiogroup" aria-label="胶卷" id="nrf"></div>
+    <div class="row" id="nrpw"><span class="label" id="l-nrp">相纸</span><div class="chips c4" role="radiogroup" aria-labelledby="l-nrp" id="nrp"></div></div>
+    <div class="row"><span class="label" id="l-nrfmt">画幅</span>
+      <div class="seg" role="radiogroup" aria-labelledby="l-nrfmt" id="nrfmt">
+        <button type="button" role="radio" aria-checked="true" data-v="135">135</button>
+        <button type="button" role="radio" aria-checked="false" data-v="120">120</button>
+      </div></div>
+  </div>
+  <div class="pair"><button class="btn-line" type="button" id="nrx">取消</button><button class="btn" type="button" id="nrgo">开始</button></div>
+</div></dialog>
+<input id="shf" type="file" accept="image/*" capture="environment" hidden>
+<input id="file" type="file" accept="image/*" multiple hidden>
+<input id="reff" type="file" accept="image/*" hidden>
+<script src="engine.js"></script>
+<script>{
+const $=i=>document.getElementById(i),$$=(s,el=document)=>[...el.querySelectorAll(s)],body=document.body,cv=$('cv'),E=NegEngine(cv);
+// Where the six stages sit on the engine timeline; the six stops on the developing line are evenly spaced, mapped piecewise-linearly
+const ST=[['潜影',0],['显影',.3],['漂定',.51],['去色罩',.61],['反转',.8],['成片',1]],NEG=.51;
+const toU=T=>{for(let i=0;i<5;i++)if(T<=ST[i+1][1])return(i+(T-ST[i][1])/(ST[i+1][1]-ST[i][1]))/5;return 1};
+const toT=u=>{const i=Math.min(4,Math.floor(u*5)),k=u*5-i;return ST[i][1]+(ST[i+1][1]-ST[i][1])*k};
+const SL=[['ev','曝光',''],['con','反差',''],['warm','冷暖',' tint tint-wb'],['tint','绿品',' tint tint-gm'],['sat','饱和','']];
+const zero=()=>({ev:0,con:0,warm:0,tint:0,sat:0});
+// Sleeve colour: always yellow for negatives; digital photos follow the chosen film
+const NEGSLEEVE='#FFC800',SLEEVE=id=>/gold|ultramax/.test(id)?'#FFC800':/portra/.test(id)?'#C6ABFF':/ektar|kodachrome/.test(id)?'#FF5A36':/verita/.test(id)?'#FF9EC4':/vision3_(50|250)d/.test(id)?'#2ED3C6':/vision3|ektachrome/.test(id)?'#7FB2FF':'#5FD68B';
+const PSHORT={kodak_portra_endura:'Portra',kodak_supra_endura:'Supra',kodak_ultra_endura:'Ultra',kodak_endura_premier:'Premier',kodak_ektacolor_edge:'Edge',fujifilm_crystal_archive_typeii:'Crystal',kodak_2383:'2383',kodak_2393:'2393'};
+const B={on:'full',fmt:'auto',label:'',inv:0,cov:0,font:'pix',w:{thin:.35,full:.8}};
+let mode='negative';const kindOf=x=>x.sim?'digital':'negative';
+// Rolls: negative roll (neg), imported digital roll (sim), shot roll (shoot). Each frame remembers its roll; the strip shows only the current roll
+const rolls=[],cr={negative:null,digital:null},modeOf=r=>r.kind==='neg'?'negative':'digital',roll=()=>cr[mode];let rid=0;
+function newRoll(kind,o){const n=rolls.filter(r=>r.kind===kind).length+1,r={id:++rid,kind,stock:'roll',name:kind==='neg'?'第 '+n+' 卷':'导入 '+n,shots:[],state:'done',...o};rolls.push(r);cr[modeOf(r)]=r;return r}
+function rollFor(kind){const c=cr[kind==='neg'?'negative':'digital'],r=c&&c.kind===kind?c:[...rolls].reverse().find(r=>r.kind===kind)||newRoll(kind);cr[modeOf(r)]=r;return r}
+const nOf=q=>F.filter(x=>x.roll===q.id).length;let loads=0,newImp=false;
+// No empty rolls: on leaving a roll, rolls in the same workspace with no frames and no shots are removed
+function prune(keep){if(loads)return;for(let i=rolls.length-1;i>=0;i--){const q=rolls[i];if(q!==keep&&modeOf(q)===mode&&!q.shots.length&&q.state!=='developing'&&!nOf(q)){rolls.splice(i,1);if(cr[mode]===q)cr[mode]=null}}}
+const inRoll=x=>!!roll()&&x.roll===roll().id,num=()=>F.slice(0,cur+1).filter(inRoll).length;
+let F=[],cur=0,T=1,playing=0,pick='',busy=false,full=false,hold=false,tab='look',DUR=3,VRES=4096,JRES=4096,cancelled=false;
+// Film simulation: LM is luts/luts.json (films and papers); SIM remembers the last film and paper, reused for newly added photos
+let LM=null;const SIM={film:'kodak_portra_400',paper:'kodak_portra_endura'},EV0=.5;
+const filmOf=x=>LM.films.find(m=>m.id===x.sim.film);
+async function simLoad(x){const m=filmOf(x),neg=m.type==='neg',key=x.sim.film+'|'+x.sim.paper;
+  const[lp,ln]=await Promise.all([E.lutTex('luts/'+m.id+'__'+(neg?x.sim.paper:'scan')+'.png'),neg?E.lutTex('luts/'+m.id+'__neg.png'):null]);
+  if(key===x.sim.film+'|'+x.sim.paper)Object.assign(x.sim,{lp,ln,base:neg?m.base:null,n:LM.n,gain:LM.gain,label:m.label})}
+
+// ---------- Theme: follows the system until the user picks one, then remembered ----------
+{const root=document.documentElement,btn=$('theme'),mq=matchMedia('(prefers-color-scheme: dark)');let saved=null;try{saved=localStorage.getItem('theme')}catch(_){}
+  const apply=d=>{root.dataset.theme=d?'dark':'light';btn.setAttribute('aria-pressed',d);btn.title=d?'浅色模式':'深色模式';btn.setAttribute('aria-label',btn.title)};
+  apply(saved?saved==='dark':mq.matches);mq.addEventListener('change',e=>{if(!saved)apply(e.matches)});
+  btn.onclick=()=>{saved=root.dataset.theme==='dark'?'light':'dark';try{localStorage.setItem('theme',saved)}catch(_){}apply(saved==='dark')}}
+
+// ---------- Widgets ----------
+const msg=(t,tone)=>{$('status').dataset.tone=tone||'info';$('msg').textContent=t||''};
+// Segmented control: click or arrow keys select; the callback receives data-v
+function seg(id,on){const g=$(id);g.addEventListener('click',e=>{const b=e.target.closest('[role=radio]');if(b&&!b.disabled&&g.contains(b))on(b.dataset.v)});
+  g.addEventListener('keydown',e=>{const d={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(!d)return;e.preventDefault();const r=$$('[role=radio]',g),n=r[(r.indexOf(document.activeElement)+d+r.length)%r.length];n.focus();n.click()})}
+const setSeg=(id,v)=>{for(const b of $$('[role=radio]',$(id)))b.setAttribute('aria-checked',String(b.dataset.v===String(v)))};
+// Slider: paint draws the fill and readout; callback gets (v,false) on input and (v,true) on release or reset
+function paint(inp){const s=inp.closest('.slider'),min=+inp.min,max=+inp.max,def=+s.dataset.default,v=+inp.value,fr=x=>(x-min)/(max-min),fmt=s.dataset.format;
+  s.style.setProperty('--a',Math.min(fr(v),fr(def)));s.style.setProperty('--b',Math.max(fr(v),fr(def)));s.style.setProperty('--d',fr(def));
+  s.querySelector('output').textContent=fmt==='ev'?(v>0?'+':'')+v.toFixed(1):fmt==='int'?(v>0?'+':'')+v:String(v);s.querySelector('.undo').hidden=v===def}
+function slider(id,on){const inp=$(id),s=inp.closest('.slider'),back=()=>{inp.value=s.dataset.default;paint(inp);on(+inp.value,true)};
+  inp.addEventListener('input',()=>{paint(inp);on(+inp.value,false)});inp.addEventListener('change',()=>on(+inp.value,true));inp.addEventListener('dblclick',back);s.querySelector('.undo').onclick=()=>{back();inp.focus()};paint(inp)}
+const setSl=(id,v)=>{$(id).value=v;paint($(id))};
+
+function setTab(t){tab=t==='color'?'look':t==='out'?'export':t;body.dataset.tab=tab;for(const b of $('tabs').children)b.setAttribute('aria-selected',String(b.dataset.tab===tab))}
+$('tabs').onclick=e=>{const b=e.target.closest('.tab');if(b)setTab(b.dataset.tab)};
+const slh=s=>`<div class="slider${s[2]}" data-default="0" data-format="int"><label for="s-${s[0]}">${s[1]}</label><output for="s-${s[0]}">0</output><button class="undo" type="button" aria-label="复原${s[1]}" hidden><svg class="icon"><use href="#i-undo"/></svg></button><div class="groove"><i class="fill"></i><i class="tick"></i><input class="range" type="range" id="s-${s[0]}" min="-100" max="100" value="0"></div></div>`;$('sl').innerHTML=SL.map(slh).join('');$('adjk').innerHTML=[...SL,['cal','校色']].map(s=>`<button class="tile" type="button" role="radio" aria-checked="false" data-v="${s[0]}"><span class="tile-pic"><canvas width="3" height="2"></canvas></span><span class="tile-name"><span>${s[1]}</span><b></b></span></button>`).join('');
+// Adjustment wall: six tiles, each rendered from the current negative showing both extremes. Tapping a tile reveals its slider below (colour calibration reveals the eyedroppers); tapping again closes it. Changed items show their value next to the name
+let adjK='';
+const setAdjK=k=>{adjK=k===adjK?'':k;setSeg('adjk',adjK);for(const[q]of SL)$('s-'+q).closest('.slider').classList.toggle('on',q===adjK);$('cal').hidden=adjK!=='cal';$('tray').hidden=!adjK;
+  if(pick&&adjK!=='cal')setPick(pick);if(adjK)$('adjk').querySelector('[aria-checked=true]').scrollIntoView({block:'nearest',inline:'nearest'})},
+  chg=()=>{const x=f();if(x&&!x.sim)for(const b of $('adjk').children){const k=b.dataset.v,v=k==='cal'?(x.base||x.gray||x.stock==='auto'?1:0):x.adj[k];b.classList.toggle('chg',v!==0);b.querySelector('b').textContent=k==='cal'||!v?'':(v>0?'+':'')+v}};
+// Tiles are drawn on the main canvas and copied off (like the film wall), then the main picture is redrawn. Left half is the negative extreme, right half the positive; calibration shows negative vs. final
+let apKey='',gen=0;const AP={ev:60,con:80,warm:80,tint:80,sat:80};
+function adjPv(){const x=f();if(!x||x.sim||x.ref||busy||!x.sol)return;const key=[cur,x.name,x.rot,x.flip,x.stock,x.base,x.gray,gen,...SL.map(s=>x.adj[s[0]])].join('|');if(key===apKey)return;apKey=key;
+  const a=E.aspect(x,false),W=a>=1.5?Math.round(128*a):192,H=Math.round(W/a),keep=x.adj;E.setOrig(0);
+  for(const b of $('adjk').children){const k=b.dataset.v,c=b.querySelector('canvas'),g=c.getContext('2d');c.width=W;c.height=H;
+    for(const side of[0,1]){x.adj=k==='cal'?keep:{...keep,[k]:side?AP[k]:-AP[k]};E.draw(x,k==='cal'&&!side?NEG:1,W,H,false,null);
+      g.save();if(side){g.beginPath();g.moveTo(W*.5+H*.12,0);g.lineTo(W,0);g.lineTo(W,H);g.lineTo(W*.5-H*.12,H);g.closePath();g.clip()}g.drawImage(cv,0,0);g.restore()}
+    g.strokeStyle='#fff';g.lineWidth=Math.max(2,W/64);g.beginPath();g.moveTo(W*.5+H*.12,0);g.lineTo(W*.5-H*.12,H);g.stroke()}
+  x.adj=keep;draw()}
+
+const f=()=>F[cur];
+const dlabel=x=>x.sim?x.sim.label||'':x.stock==='gold'?'GOLD 200':'C-41';
+const bord=()=>{const x=f();return !x||x.ref||full||pick||B.on==='none'?null:E.border(x,B.on==='thin'?'thin':B.fmt,(B.label.trim()||dlabel(x)).toUpperCase(),num(),B.font,B.w[B.on])};
+function solve(){gen++;const P={};for(const r of rolls)if(r.kind==='neg'){const fr=F.filter(x=>x.roll===r.id&&!x.demo&&!x.sim);P[r.id]=fr.length>1?E.fit(fr.map(x=>x.stat)).s:null}
+  for(const x of F)E.solve(x,x.stock==='roll'&&P[x.roll]&&!x.demo?P[x.roll]:null)}
+function fitBox(){const x=f(),b=$('stage'),a=E.aspect(x,full,bord()),W=b.clientWidth,H=b.clientHeight;let w=W,h=w/a;if(h>H){h=H;w=h*a}
+  const r=Math.min(devicePixelRatio||1,2);cv.style.width=w+'px';cv.style.height=h+'px';return[Math.max(2,Math.round(w*r)),Math.max(2,Math.round(h*r))]}
+function draw(){const x=f();if(!x||busy||(x.sim&&!x.sim.lp))return;const[w,h]=fitBox();E.setOrig(hold&&x.sim?1:0);E.draw(x,hold&&!x.sim?NEG:T,w,h,full,bord());
+  const u=toU(T),k=T>=.93?5:T>=.615?4:T>=.52?3:T>=.36?2:T>=.1?1:0;$('t').value=u*1000;$('rail').style.setProperty('--p',u);$('rail').parentNode.style.setProperty('--p',u);
+  $$('.stop-dot').forEach((d,i)=>d.classList.toggle('reached',u>=i/5-.001));[...$('steps').children].forEach((b,i)=>i===k?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current'));
+  if(!pick){const wn=!hold&&k===5&&(x.ref?x.warn2:x.warn)||'';msg(wn,wn?'warn':'info')}}
+function ui(){const x=f();if(x){mode=kindOf(x);cr[mode]=rolls.find(r=>r.id===x.roll)||cr[mode]}const r=roll(),shoot=!!r&&r.state!=='done';
+  body.dataset.state=shoot?'shoot':x?'work':'empty';body.dataset.kind=mode;setSeg('kind',mode);body.dataset.roll=r?r.kind:'';rollMenu();shoot?shootUi():(stopCam(),latent(0),delete body.dataset.shot);$('bm1').textContent=shoot?r.name:x?dlabel(x).toUpperCase():'';$('bm2').textContent=shoot?r.fmt+'-'+r.cap:x?F.filter(inRoll).length+' EXP':'';
+  if(r&&r.kind==='shoot'&&LM){const lb=$('lockbox');if(lb.dataset.of!==String(r.id)){lb.dataset.of=r.id;lb.innerHTML=fbox(r.film,r.paper,r.fmt,true)}}
+  {let n=0;frames().forEach((b,i)=>{const on=inRoll(F[i]);b.hidden=!on;if(on)b.firstChild.textContent='▸'+(++n);i===cur?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current')})}
+  if(!x){msg('');return}const sim=!!x.sim,ref=!!x.ref;r&&r.kind==='shoot'?body.dataset.locked='1':delete body.dataset.locked;$('retl').textContent=sim?'移到负片':'移到数码';$('retype').hidden=!x.blob||(!sim&&!LM);
+  ref?body.dataset.own='1':delete body.dataset.own;body.dataset.border=B.on==='full'?'film':B.on;
+  body.style.setProperty('--sleeve',sim?SLEEVE(x.sim.film):NEGSLEEVE);
+  if(sim){const m=filmOf(x);m.type==='neg'?delete body.dataset.reversal:body.dataset.reversal='1';for(const b of $$('.tile',$('films')))b.setAttribute('aria-checked',String(b.dataset.v===x.sim.film));setSeg('spaper',x.sim.paper);setSl('sev',x.sim.ev);previews()}
+  else{delete body.dataset.reversal;$('solo').setAttribute('aria-pressed',String(x.stock==='auto'));for(const[k]of SL)setSl('s-'+k,x.adj[k]);chg();
+    $('refc').hidden=!ref||x.ref.rc.join()==='0,0,1,1';$('refc').setAttribute('aria-pressed',String(ref&&x.ref.on));
+    if(ref&&$('ownimg').dataset.of!==x.ref.url){$('ownimg').src=x.ref.url;$('ownimg').dataset.of=x.ref.url}
+    $('pbase').setAttribute('aria-pressed',String(pick==='base'));$('pgray').setAttribute('aria-pressed',String(pick==='gray'));
+    $('swb').style.background=x.base?`rgb(${x.base.slice(0,3).map(Math.round)})`:'';$('swg').style.background=x.gray?`rgb(${x.gray.slice(0,3).map(Math.round)})`:'';adjPv()}
+  setSeg('bon',B.on);if(B.on!=='none'){$('bw').closest('.slider').dataset.default=B.on==='thin'?35:80;setSl('bw',Math.round(B.w[B.on]*100))}
+  setSeg('bf',B.fmt);setSeg('bfont',B.font);$('bl').placeholder=dlabel(x)||'片边字';$('blc').textContent=$('bl').value.length+'/24';
+  {const[w,h]=E.outSize(x,bord(),JRES);$('sjm').textContent='JPG '+w+' × '+h}
+  cv.classList.toggle('pick',!!pick);$('crop').setAttribute('aria-pressed',String(full));}
+function frames(){return[...$('thumbs').querySelectorAll('.frame')]}
+function thumb(i){const x=F[i];if(!x||(x.sim&&!x.sim.lp))return;E.setOrig(0);const c=frames()[i].lastChild,a=E.aspect(x,false),W=168,H=Math.round(W/a);E.draw(x,1,W,H,false);c.width=W;c.height=H;c.getContext('2d').drawImage(cv,0,0)}
+function all(){solve();F.forEach((_,i)=>thumb(i));ui();draw()}
+const stop=()=>{playing=0;$('play').setAttribute('aria-pressed','false');$('play').setAttribute('aria-label','播放显影过程')};
+function sel(i){if(i<0||i>=F.length)return;cur=i;{const r=rolls.find(q=>q.id===F[i].roll);if(r)r.lastF=F[i]}pick='';full=false;stop();T=1;ui();draw();frames()[i].scrollIntoView({block:'nearest',inline:'nearest'})}
+function push(x){F.push(x);const b=document.createElement('button');b.className='frame';b.type='button';b.setAttribute('aria-label',(x.sim?'数码照片 ':'负片 ')+x.name);b.append(document.createElement('span'),document.createElement('canvas'));b.onclick=()=>sel(frames().indexOf(b));$('thumbs').insertBefore(b,$('addb'));return F.length-1}
+async function add(blob,name,demo,rot,im){im=im||await E.load(blob);return push({...im,blob,ref:null,name,demo,rot:rot||0,rot0:rot||0,flip:false,adj:zero(),stock:demo?'gold':rollFor('neg').stock,roll:rollFor('neg').id,base:null,gray:null})}
+// Digital photos: each one keeps its own film, paper and exposure
+async function addPhotos(fs){if(!LM){msg('胶片数据没有载入，暂时不能添加照片','warn');return}stop();const ids=[];let n=0;if(newImp){newImp=false;newRoll('sim')}loads++;
+  for(const b of fs){msg('正在载入 '+(++n)+'/'+fs.length,'busy');try{const im=await E.loadPhoto(b),x={...im,blob:b,ref:null,name:nameOf(b),demo:false,rot:0,rot0:0,flip:false,adj:zero(),stock:'sim',roll:rollFor('sim').id,base:null,gray:null,sim:{film:SIM.film,paper:SIM.paper,ev:EV0}};
+      await simLoad(x);ids.push(push(x))}catch(_){msg('打不开 '+b.name,'warn');await new Promise(r=>setTimeout(r,1800))}}
+  loads--;if(!ids.length){ui();draw();return}for(const i of ids)thumb(i);setTab('look');sel(ids[0]);T=START();play()}
+function play(){if(playing){stop();return}if(!f())return;playing=1;$('play').setAttribute('aria-pressed','true');$('play').setAttribute('aria-label','暂停');if(T>=.999)T=START();let last=performance.now();const d=DUR*1000;
+  const go=n=>{if(!playing)return;T=Math.min(1,T+(n-last)/d);last=n;draw();if(T>=1)stop();else requestAnimationFrame(go)};requestAnimationFrame(go)}
+$('play').onclick=play;$('t').oninput=e=>{stop();T=toT(e.target.value/1000);draw()};
+[...$('steps').children].forEach((b,i)=>b.onclick=()=>{stop();T=ST[i][1];draw()});
+const setAdj=(k,v,done)=>{f().adj[k]=v;stop();T=1;draw();if(done){thumb(cur);draw();adjPv()}};
+for(const[k]of SL)slider('s-'+k,(v,done)=>{setAdj(k,v,done);chg()});seg('adjk',setAdjK);
+$('solo').onclick=()=>{const x=f();if(!x||x.sim)return;x.stock=x.stock==='auto'?roll().stock:'auto';stop();T=1;all()};
+const simSet=async(film,paper)=>{const x=f();if(!x||!x.sim)return;if(film)x.sim.film=SIM.film=film;if(paper)x.sim.paper=SIM.paper=paper;stop();T=1;ui();try{await simLoad(x)}catch(_){msg('这款胶卷的数据没有载入，请再选一次','warn');return}thumb(F.indexOf(x));ui();draw()};
+seg('films',v=>simSet(v));seg('spaper',v=>simSet(null,v));
+// Film wall tiles: the current photo rendered once per film. Drawn on the main canvas and copied off, so the main picture is redrawn after each
+let pvKey='',pvTok=0;
+async function previews(){const x=f();if(!x||!x.sim||!x.sim.lp||!LM)return;const key=[F.indexOf(x),x.name,x.sim.paper,x.sim.ev,x.rot,x.flip].join('|');if(key===pvKey)return;const tok=++pvTok;
+  for(const m of LM.films){let lp;try{lp=await E.lutTex('luts/'+m.id+'__'+(m.type==='neg'?x.sim.paper:'scan')+'.png')}catch(_){continue}
+    if(tok!==pvTok||f()!==x||!x.sim)return;if(busy)continue;
+    const c=$('films').querySelector('[data-v="'+m.id+'"] canvas'),a=E.aspect(x,false),W=a>=1.5?Math.round(120*a):180,H=Math.round(W/a),keep=x.sim;
+    x.sim={...keep,lp,ln:lp};E.setOrig(0);E.draw(x,1,W,H,false,null);x.sim=keep;c.width=W;c.height=H;c.getContext('2d').drawImage(cv,0,0);draw()}
+  pvKey=key}
+slider('sev',(v,done)=>{const x=f();if(!x||!x.sim)return;x.sim.ev=v;stop();T=1;draw();if(done){thumb(cur);draw();previews()}});
+const setPick=p=>{pick=pick===p?'':p;stop();if(pick==='base'){full=true;T=NEG}else{full=false;T=1}ui();draw();if(pick)msg(pick==='base'?'点一下片基':'点一下应该是灰色的地方')};
+$('pbase').onclick=()=>setPick('base');$('pgray').onclick=()=>setPick('gray');
+cv.onclick=e=>{if(!pick){play();return}const r=cv.getBoundingClientRect(),x=f();const v=E.sample(x,(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height,full,pick==='base');
+  if(pick==='base'&&Math.max(...v)<90){msg('这里是黑边，请点橙色的地方','warn');return}
+  x[pick]=v;full=false;pick='';T=1;all()};
+const hd=v=>{if(hold!==v){hold=v;draw()}};
+for(const c of $$('.cmp')){c.onpointerdown=e=>{e.preventDefault();try{c.setPointerCapture(e.pointerId)}catch(_){}hd(true)};
+  for(const ev of['pointerup','pointercancel','lostpointercapture','blur'])c.addEventListener(ev,()=>hd(false));
+  c.onkeydown=e=>{if(e.key===' '||e.key==='Enter'){e.preventDefault();hd(true)}};c.onkeyup=()=>hd(false);c.oncontextmenu=e=>e.preventDefault()}
+seg('cov',v=>{B.cov=+v;setSeg('cov',v);stop();T=START();play()});
+seg('iv',v=>{B.inv=+v;setSeg('iv',v);E.setInv(B.inv);stop();T=.62;play()});
+seg('xk',v=>{if(busy)return;setSeg('xk',v);body.dataset.xk=v;delete body.dataset.export});seg('dur',v=>{DUR=+v;setSeg('dur',v)});seg('vres',v=>{VRES=+v;setSeg('vres',v)});seg('jres',v=>{JRES=+v;setSeg('jres',v);const x=f();if(x){const[w,h]=E.outSize(x,bord(),JRES);$('sjm').textContent='JPG '+w+' × '+h}});
+seg('bon',v=>{B.on=v;ui();draw()});slider('bw',v=>{if(B.on!=='none'){B.w[B.on]=v/100;draw()}});
+seg('bfont',v=>{B.font=v;ui();draw()});seg('bf',v=>{B.fmt=v;ui();draw()});$('bl').oninput=e=>{B.label=e.target.value;$('blc').textContent=e.target.value.length+'/24';draw()};
+$('crop').onclick=()=>{full=!full;ui();draw()};
+$('rot').onclick=()=>{f().rot=(f().rot+3)%4;thumb(cur);draw();previews();adjPv()};$('flip').onclick=()=>{f().flip=!f().flip;thumb(cur);draw();previews();adjPv()};
+$('reset').onclick=()=>{const x=f();Object.assign(x,{adj:zero(),base:null,gray:null,flip:false,rot:x.ref?0:x.rot0});if(x.sim)x.sim.ev=EV0;pick='';full=false;T=1;all()};
+$('rm').onclick=()=>{const x=f();if(!x)return;stop();if(x.ref)dropRef(x);E.free(x);F.splice(cur,1);frames()[cur].remove();{let n=-1;for(let i=cur;i<F.length&&n<0;i++)if(inRoll(F[i]))n=i;for(let i=cur-1;i>=0&&n<0;i--)if(inRoll(F[i]))n=i;cur=n}pick='';full=false;T=1;
+  {const r=roll();if(cur<0&&r&&r.kind==='shoot'){rolls.splice(rolls.indexOf(r),1);cr.digital=null;solve();openRoll([...rolls].reverse().find(q=>modeOf(q)==='digital'));return}}all()};
+// Matching a reference print: once aligned, the animation ends on the user's own image
+function attach(x,R,blob,A){if(x.ref)dropUrl(x),E.freeRef(x);else{x.rotN=x.rot;x.flipN=x.flip}x.ref={...R,blob,url:URL.createObjectURL(blob),pm:A.pm,rc:E.refCrop(R),on:true};x.rot=0;x.flip=false;x.warn2=A.score<.4?'成片和底片对不上':''}
+const dropUrl=x=>{try{URL.revokeObjectURL(x.ref.url)}catch(_){}};
+async function setRef(x,blob){const R=await E.loadRef(blob);attach(x,R,blob,E.align(x,R))}
+function dropRef(x){if(!x.ref)return;dropUrl(x);E.freeRef(x);x.ref=null;x.rot=x.rotN;x.flip=x.flipN}
+const nameOf=b=>b.name.replace(/\.\w+$/,'');
+// mode: 'neg' always a negative; 'photo' always a digital photo; 'auto' looks for the orange mask, and treats the batch as photos if no negative is found
+async function addFiles(fs,mode){fs=fs.filter(b=>/^image\//.test(b.type)||/\.(jpe?g|png|tiff?|webp)$/i.test(b.name));if(!fs.length)return;if(mode==='photo')return addPhotos(fs);stop();const L=[];let n=0;body.dataset.state='work';
+  for(const b of fs){msg('正在分析 '+(++n)+'/'+fs.length,'busy');try{L.push({b,im:await E.load(b)})}catch(_){msg('打不开 '+b.name,'warn');await new Promise(r=>setTimeout(r,1800))}}
+  if(!L.length){ui();draw();return}
+  if(mode==='auto'&&LM&&!L.some(o=>o.im.negScore>0)){for(const o of L)E.free(o.im);return addPhotos(L.map(o=>o.b))}
+  let negs=L.filter(o=>o.im.negScore>0);if(L.length===1)negs=L;else if(!negs.length)negs=[...L].sort((a,b)=>b.im.ring-a.im.ring).slice(0,Math.ceil(L.length/2));   // Adding several at once: each negative becomes a frame, the rest are matched as reference prints
+  if(F.some(x=>x.demo&&x.roll===rollFor('neg').id))newRoll('neg');const ids=[];for(const o of negs)ids.push(await add(o.b,nameOf(o.b),false,0,o.im));solve();
+  for(const o of L)if(!negs.includes(o)){E.free(o.im);msg('正在对齐成片','busy');const R=await E.loadRef(o.b);let bi=-1,ba={score:-9};for(const i of ids){const A=E.align(F[i],R);if(A.score>ba.score){ba=A;bi=i}}attach(F[bi],R,o.b,ba)}
+  F.forEach((_,i)=>thumb(i));setTab('look');sel(ids[0]);T=START();play()}
+$('own-add').onclick=()=>$('reff').click();
+$('reff').onchange=async e=>{const b=e.target.files[0];e.target.value='';if(!b||!f())return;stop();msg('正在对齐成片','busy');try{await setRef(f(),b);thumb(cur);ui();T=START();play()}catch(_){msg('打不开这张成片','warn')}};
+$('refc').onclick=()=>{const x=f();if(!x.ref)return;x.ref.on=!x.ref.on;thumb(cur);ui();draw()};
+$('refx').onclick=()=>{stop();dropRef(f());thumb(cur);ui();T=1;draw()};
+$('refs').onclick=async()=>{const x=f();if(!x.ref||!x.blob)return;stop();const nb=x.ref.blob,pb=x.blob;msg('正在对调','busy');try{const im=await E.load(nb);dropUrl(x);E.free(x);Object.assign(x,im,{blob:nb,ref:null,_b:null,rot:0,rot0:0,flip:false,base:null,gray:null});solve();await setRef(x,pb);thumb(cur);ui();T=START();play()}catch(_){msg('对调失败','warn')}};
+// In the digital workspace everything dropped in is a photo and goes to the current import roll; in the negative workspace we look for the mask
+const imode=()=>mode==='digital'?'photo':'auto';
+$('addb').onclick=$('pickb').onclick=$('pickd').onclick=()=>{newImp=false;$('file').click()};
+$('file').onchange=e=>{const fs=[...e.target.files];e.target.value='';addFiles(fs,imode())};$('file').addEventListener('cancel',()=>{newImp=false});
+// When auto-detection is wrong, tapping the other half of the workspace switch moves this frame over
+$('retype').onclick=async()=>{const x=f();if(!x||!x.blob)return;stop();const i=cur;msg('正在重新载入','busy');
+  try{if(x.sim){const im=await E.load(x.blob);E.free(x);Object.assign(x,im,{sim:null,stock:x.demo?'gold':rollFor('neg').stock,roll:rollFor('neg').id,_b:null,ref:null,base:null,gray:null,adj:zero()});solve()}
+    else{if(!LM)return;if(x.ref)dropRef(x);const im=await E.loadPhoto(x.blob);E.free(x);Object.assign(x,im,{sim:{film:SIM.film,paper:SIM.paper,ev:EV0},stock:'sim',roll:rollFor('sim').id,_b:null,ref:null,base:null,gray:null,adj:zero(),rot:0,rot0:0,flip:false});await simLoad(x);solve()}
+    pick='';full=false;T=1;thumb(i);ui();draw()}catch(_){msg('换不过来，请重新添加这一张','warn')}};
+// Workspaces: negatives and digital each have their own frames; switching returns to the frame last viewed there
+function setMode(v){if(v===mode)return;mode=v;openRoll(roll())}
+function openRoll(r){prune(r);if(r){cr[modeOf(r)]=r;mode=modeOf(r)}let i=r?F.findIndex(x=>x.roll===r.id&&x===r.lastF):-1;if(i<0&&r)i=F.findIndex(x=>x.roll===r.id);if(i>=0)sel(i);else{stop();cur=-1;pick='';full=false;ui()}}
+const rcol=q=>q.kind==='neg'?NEGSLEEVE:q.kind==='shoot'?SLEEVE(q.film):'#F4F1E6';
+// Roll shelf: an import roll is a stack of prints, shot and negative rolls are a canister; the count is on the right, or a counter for an unfinished roll
+function rollMenu(){const r=roll();$('rolln').textContent=r?r.name:'新卷';const m=$('rollmenu');m.innerHTML='';
+  for(const q of rolls)if(modeOf(q)===mode){const o=document.createElement('button'),live=q.state!=='done';o.type='button';o.setAttribute('role','menuitemradio');o.setAttribute('aria-checked',String(q===r));
+    o.innerHTML='<i class="rm-ico '+(q.kind==='sim'?'pr':'cn')+'" style="--c:'+rcol(q)+'"></i><span></span>'+(q.kind==='shoot'?'<em>'+q.fmt+'</em>':'')+'<b'+(live?' class="live"':'')+'>'+(q.state==='developing'?'冲扫中':live?(q.shots.length>=q.cap?'待冲扫':q.shots.length+'/'+q.cap):nOf(q)+' 张')+'</b>';o.querySelector('span').textContent=q.name;
+    o.onclick=()=>openRoll(q);m.append(o)}
+  for(const[act,cls,t]of mode==='negative'?[['neg','cn','新卷']]:[['sim','pr','导入一卷'],['shoot','cn','拍一卷']]){const n=document.createElement('button');n.type='button';n.setAttribute('role','menuitem');n.className='new';n.dataset.act=act;n.innerHTML='<i class="rm-ico add '+cls+'"></i>'+t;n.onclick=()=>openNew(act);m.append(n)}}
+{const b=$('rollbtn'),m=$('rollmenu'),shut=()=>{m.hidden=true;b.setAttribute('aria-expanded','false')};
+  b.onclick=()=>{if(!m.hidden){shut();return}m.hidden=false;b.setAttribute('aria-expanded','true');const r=b.getBoundingClientRect();m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.min(r.bottom+6,innerHeight-m.offsetHeight-8)+'px';m.querySelector('[aria-checked=true]')?.focus()};
+  m.addEventListener('click',shut);addEventListener('pointerdown',e=>{if(!m.hidden&&!m.contains(e.target)&&!b.contains(e.target))shut()});addEventListener('keydown',e=>{if(e.key==='Escape')shut()});addEventListener('resize',shut)}
+seg('kind',setMode);
+const step=d=>{for(let i=cur+d;i>=0&&i<F.length;i+=d)if(inRoll(F[i])){sel(i);return}};
+{const m=$('more');m.querySelector('.menu').addEventListener('click',e=>{if(e.target.closest('button'))m.open=false});addEventListener('pointerdown',e=>{if(m.open&&!m.contains(e.target))m.open=false});addEventListener('keydown',e=>{if(e.key==='Escape')m.open=false})}
+
+let drag0='';addEventListener('dragover',e=>{e.preventDefault();if(body.dataset.state==='shoot')return;if(body.dataset.state!=='drag'){drag0=body.dataset.state;body.dataset.state='drag'}});
+for(const ev of['dragleave','drop'])addEventListener(ev,e=>{e.preventDefault();if(ev==='dragleave'&&e.relatedTarget)return;if(body.dataset.state==='drag')body.dataset.state=drag0||'work';if(ev==='drop'&&body.dataset.state!=='shoot')addFiles([...(e.dataTransfer?.files||[])],imode())});
+addEventListener('paste',e=>{const fs=[...(e.clipboardData?.files||[])];if(fs.length&&body.dataset.state!=='shoot'){e.preventDefault();addFiles(fs,imode())}});
+addEventListener('keydown',e=>{if(e.target.closest('input,select,button,label,summary')||e.metaKey||e.ctrlKey||e.altKey)return;
+  if(e.key===' '){e.preventDefault();play()}else if(e.key==='ArrowRight')step(1);else if(e.key==='ArrowLeft')step(-1)});
+
+// ---------- New roll, shooting simulation ----------
+// Film box: the identity of a shot roll. It follows the choices while loading, and sits on the film tab after developing
+const PNAME=id=>PSHORT[id]||LM.papers.find(p=>p.id===id)?.name||'';
+function fbox(film,paper,fmt,lock){const m=LM.films.find(x=>x.id===film),neg=m.type==='neg';
+  return '<div class="fbox" style="--c:'+SLEEVE(film)+'"><div class="fbox-main"><b>'+m.label+'</b><span><i>'+(neg?'负片':'反转片')+'</i>'+(neg?'<i>'+PNAME(paper)+' 相纸</i>':'')+'</span>'+(lock?'<svg class="icon" role="img" aria-label="已锁定"><use href="#i-lock"/></svg>':'')+'</div><div class="fbox-side"><i>'+fmt+'</i><b>'+(fmt==='135'?36:12)+'</b><i>EXP</i></div></div>'}
+const NR={kind:'shoot',fmt:'135',film:'',paper:'',stock:'roll'},nrSync=()=>{$('nrpw').hidden=LM.films.find(m=>m.id===NR.film).type!=='neg';setSeg('nrf',NR.film);setSeg('nrp',NR.paper);setSeg('nrfmt',NR.fmt);$('nrbox').innerHTML=fbox(NR.film,NR.paper,NR.fmt)};
+// 'neg' new negative roll; 'shoot' load a roll to shoot; 'sim' pick photos straight into a new import roll
+function openNew(k){if(k==='sim'){newImp=true;$('file').click();return}if(!LM){msg('胶片数据没有载入','warn');return}NR.kind=k;$('nrs').hidden=k!=='shoot';$('nrn').hidden=k!=='neg';setSeg('nrn',NR.stock);$('nrgo').textContent=k==='shoot'?'装卷':'开始';$('nr').dataset.k=k;
+  if(!$('nrf').children.length){$('nrf').innerHTML=[['neg','负片'],['pos','反转片']].map(([t,l])=>'<p class="group">'+l+'</p>'+LM.films.filter(m=>m.type===t).map(m=>'<button type="button" role="radio" aria-checked="false" data-v="'+m.id+'" title="'+m.name+'" style="--tile:'+SLEEVE(m.id)+'">'+m.name.replace(/^\S+ /,'').replace('Vision3 ','')+'</button>').join('')).join('');
+    $('nrp').innerHTML=LM.papers.map(p=>'<button type="button" role="radio" aria-checked="false" data-v="'+p.id+'" title="'+p.name+'">'+(PSHORT[p.id]||p.name)+'</button>').join('')}
+  NR.film=SIM.film;NR.paper=SIM.paper;nrSync();$('nr').showModal();$('nrgo').focus();if(k==='shoot')$('nrf').querySelector('[aria-checked=true]')?.scrollIntoView({block:'nearest'})}
+seg('nrn',v=>{NR.stock=v;setSeg('nrn',v)});seg('nrf',v=>{NR.film=v;nrSync()});seg('nrp',v=>{NR.paper=v;nrSync()});seg('nrfmt',v=>{NR.fmt=v;nrSync()});
+$('nrx').onclick=()=>$('nr').close();$('shootb').onclick=()=>openNew('shoot');
+$('nrgo').onclick=async()=>{if(NR.kind==='neg'){newRoll('neg',{stock:NR.stock});$('nr').close();openRoll(roll());return}
+  await camStart();   // The page reloads the first time the camera is allowed, so ask for the camera first, then open the roll
+  const m=LM.films.find(x=>x.id===NR.film);newRoll('shoot',{film:m.id,paper:NR.paper,fmt:NR.fmt,cap:NR.fmt==='135'?36:12,state:'shooting',name:m.label});$('nr').close();openRoll(roll())};
+let cam=null,camOff=false;
+async function camStart(){if(cam||camOff)return;try{cam=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:3840},height:{ideal:2160}},audio:false});$('vf').srcObject=cam;await $('vf').play().catch(()=>{})}catch(_){cam=null;camOff=true}}
+// A shot frame is just an undeveloped frame on the strip
+function latent(n){const L=$$('.latent',$('thumbs'));while(L.length>n)$('thumbs').removeChild(L.pop());for(let i=L.length;i<n;i++){const d=document.createElement('div');d.className='latent';d.setAttribute('aria-hidden','true');d.innerHTML='<span>▸'+(i+1)+'</span><i></i>';$('rollbtn').after(d)}}
+function stopCam(){if(cam){for(const t of cam.getTracks())t.stop();cam=null;$('vf').srcObject=null}}
+function shootUi(){const r=roll(),on=r.state==='shooting';body.dataset.fmt=r.fmt;body.dataset.shot=!on?'dev':r.shots.length>=r.cap?'ready':'on';$('shfmt').textContent=r.fmt;body.style.setProperty('--sleeve',SLEEVE(r.film));$('shn').textContent=String(r.shots.length).padStart(2,'0');$('shc').textContent=r.cap;$('shfilm').textContent=r.name;latent(r.shots.length);
+  $('shut').disabled=!on||r.shots.length>=r.cap;$('dev').disabled=!on||!r.shots.length;body.dataset.cam=camOff?'off':'on';if(on&&!cam&&!camOff)camStart().then(()=>{if(camOff)body.dataset.cam='off'})}
+// Shots go into the roll without being shown; nothing is visible before developing
+function takeShot(b){const r=roll();if(!r||r.state!=='shooting'||r.shots.length>=r.cap||!b)return;r.shots.push(b);const fd=$('finder');fd.classList.remove('snap');void fd.offsetWidth;fd.classList.add('snap');const c=$('cam');c.classList.remove('adv');void c.offsetWidth;c.classList.add('adv');rollMenu();shootUi()}
+$('shut').onclick=()=>{const v=$('vf');if(cam&&v.videoWidth){const c=document.createElement('canvas');c.width=v.videoWidth;c.height=v.videoHeight;c.getContext('2d').drawImage(v,0,0);c.toBlob(takeShot,'image/jpeg',.95)}else $('shf').click()};
+$('shf').onchange=e=>{const fs=[...e.target.files];e.target.value='';for(const b of fs)takeShot(b)};
+// Centre crop to format: 135 is 3:2 (2:3 in portrait), 120 is 6x6
+async function cropTo(blob,fmt){const im=await createImageBitmap(blob),w=im.width,h=im.height,a=fmt==='120'?1:w>=h?1.5:1/1.5;let cw=w,ch=Math.round(w/a);if(ch>h){ch=h;cw=Math.round(h*a)}
+  const s=Math.min(1,4096/Math.max(cw,ch)),c=document.createElement('canvas');c.width=Math.round(cw*s);c.height=Math.round(ch*s);c.getContext('2d').drawImage(im,(w-cw)/2,(h-ch)/2,cw,ch,0,0,c.width,c.height);im.close?.();return new Promise(r=>c.toBlob(r,'image/jpeg',.95))}
+async function develop(){const r=roll();if(!r||r.state!=='shooting'||!r.shots.length)return;stopCam();r.state='developing';loads++;rollMenu();shootUi();const ids=[];let n=0;
+  for(const s of r.shots){$('shmsg').textContent='冲扫 '+(++n)+'/'+r.shots.length;try{const b=await cropTo(s,r.fmt),im=await E.loadPhoto(b),x={...im,blob:b,ref:null,name:r.name.replace(/\s+/g,'')+'_'+String(n).padStart(2,'0'),demo:false,rot:0,rot0:0,flip:false,adj:zero(),stock:'sim', roll:r.id,base:null,gray:null,sim:{film:r.film,paper:r.paper,ev:EV0}};await simLoad(x);ids.push(push(x))}catch(_){}}
+  r.shots=[];r.state='done';loads--;$('shmsg').textContent='';if(!ids.length){rolls.splice(rolls.indexOf(r),1);cr.digital=null;openRoll(rolls.find(q=>q.kind!=='neg'));return}for(const i of ids)thumb(i);setTab('look');sel(ids[0]);T=START();play()}
+$('dev').onclick=develop;
+// ---------- Export ----------
+let dl=null;if(self.claude?.use)claude.use('downloads').then(d=>dl=d);
+const done=t=>{body.dataset.export='done';$('xmsg').textContent=t};
+async function save(filename,data){if(!dl){done('这个环境不能保存，请在 Claude 里打开本页');return false}try{await dl.save({filename,data});done('已保存 '+filename);return true}catch(_){done('没有保存成功，可以再试一次');return false}}
+const nm=x=>x.name.replace(/[^\p{L}\p{N}._-]/gu,'')||'negative';
+const lock=b=>{busy=b;$('sj').disabled=$('sv').disabled=$('sj-top').disabled=b};
+const prog=p=>{const n=Math.round(p*100);$('bar').style.width=n+'%';$('pct').textContent=n+'%';$('prog').setAttribute('aria-valuenow',n)};
+async function jpg(){const x=f(),b=bord(),[w,h]=E.outSize(x,b,JRES);E.draw(x,1,w,h,false,b);return new Promise(r=>cv.toBlob(r,'image/jpeg',.94))}
+// Negative opening: hold on the negative for 0.3 s (so the cover frame is recognisable), then remove the mask and print to the final
+const vt=p=>{const D=DUR,s=p*D;return B.cov?[s<.3?NEG:NEG+(1-NEG)*(s-.3)/(D-.3),0]:[p,0]},START=()=>B.cov?NEG:0;
+async function rec1(VL){const x=f(),b=bord(),[w,h]=E.outSize(x,b,VL),d=DUR*1000;
+  const mime=['video/mp4;codecs=avc1.640028','video/mp4','video/webm;codecs=vp9','video/webm'].find(m=>self.MediaRecorder&&MediaRecorder.isTypeSupported(m));if(!mime||!cv.captureStream)return null;
+  {const[tt,ib]=vt(0);E.draw(x,tt,w,h,false,b,ib)};const rec=new MediaRecorder(cv.captureStream(30),{mimeType:mime,videoBitsPerSecond:Math.min(6e7,14e6*(VL/1440)**2)}),parts=[];rec.ondataavailable=e=>e.data.size&&parts.push(e.data);let bad=false;const end=new Promise(r=>{rec.onstop=r;rec.onerror=()=>{bad=true;r()}});rec.start();
+  const t0=performance.now();await new Promise(r=>{const go=n=>{if(cancelled){r();return}const p=Math.min(1,Math.max(0,(n-t0)/d));{const[tt,ib]=vt(p);E.draw(x,tt,w,h,false,b,ib)}prog(p);p<1?requestAnimationFrame(go):setTimeout(r,150)};requestAnimationFrame(go)});
+  if(!bad)rec.stop();await end;return bad||cancelled?null:new Blob(parts,{type:mime.split(';')[0]})}
+// If the device cannot record the chosen size, fall back one step smaller
+let vnote='';async function video(){const want=VRES;vnote='';for(const L of[...new Set([want,2160,1440])].filter(v=>v<=want)){if(cancelled)return null;try{const b=await rec1(L);if(b&&b.size>2000){if(L<want)vnote='这台设备录不了所选尺寸，已改用长边 '+L;return b}}catch(_){}}return null}
+const saveJpg=async()=>{if(!f()||busy)return;stop();lock(true);try{const ok=await save(nm(f())+'.jpg',await jpg());lock(false);draw();if(tab!=='export')msg($('xmsg').textContent,ok?'info':'warn')}finally{lock(false)}};
+$('sj').onclick=$('sj-top').onclick=saveJpg;
+$('sv').onclick=async()=>{if(!f()||busy)return;stop();cancelled=false;lock(true);prog(0);body.dataset.export='running';try{const b=await video();if(cancelled)done('已取消');else if(!b)done('这个浏览器不能录制视频');else{await save(nm(f())+'_develop'+(b.type.includes('mp4')?'.mp4':'.webm'),b);if(vnote)$('xmsg').textContent+='（'+vnote+'）'}}finally{lock(false);T=1;draw()}};
+$('cancel').onclick=()=>{cancelled=true};
+new ResizeObserver(()=>draw()).observe($('stage'));
+self.__E=E;self.__app={video,jpg,B,vt,addFiles,setTab,rolls,takeShot,develop,openNew,get F(){return F},go:(i,t)=>{cur=i;T=t;ui();draw()}};
+async function boot(keep){if(keep?.b){B.fmt=keep.b.fmt||'auto';B.label=keep.b.label||'';B.on=keep.b.on||(keep.b.fmt==='none'?'none':'full');if(B.fmt==='none')B.fmt='auto';B.font=keep.b.font==='wide'?'wide':'pix';if(keep.b.w)Object.assign(B.w,keep.b.w);B.inv=keep.b.inv?1:0;$('bl').value=B.label;setSeg('iv',B.inv);E.setInv(B.inv)}
+  if(keep?.tab)setTab(keep.tab);
+  fetch('luts/luts.json').then(r=>r.json()).then(m=>{LM=m;
+    $('films').innerHTML=[['neg','负片'],['pos','反转片']].map(([t,l])=>'<p class="group">'+l+'</p><div class="wall">'+m.films.filter(x=>x.type===t).map(x=>'<button class="tile" type="button" role="radio" aria-checked="false" title="'+x.name+'" data-v="'+x.id+'" style="--tile:'+SLEEVE(x.id)+'"><span class="tile-pic"><canvas width="3" height="2"></canvas></span><span class="tile-name">'+x.name.replace(/^\S+ /,'').replace('Vision3 ','')+'</span></button>').join('')+'</div>').join('');
+    $('spaper').innerHTML=m.papers.map(p=>'<button type="button" role="radio" aria-checked="false" data-v="'+p.id+'" title="'+p.name+'">'+(PSHORT[p.id]||p.name)+'</button>').join('');if(f())ui()}).catch(()=>{});
+  Promise.all([document.fonts?.load('40px Michroma'),document.fonts?.load('700 40px Silkscreen')]).then(()=>{E.refont();draw()}).catch(()=>{});newRoll('neg',{name:'示例卷',stock:'gold'});const D=[[4,'DSC3588',0],[5,'DSC3591',3]];
+  for(const[i,n,r]of D){msg('正在载入示例 '+i+'/'+D.length,'busy');const b=await(await fetch('f'+i+'.jpg')).blob();const k=await add(b,n,true,r);const o=keep?.d?.[n];if(o)Object.assign(F[k],o);solve();thumb(k);if(k===0&&keep){ui();draw()}}
+  cur=keep?.c<F.length?keep.c:0;T=1;all();if(!keep){msg('');setMode('digital')}}
+const hot=self.claude?.hot;hot?.snapshot?.(()=>({c:cur,b:B,tab,d:Object.fromEntries(F.filter(x=>x.demo&&!x.sim).map(({name,adj,stock,base,gray,rot,flip})=>[name,{adj,stock,base,gray,rot,flip}]))}));
+const start=d=>boot(d&&d.d&&!Array.isArray(d.d)?d:null).catch(e=>{msg('示例载入失败，可以直接添加自己的图片','warn');console.error(e)});
+if(!E.ok)msg('这个浏览器不支持 WebGL，无法显影','warn');else if(hot?.ready)hot.ready(start);else start(hot?.data);
+}
+</script>
+</body>
+</html>

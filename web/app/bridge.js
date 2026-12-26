@@ -1,0 +1,40 @@
+// Inserted by build.mjs into upstream's script, where these names are in scope. This is the
+// only place that maps upstream's short internal names to the ones the shell uses.
+const bridge = {
+  rolls,
+  currentRolls: cr,
+  get frames() { return F; },
+  get mode() { return mode; },
+  get exporting() { return busy; },
+  // True while upstream is part-way through changing frames, when a save could miss data.
+  get busy() { return busy || loads > 0 || $('status').dataset.tone === 'busy'; },
+  exportDone: async () => { while (busy) await new Promise(resolve => setTimeout(resolve, 200)); },
+
+  addFrame: push,
+  addRoll(roll) { rolls.push(roll); rid = Math.max(rid, roll.id); },
+  // With no frame selected, so that a refresh while the first one loads can't switch modes.
+  showMode(value) { cur = -1; mode = value; openRoll(roll()); },
+  isInOpenRoll: inRoll,
+
+  solve,
+  loadSimulation: simLoad,
+  paintThumbnail(frame) { thumb(F.indexOf(frame)); draw(); },
+  setStatus: msg,
+  resumeCamera() {
+    if (cam?.getTracks().some(track => track.readyState === 'ended')) { stopCam(); ui(); }
+    else if (cam) $('vf').play().catch(() => {});
+  },
+
+  getSettings: () => ({ B, SIM, DUR, VRES, JRES }),
+  applySettings(settings) {
+    const { w, ...border } = settings.B;
+    Object.assign(B, border);
+    Object.assign(B.w, w);
+    Object.assign(SIM, settings.SIM);
+    ({ DUR, VRES, JRES } = settings);
+    $('bl').value = B.label;
+    E.setInv(B.inv);
+    for (const [control, value] of [['iv', B.inv], ['cov', B.cov], ['dur', DUR], ['vres', VRES], ['jres', JRES]]) setSeg(control, value);
+  }
+};
+Darkbox.usePage(bridge);

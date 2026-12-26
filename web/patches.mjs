@@ -1,0 +1,145 @@
+// Every change made to upstream/index.html. Each `find` must occur exactly once, so an
+// upstream update that moves something fails the build and names the patch to look at.
+import { readFileSync } from 'node:fs';
+const bridge = readFileSync(new URL('app/bridge.js', import.meta.url), 'utf8');
+
+export const patches = [
+  {
+    name: 'head',
+    find: '<title>暗盒 Darkbox</title>',
+    replace: `<title>暗盒 Darkbox</title>
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon.svg" type="image/svg+xml">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="stylesheet" href="darkbox.css">
+<meta name="theme-color" content="#FFC800">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Darkbox">`
+  },
+  {
+    name: 'loading message',
+    find: '<span class="status-text" id="msg">正在载入示例</span>',
+    replace: '<span class="status-text" id="msg">正在载入</span>'
+  },
+  {
+    name: 'film data credit',
+    find: '胶片模拟由 <a href="https://github.com/andreavolpato/spektrafilm" target="_blank" rel="noopener">spektrafilm</a> 驱动，胶片数据以 CC BY-SA 4.0 授权',
+    replace: '胶片数据由 Darkbox 改自 Andrea Volpato 的 <a href="https://github.com/andreavolpato/spektrafilm" target="_blank" rel="noopener">spektrafilm</a>，以 <a href="luts/SPEKTRAFILM_LICENSE.txt" target="_blank">CC BY-SA 4.0</a> 授权'
+  },
+  {
+    name: 'shell scripts',
+    find: '<script src="engine.js"></script>',
+    replace: ['engine', 'notice', 'library', 'images', 'share', 'install'].map(name => `<script src="${name}.js"></script>`).join('\n')
+  },
+  {
+    name: 'bridge',
+    find: 'self.__E=E;self.__app=',
+    replace: `${bridge}self.__E=E;self.__app=`
+  },
+  // Its refresh would otherwise interrupt opening the library.
+  {
+    name: 'wait for the film stock list',
+    find: "fetch('luts/luts.json').then(",
+    replace: "await fetch('luts/luts.json').then("
+  },
+  {
+    name: 'open the library instead of the sample roll',
+    find: "newRoll('neg',{name:'示例卷',stock:'gold'});",
+    through: "if(!keep){msg('');setMode('digital')}}",
+    replace: 'await Darkbox.open(bridge)}'
+  },
+  {
+    name: 'draw only prepared frames',
+    find: 'function draw(){const x=f();if(!x||',
+    replace: 'function draw(){const x=f();if(!x||!Darkbox.isReady(x)||'
+  },
+  {
+    name: 'paint thumbnails when prepared',
+    find: 'function thumb(i){const x=F[i];if(!x||',
+    replace: 'function thumb(i){const x=F[i];if(!x||!Darkbox.canPaintThumbnail(x)||'
+  },
+  {
+    name: 'prepare a frame before selecting it',
+    find: 'function sel(i){if(i<0||i>=F.length)return;',
+    replace: 'function sel(i){if(i<0||i>=F.length)return;{const x=F[i];if(!Darkbox.canSelect(x,()=>sel(F.indexOf(x))))return}'
+  },
+  {
+    name: 'export photos at full size',
+    find: "const saveJpg=async()=>{if(!f()||busy)return;stop();lock(true);try{const ok=await save(nm(f())+'.jpg',await jpg());",
+    replace: "const atFullSize=async make=>{const release=await Darkbox.useFullSize(f());try{return await make()}finally{release()}};\nconst saveJpg=async()=>{if(!f()||busy)return;stop();lock(true);try{const data=await atFullSize(jpg).catch(e=>{console.error(e)});if(!data){done('原图读不出来');return}const ok=await save(nm(f())+'.jpg',data);"
+  },
+  {
+    name: 'export videos at full size',
+    find: 'const b=await video();if(cancelled)',
+    replace: "const b=await atFullSize(video).catch(e=>{console.error(e)});if(cancelled)"
+  },
+  {
+    name: 'read stored shots',
+    find: 'const im=await createImageBitmap(blob),',
+    replace: 'const im=await createImageBitmap(await Darkbox.read(blob)),'
+  },
+  {
+    name: 'read a stored picture when swapping',
+    find: 'async function setRef(x,blob){',
+    replace: 'async function setRef(x,blob){blob=await Darkbox.read(blob);'
+  },
+  // Upstream forgets the negative if a swap fails half-way. Go back to how it was instead.
+  {
+    name: 'remember the frame before swapping',
+    find: 'const im=await E.load(nb);dropUrl(x);E.free(x);',
+    replace: 'const im=await E.load(nb);before={...x,_b:null};dropUrl(x);x.ref.url=null;E.free(x);'
+  },
+  {
+    name: 'declare the frame before swapping',
+    find: 'const nb=x.ref.blob,pb=x.blob;',
+    replace: 'const nb=x.ref.blob,pb=x.blob;let before=null;'
+  },
+  {
+    name: 'undo a failed swap',
+    find: "catch(_){msg('对调失败','warn')}",
+    replace: "catch(e){console.error(e);if(before){Object.assign(x,before);solve();sel(cur)}msg('对调失败','warn')}"
+  },
+  {
+    name: 'prepare the next frame after removing one',
+    find: "openRoll([...rolls].reverse().find(q=>modeOf(q)==='digital'));return}}all()};",
+    replace: "openRoll([...rolls].reverse().find(q=>modeOf(q)==='digital'));return}}solve();F.forEach((_,i)=>thumb(i));if(cur<0){ui();draw()}else sel(cur)};"
+  },
+  // Upstream drops shots that fail to develop. Keep them undeveloped: in the same roll if
+  // nothing came out, otherwise in a roll of their own next to the developed one.
+  {
+    name: 'collect shots that fail to develop',
+    find: 'loads++;rollMenu();shootUi();const ids=[];let n=0;',
+    replace: 'loads++;rollMenu();shootUi();const ids=[],failed=[];let n=0;'
+  },
+  {
+    name: 'keep shots that fail to develop',
+    find: 'await simLoad(x);ids.push(push(x))}catch(_){}}',
+    replace: 'await simLoad(x);await Darkbox.store(b);ids.push(push(x))}catch(e){console.error(e);failed.push(s)}}'
+  },
+  {
+    name: 'finish developing',
+    find: "r.shots=[];r.state='done';loads--;$('shmsg').textContent='';if(!ids.length){",
+    through: 'return}',
+    replace: `r.shots=ids.length?[]:failed;r.state=ids.length?'done':'shooting';loads--;
+  if(ids.length&&failed.length)rolls.push({...r,id:++rid,state:'shooting',shots:failed});
+  $('shmsg').textContent='';if(failed.length)Darkbox.showNotice(failed.length+' 张没有冲出来，留在待冲扫的卷里','dismiss');
+  if(!ids.length){openRoll(r);return}`
+  }
+];
+
+export function applyPatches(html) {
+  for (const { name, find, through, replace } of patches) {
+    const count = html.split(find).length - 1;
+    if (count !== 1) throw new Error(`Patch "${name}": expected 1 match, found ${count}\n  ${find}`);
+    const start = html.indexOf(find);
+    let end = start + find.length;
+    if (through) {
+      const tail = html.indexOf(through, end);
+      if (tail < 0) throw new Error(`Patch "${name}": end not found\n  ${through}`);
+      end = tail + through.length;
+    }
+    html = html.slice(0, start) + replace + html.slice(end);
+  }
+  return html;
+}

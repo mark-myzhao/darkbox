@@ -1,0 +1,15 @@
+spektrafilm LUTs in this folder — changes from the originals
+
+Source: https://github.com/andreavolpato/spektrafilm (profiles and LUTs by Andrea Volpato, CC BY-SA 4.0,
+see SPEKTRAFILM_LICENSE.txt). Film modeling powered by spektrafilm.
+
+2026-12-26
+- Baked with the spektrafilm LUT creator (version 0.3.4 source, main branch), 1-LUT topology, sRGB in, sRGB out,
+  33^3, default input exposure (encoded 1.0 at +4 stops above 0.18, linear gain 2.88).
+- Stored as 8-bit PNG strips instead of .cube: each image is 1089 x 33; pixel (b*33 + r, g) is the output for
+  input (r, g, b).
+- <film>__<paper>.png: negative film printed on that paper and scanned. <film>__scan.png: reversal film scanned.
+  The scanner's reference black and white correction, which LUT mode turns off, is turned back on.
+- <film>__neg.png: the developed negative itself, scanned (scan_film). Its output is multiplied in linear light
+  by one constant per film so the clear film base sits near white, like a negative copied on a light table.
+- luts.json lists the films, papers, the gain, and each negative's base colour taken from its LUT at input black.

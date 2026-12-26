@@ -1,0 +1,483 @@
+// End-to-end tests of the built app in Chromium emulating an iPhone.
+// Usage: npm test (in web/). Photos are generated, never real ones.
+import assert from 'node:assert/strict';
+import { after, before, test } from 'node:test';
+import { createReadStream, existsSync, readFileSync } from 'node:fs';
+import { createServer } from 'node:http';
+import { createRequire } from 'node:module';
+import { extname, join } from 'node:path';
+
+const { chromium, devices } = createRequire(import.meta.url)('playwright');
+const { defaultBrowserType, ...iPhone } = devices['iPhone 15'];
+const dist = join(import.meta.dirname, '../dist');
+const types = { '.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.png': 'image/png', '.svg': 'image/svg+xml' };
+
+let server, browser, url;
+const overrides = {};            // path → content, to simulate deployments
+
+before(async () => {
+  server = createServer((request, response) => {
+    const path = new URL(request.url, 'http://x').pathname.replace('/darkbox/', '') || 'index.html';
+    const file = join(dist, path);
+    if (!(path in overrides) && !existsSync(file)) return response.writeHead(404).end();
+    response.setHeader('Content-Type', types[extname(path)] || 'application/octet-stream');
+    path in overrides ? response.end(overrides[path]) : createReadStream(file).pipe(response);
+  });
+  await new Promise(resolve => server.listen(0, resolve));
+  url = `http://localhost:${server.address().port}/darkbox/`;
+  browser = await chromium.launch({ args: ['--use-gl=swiftshader', '--enable-unsafe-swiftshader', '--use-fake-device-for-media-stream', '--use-fake-ui-for-media-stream'] });
+});
+after(async () => { await browser?.close(); server.closeAllConnections(); server.close(); });
+
+// ── Helpers ────────────────────────────────────────────────────────────────────
+
+async function newContext(t, options = {}) {
+  const context = await browser.newContext({ ...iPhone, permissions: ['camera'], reducedMotion: 'reduce', serviceWorkers: 'block', ...options });
+  t.after(() => context.close());
+  await context.route(/fonts\.(googleapis|gstatic)\.com/, route => route.abort());
+  return context;
+}
+
+async function openApp(context) {
+  const page = await context.newPage();
+  page.errors = [];
+  page.on('pageerror', error => page.errors.push(error.message));
+  await page.addInitScript(() => {
+    window.firstShown = () => __app.F[[...document.querySelectorAll('#thumbs .frame')].findIndex(frame => !frame.hidden)];
+  });
+  await page.goto(url);
+  await ready(page);
+  return page;
+}
+const ready = page => page.waitForFunction(() => self.Darkbox?.isOpen && !['busy', 'loading'].includes(document.getElementById('status').dataset.tone));
+const click = (page, selector) => page.evaluate(s => document.querySelector(s).click(), selector);
+
+// Generated photos: 'negative' has an orange mask and a black holder around it.
+const addPhotos = (page, count, { width = 2400, height = 1600, negative = false, stripes = false } = {}) =>
+  page.evaluate(async ({ count, width, height, negative, stripes }) => {
+    const files = [];
+    for (let i = 0; i < count; i++) {
+      const canvas = Object.assign(document.createElement('canvas'), { width, height }), c = canvas.getContext('2d');
+      const border = negative ? width / 8 : 0, gradient = c.createLinearGradient(0, 0, width, height);
+      if (negative) { gradient.addColorStop(0, 'rgb(240,170,110)'); gradient.addColorStop(1, 'rgb(150,60,20)'); }
+      else { gradient.addColorStop(0, `hsl(${i * 40},70%,30%)`); gradient.addColorStop(1, `hsl(${i * 40 + 90},70%,80%)`); }
+      c.fillStyle = '#000'; c.fillRect(0, 0, width, height);
+      c.fillStyle = gradient; c.fillRect(border, border, width - 2 * border, height - 2 * border);
+      if (stripes) { c.fillStyle = '#fff'; for (let x = 0; x < width; x += 2) c.fillRect(x, 0, 1, height); }
+      files.push(new File([await new Promise(r => canvas.toBlob(r, 'image/jpeg', .9))], `photo${i}.jpg`, { type: 'image/jpeg' }));
+    }
+    await __app.addFiles(files, negative ? 'neg' : 'photo');
+  }, { count, width, height, negative, stripes }).then(() => ready(page));
+
+async function startRoll(page, shots) {
+  await page.evaluate(() => __app.openNew('shoot'));
+  await click(page, '#nrgo');
+  await page.waitForFunction(() => document.getElementById('vf').videoWidth > 0);
+  for (let i = 1; i <= shots; i++) {
+    await click(page, '#shut');
+    await page.waitForFunction(n => __app.rolls.at(-1).shots.length === n, i);
+  }
+}
+
+// Pairs a positive, 1800 px wide so it can be told apart, with the negative on screen.
+async function pairPositive(page) {
+  const jpeg = await page.evaluate(async () => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 1800, height: 1200 }), context = canvas.getContext('2d');
+    context.fillStyle = '#48a';
+    context.fillRect(0, 0, 900, 1200);
+    const blob = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg'));
+    return [...new Uint8Array(await blob.arrayBuffer())];
+  });
+  await page.setInputFiles('#reff', { name: 'positive.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg) });
+  await page.waitForFunction(() => __app.F[0].ref);
+  await ready(page);
+}
+
+// Deletes the given parts ('original', 'preview') of every stored photo behind the app's back.
+const deleteStored = (page, ...parts) => page.evaluate(parts => new Promise(resolve => {
+  indexedDB.open('darkbox').onsuccess = ({ target: { result: db } }) => {
+    const transaction = db.transaction(['state', 'data'], 'readwrite');
+    transaction.objectStore('state').get('library').onsuccess = ({ target }) => {
+      for (const { image } of target.result.frames) for (const part of parts) transaction.objectStore('data').delete(image[part]);
+    };
+    transaction.oncomplete = () => { db.close(); resolve(); };
+  };
+}), parts);
+
+// Makes every write of photo data fail as if storage were full, while `full` is true.
+const fillStorage = page => page.evaluate(() => {
+  const put = IDBObjectStore.prototype.put;
+  window.full = true;
+  IDBObjectStore.prototype.put = function (...args) {
+    const request = put.apply(this, args);
+    if (full && this.name === 'data') {
+      Object.defineProperty(this.transaction, 'error', { value: new DOMException('', 'QuotaExceededError') });
+      this.transaction.abort();
+    }
+    return request;
+  };
+});
+
+const develop = page => page.evaluate(() => __app.develop()).then(() => ready(page));
+const flush = page => page.evaluate(() => Darkbox.flush());
+const relaunch = async page => { await flush(page); await page.reload(); await ready(page); };
+const summary = page => page.evaluate(() => ({
+  frames: __app.F.length,
+  readable: __app.F.filter(x => x.image).length,
+  shots: __app.rolls.map(r => r.shots.length),
+  state: document.body.dataset.state,
+  notice: document.querySelector('.dbx-notice').hidden ? '' : document.querySelector('.dbx-notice').textContent
+}));
+const storedCount = page => page.evaluate(() => new Promise(resolve => {
+  indexedDB.open('darkbox').onsuccess = event => {
+    event.target.result.transaction('data').objectStore('data').count().onsuccess = e => { event.target.result.close(); resolve(e.target.result); };
+  };
+}));
+// Average colours on a coarse grid over the first picture of the 'digital' or 'negative' side.
+const displayed = async (page, mode) => {
+  await click(page, `#kind [data-v=${mode}]`);
+  await page.waitForFunction(mode => document.body.dataset.kind === mode && Darkbox.isReady(firstShown()), mode);
+  await ready(page);
+  return page.evaluate(() => {
+    __app.go(__app.F.indexOf(firstShown()), 1);
+    const canvas = document.createElement('canvas'), context = canvas.getContext('2d'), averages = [];
+    canvas.width = canvas.height = 256;
+    context.drawImage(document.getElementById('cv'), 0, 0, 256, 256);
+    for (let y = 0; y < 256; y += 64) for (let x = 0; x < 256; x += 64) {
+      const { data } = context.getImageData(x, y, 64, 64);
+      for (let channel = 0; channel < 3; channel++) {
+        let sum = 0;
+        for (let i = channel; i < data.length; i += 4) sum += data[i];
+        averages.push(sum / 4096);
+      }
+    }
+    return averages;
+  });
+};
+
+// ── Everyday use ───────────────────────────────────────────────────────────────
+
+test('starts empty, without sample photos', async t => {
+  const page = await openApp(await newContext(t));
+  assert.deepEqual(await summary(page), { frames: 0, readable: 0, shots: [], state: 'empty', notice: '' });
+  await click(page, '#kind [data-v=negative]');
+  assert.equal((await summary(page)).state, 'empty');
+  assert.deepEqual(page.errors, []);
+});
+
+test('photos and adjustments come back looking the same', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 2);
+  await page.evaluate(() => {
+    const exposure = document.getElementById('sev');
+    exposure.value = 1;
+    exposure.dispatchEvent(new Event('input'));
+    exposure.dispatchEvent(new Event('change'));
+  });
+  await addPhotos(page, 2, { negative: true });
+  const before = [await displayed(page, 'digital'), await displayed(page, 'negative')].flat();
+  await relaunch(page);
+  assert.equal(await page.evaluate(() => document.body.dataset.kind), 'negative');
+  const after = [await displayed(page, 'digital'), await displayed(page, 'negative')].flat();
+  const difference = Math.max(...after.map((value, i) => Math.abs(value - before[i])));
+  assert.ok(difference < 3, `colours moved by ${difference}`);
+  assert.equal((await summary(page)).frames, 4);
+  assert.ok(await page.evaluate(() => __app.F.find(x => x.sim).sim.ev) === 1);
+  assert.deepEqual(page.errors, []);
+});
+
+test('an undeveloped roll survives and can be developed later', async t => {
+  const page = await openApp(await newContext(t));
+  await startRoll(page, 3);
+  await relaunch(page);
+  assert.deepEqual(await summary(page), { frames: 0, readable: 0, shots: [3], state: 'shoot', notice: '' });
+  await develop(page);
+  await relaunch(page);
+  assert.deepEqual(await summary(page), { frames: 3, readable: 3, shots: [0], state: 'work', notice: '' });
+  assert.deepEqual(page.errors, []);
+});
+
+test('exports JPG in full detail, and video', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 2, { width: 3000, height: 2000, stripes: true });
+  await page.evaluate(() => { __app.B.on = 'none'; });
+  const [jpg] = await Promise.all([page.waitForEvent('download'), click(page, '#sj')]);
+  const { width, contrast } = await page.evaluate(async bytes => {
+    const picture = await createImageBitmap(new Blob([new Uint8Array(bytes)]));
+    const canvas = document.createElement('canvas'), context = canvas.getContext('2d');
+    canvas.width = canvas.height = 100;
+    context.drawImage(picture, -1000, -1000);
+    const { data } = context.getImageData(0, 50, 100, 1);
+    let sum = 0;
+    for (let i = 4; i < data.length; i += 4) sum += Math.abs(data[i] - data[i - 4]);
+    return { width: picture.width, contrast: sum / 99 };
+  }, [...readFileSync(await jpg.path())]);
+  assert.equal(width, 3000);
+  assert.ok(contrast > 40, `one-pixel stripes have a contrast of only ${contrast}`);
+  await click(page, '#vres [data-v="1440"]');
+  const [video] = await Promise.all([page.waitForEvent('download'), click(page, '#sv')]);
+  assert.match(video.suggestedFilename(), /^photo0_develop\.(mp4|webm)$/);
+  assert.deepEqual(page.errors, []);
+});
+
+test('removed photos are cleaned up', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 2);
+  await relaunch(page);
+  const stored = await storedCount(page);
+  await click(page, '#rm');
+  await relaunch(page);
+  await click(page, '#rot');
+  await flush(page);
+  assert.ok(await storedCount(page) < stored);
+});
+
+test('a paired positive survives and can be swapped', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 1, { negative: true });
+  await pairPositive(page);
+  await relaunch(page);
+  await page.waitForFunction(() => document.getElementById('ownimg').naturalWidth > 0);
+  await click(page, '#refs');
+  await page.waitForFunction(() => __app.F[0].ref && __app.F[0].image.width === 1800);
+  await ready(page);
+  await relaunch(page);
+  assert.deepEqual(await page.evaluate(() => [__app.F[0].image.width, __app.F[0].ref.image.width]), [1800, 2400]);
+  assert.deepEqual(page.errors, []);
+});
+
+test('share sheet asks for a second tap when the first no longer counts', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 1);
+  await page.evaluate(() => {
+    window.shared = 0;
+    navigator.canShare = () => true;
+    navigator.share = async () => { if (!shared++) throw new DOMException('', 'NotAllowedError'); };
+  });
+  await click(page, '#sj');
+  await page.waitForSelector('dialog[open]');
+  await page.click('dialog[open] .btn');
+  await page.waitForFunction(() => document.getElementById('xmsg').textContent.startsWith('已保存'));
+  assert.equal(await page.evaluate(() => shared), 2);
+  assert.equal(await page.locator('dialog[open]').count(), 0);
+});
+
+// ── When things go wrong ───────────────────────────────────────────────────────
+
+test('a failed restore never overwrites the library', async t => {
+  const context = await newContext(t), page = await openApp(context);
+  await addPhotos(page, 2);
+  await flush(page);
+  const stored = await storedCount(page);
+  await page.close();
+  const broken = await context.newPage();
+  await broken.route('**/library.js', async route => {
+    const body = readFileSync(join(dist, 'library.js'), 'utf8').replace('const STATE_VERSION = 1', 'const STATE_VERSION = 0');
+    await route.fulfill({ body, contentType: 'text/javascript' });
+  });
+  await broken.goto(url);
+  await ready(broken);
+  assert.match((await summary(broken)).notice, /不会保存/);
+  await addPhotos(broken, 1);
+  await flush(broken);
+  assert.equal(await storedCount(broken), stored);
+  await broken.close();
+  assert.equal((await summary(await openApp(context))).frames, 2);
+});
+
+test('shots that fail to develop can always be developed later', async t => {
+  const page = await openApp(await newContext(t));
+  const failOn = (...calls) => page.evaluate(calls => {
+    const original = window.createImageBitmap; let count = 0;
+    window.createImageBitmap = (...args) => calls.includes(++count) ? Promise.reject(new Error('out of memory')) : original(...args);
+  }, calls);
+  await startRoll(page, 3);
+  await failOn(1, 2, 3);
+  await page.evaluate(() => __app.develop());
+  await relaunch(page);
+  assert.deepEqual((await summary(page)).shots, [3]);
+
+  await failOn(2);
+  await page.evaluate(() => __app.develop());
+  await flush(page);
+  assert.match((await summary(page)).notice, /1 张没有冲出来/);
+  await relaunch(page);
+  assert.deepEqual({ ...await summary(page) }, { frames: 2, readable: 2, shots: [0, 1], state: 'work', notice: '' });
+
+  await click(page, '#rollmenu .live');
+  await develop(page);
+  assert.deepEqual({ ...await summary(page) }, { frames: 3, readable: 3, shots: [0, 0], state: 'work', notice: '' });
+});
+
+test('developing while storage is full keeps the shots', async t => {
+  const page = await openApp(await newContext(t));
+  await startRoll(page, 2);
+  await flush(page);
+  await fillStorage(page);
+  await page.evaluate(() => __app.develop());
+  await relaunch(page);
+  assert.deepEqual((await summary(page)).shots, [2]);
+  await develop(page);
+  assert.equal((await summary(page)).frames, 2);
+});
+
+test('an unreadable photo can be removed and does not hide the others', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 2);
+  await flush(page);
+  await deleteStored(page, 'original', 'preview');
+  await relaunch(page);
+  assert.equal((await summary(page)).state, 'work');
+  assert.match(await page.evaluate(() => document.getElementById('msg').textContent), /读不出来/);
+  await click(page, '#rm');
+  await relaunch(page);
+  assert.equal((await summary(page)).frames, 1);
+});
+
+test('a slow photo does not undo switching to the other side', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 1);
+  await relaunch(page);
+  await page.addInitScript(() => {
+    const decode = Image.prototype.decode;
+    Image.prototype.decode = async function () { await decode.call(this); await new Promise(resolve => setTimeout(resolve, 800)); };
+  });
+  await page.reload();
+  await page.waitForFunction(() => self.Darkbox?.isOpen);
+  await click(page, '#kind [data-v=negative]');
+  await page.waitForTimeout(1500);
+  assert.equal(await page.evaluate(() => document.body.dataset.kind), 'negative');
+});
+
+test('swapping a pair while storage is full keeps the negative', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 1, { negative: true });
+  await pairPositive(page);
+  await relaunch(page);
+  await fillStorage(page);
+  await click(page, '#refs');
+  await page.waitForFunction(() => __app.F[0].ref && __app.F[0].image.width === 1800);
+  await relaunch(page);
+  await click(page, '#rot');
+  await relaunch(page);
+  await page.waitForFunction(() => Darkbox.isReady(__app.F[0]));
+  assert.deepEqual(await page.evaluate(() => [__app.F[0].image.width, __app.F[0].ref.image.width]), [1800, 2400]);
+});
+
+test('a pair that fails to swap stays as it was', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 1, { negative: true });
+  await pairPositive(page);
+  await page.evaluate(() => { URL.createObjectURL = (original => { let count = 0; return blob => { if (++count === 3) throw new Error('out of memory'); return original.call(URL, blob); }; })(URL.createObjectURL); });
+  await click(page, '#refs');
+  await page.waitForFunction(() => document.getElementById('msg').textContent === '对调失败');
+  await page.waitForFunction(() => Darkbox.isReady(__app.F[0]));
+  assert.deepEqual(await page.evaluate(() => [__app.F[0].image.width, __app.F[0].ref.image.width]), [2400, 1800]);
+});
+
+test('lost previews are rebuilt from the originals', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 2);
+  await flush(page);
+  await deleteStored(page, 'preview');
+  await relaunch(page);
+  await page.waitForFunction(() => __app.F.every(Darkbox.isReady));
+});
+
+test('a photo without a preview is refused', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 1);
+  await page.evaluate(() => {
+    const toBlob = HTMLCanvasElement.prototype.toBlob;
+    HTMLCanvasElement.prototype.toBlob = function (callback, ...rest) { this.width === 1280 ? callback(null) : toBlob.call(this, callback, ...rest); };
+  });
+  await addPhotos(page, 1);
+  assert.equal((await summary(page)).frames, 1);
+});
+
+test('saving recovers when the database connection is lost', async t => {
+  const page = await openApp(await newContext(t));
+  await page.evaluate(() => {
+    const original = IDBDatabase.prototype.transaction; let failures = 1;
+    IDBDatabase.prototype.transaction = function (...args) { if (failures-- > 0) this.close(); return original.apply(this, args); };
+  });
+  await addPhotos(page, 1);
+  await relaunch(page);
+  assert.equal((await summary(page)).frames, 1);
+});
+
+test('running out of space is visible while shooting, and saving resumes', async t => {
+  const page = await openApp(await newContext(t));
+  await fillStorage(page);
+  await startRoll(page, 1);
+  await flush(page);
+  assert.match((await summary(page)).notice, /空间不够/);
+  await page.evaluate(() => { full = false; });
+  await flush(page);
+  assert.equal((await summary(page)).notice, '');
+  await relaunch(page);
+  assert.deepEqual((await summary(page)).shots, [1]);
+});
+
+test('only the newest window saves', async t => {
+  const context = await newContext(t), first = await openApp(context);
+  await addPhotos(first, 1);
+  await flush(first);
+  const second = await openApp(context);
+  await addPhotos(second, 1);
+  await flush(second);
+  await first.evaluate(() => document.getElementById('rot').click());
+  await flush(first);
+  assert.match((await summary(first)).notice, /另一个窗口/);
+  await relaunch(second);
+  assert.equal((await summary(second)).frames, 2);
+});
+
+test('many photos stay within the texture budget', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 60, { width: 1600, height: 1200 });
+  const measure = () => page.evaluate(() => __app.F.reduce((sum, { image: i }) => sum + (i.texture ? i.previewWidth * i.previewHeight * 4 : 0), 0) / 2 ** 20);
+  assert.ok(await measure() <= 160);
+  await relaunch(page);
+  await page.waitForFunction(() => [...document.querySelectorAll('#thumbs .frame canvas')].every(c => c.width === 168));
+  assert.ok(await measure() <= 160);
+  assert.equal(await page.evaluate(() => __app.F.filter(x => x.blob).length), 60);
+});
+
+test('a small photo in a large window does not hang', async t => {
+  const page = await openApp(await newContext(t, { ...devices['Desktop Chrome'], viewport: { width: 1728, height: 1000 }, deviceScaleFactor: 2 }));
+  await addPhotos(page, 1, { width: 1440, height: 1080 });
+  await relaunch(page);
+  assert.equal((await summary(page)).readable, 1);
+});
+
+test('works offline, repairs its cache, and rejects a stale file during an update', async t => {
+  const page = await openApp(await newContext(t, { serviceWorkers: 'allow' }));
+  t.after(() => { for (const path in overrides) delete overrides[path]; });
+  const cached = () => page.evaluate(async () => (await (await caches.open('darkbox')).keys()).length);
+  const total = Object.keys(JSON.parse(readFileSync(join(dist, 'sw.js'), 'utf8').match(/FILES = ({.*});/)[1])).length;
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  assert.equal(await cached(), total);
+
+  await page.evaluate(async () => { const cache = await caches.open('darkbox'); for (const key of await cache.keys()) if (key.url.includes('engine.js')) await cache.delete(key); });
+  await page.reload(); await ready(page);
+  assert.equal(await cached(), total);
+
+  await page.context().setOffline(true);
+  await page.reload(); await ready(page);
+  await addPhotos(page, 1);
+  await page.context().setOffline(false);
+
+  // sw.js announces a new notice.js, but the server still sends the old one.
+  overrides['sw.js'] = readFileSync(join(dist, 'sw.js'), 'utf8').replace(/("notice\.js":")[0-9a-f]+/, `$1${'0'.repeat(64)}`);
+  const outcome = await page.evaluate(async () => {
+    const registration = await navigator.serviceWorker.ready;
+    const installing = new Promise(resolve => { registration.onupdatefound = () => resolve(registration.installing); });
+    registration.update();
+    const worker = await installing;
+    return new Promise(resolve => { worker.onstatechange = () => resolve(worker.state); });
+  });
+  assert.equal(outcome, 'redundant');
+  await relaunch(page);
+  assert.equal((await summary(page)).frames, 1);
+});
