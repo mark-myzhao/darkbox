@@ -1585,6 +1585,222 @@ body[data-locked="1"]:not([data-reversal="1"]) .paper-row.paper-row { display: f
 /* The shutter flash overlay must never take taps (it stays on the finder after the animation) */
 .finder.snap::after { pointer-events: none; }
 /*CRAFT-END*/
+/*CRAFT2-START*/
+/* ───────────── Craft 2: the shared chrome, made like the loading sheet ─────────────
+   Same light (soft, upper left), faces told apart by tone, 1px light-catching edges, soft contact shadows.
+   No ink outlines, no offset shadows, no key lips. */
+:root {
+  --edge: rgba(30, 26, 14, .17); --edge-hi: rgba(255, 255, 255, .7);
+  --lift: 0 1px 1.5px rgba(24, 18, 6, .16), 0 4px 8px -4px rgba(24, 18, 6, .26);
+  --lift-key: 0 1px 1.5px rgba(0, 0, 0, .3), 0 5px 9px -4px rgba(0, 0, 0, .38);
+  --float: 0 0 0 1px var(--edge), 0 2px 5px rgba(24, 18, 6, .1), 0 18px 36px -12px rgba(24, 18, 6, .42);
+  --well: color-mix(in srgb, var(--ink) 7%, transparent);
+  --board-ink: #17150F;
+}
+:root[data-theme="dark"] {
+  --edge: rgba(255, 250, 235, .13); --edge-hi: rgba(255, 255, 255, .09);
+  --lift: 0 1px 1.5px rgba(0, 0, 0, .5), 0 4px 8px -4px rgba(0, 0, 0, .7);
+  --lift-key: 0 1px 1.5px rgba(0, 0, 0, .5), 0 5px 9px -4px rgba(0, 0, 0, .7);
+  --float: 0 0 0 1px var(--edge), 0 18px 36px -10px #000;
+  --well: rgba(0, 0, 0, .28);
+}
+
+/* Buttons: one geometry. Primary is the dark key, secondary the light key */
+.btn {
+  height: 48px; border-radius: 7px; font: 700 16px/24px var(--f-text); letter-spacing: .04em;
+  background: linear-gradient(var(--key-hi), var(--key)); color: var(--key-ink);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), var(--lift-key);
+  transition: transform .08s, box-shadow .08s;
+}
+.btn:hover { transform: none; }
+.btn:active:not(:disabled) { transform: translateY(1px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 0 1px rgba(0, 0, 0, .4); }
+.btn-line, .btn-line:active, .btn-line[aria-pressed="true"] { height: var(--ctl-h); margin-top: 0; border: 0; border-radius: 7px; }
+.btn-line {
+  background: linear-gradient(var(--key2), var(--key2-lo)); color: var(--key2-ink);
+  box-shadow: inset 0 1px 0 var(--edge-hi), 0 0 0 1px var(--edge), var(--lift);
+  transition: transform .08s, box-shadow .08s;
+}
+.btn-line:active { transform: translateY(1px); box-shadow: inset 0 1px 0 var(--edge-hi), 0 0 0 1px var(--edge); }
+.btn-line[aria-pressed="true"] { background: linear-gradient(var(--key-hi), var(--key)); color: var(--key-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), var(--lift-key); }
+.btn-dashed, .btn-dashed:active { height: 48px; border: 1px dashed var(--mute); background: none; box-shadow: none; }
+.row > .btn, .row > .btn-line { height: 48px; }
+
+/* Round keys: play and the picture tools */
+.play, :root[data-theme="dark"] .play { background: linear-gradient(var(--key-hi), var(--key)); color: var(--key-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), var(--lift-key); transition: transform .08s, box-shadow .08s; }
+.play:active { transform: translateY(1px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .1), 0 0 1px rgba(0, 0, 0, .4); }
+.tool:hover { background: var(--well); box-shadow: none; }
+.tool:active { transform: translateY(1px); }
+.more[open] > summary { background: linear-gradient(var(--key-hi), var(--key)); color: var(--key-ink); }
+
+/* Segmented control: a shallow well with one raised key */
+.seg { height: var(--ctl-h); padding: 3px; gap: 2px; border: 0; border-radius: 9px; background: var(--well); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .12), inset 0 0 0 1px var(--edge); }
+.seg button, .seg button + button { height: auto; align-self: stretch; border: 0; border-radius: 6px; color: var(--mute); transition: color .12s; }
+.seg button[aria-checked="true"] { margin: 0; padding-top: 0; background: linear-gradient(var(--key2), var(--key2-lo)); color: var(--key2-ink); font-weight: 700; box-shadow: inset 0 1px 0 var(--edge-hi), 0 0 0 1px var(--edge), 0 1px 2px rgba(0, 0, 0, .18); }
+.seg button[aria-checked="false"]:active { background: var(--well); }
+
+/* Chips: light keys in a grid, all one height */
+.chips { gap: 7px; padding: 3px; }
+.chips button, .chips button[aria-checked="true"], .chips button:active { height: 40px; margin-top: 0; border: 0; border-radius: 7px; }
+.chips button { background: linear-gradient(var(--key2), var(--key2-lo)); color: var(--key2-ink); box-shadow: inset 0 1px 0 var(--edge-hi), 0 0 0 1px var(--edge), 0 1px 1.5px rgba(24, 18, 6, .12); transition: transform .08s; }
+.chips button:active { transform: translateY(1px); }
+.chips button[aria-checked="true"] { background: linear-gradient(var(--key-hi), var(--key)); color: var(--key-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .16), 0 1px 2px rgba(0, 0, 0, .3); }
+@media (max-width: 999px) { .chips button, .chips button[aria-checked="true"], .chips button:active { height: 44px; } }
+
+/* Slider knobs: small light keys */
+.range::-webkit-slider-thumb { border: 0; background: linear-gradient(var(--key2), var(--key2-lo)); box-shadow: inset 0 1px 0 var(--edge-hi), 0 0 0 1px var(--edge), 0 1px 3px rgba(0, 0, 0, .3); }
+.range::-moz-range-thumb { border: 0; background: linear-gradient(var(--key2), var(--key2-lo)); box-shadow: inset 0 1px 0 var(--edge-hi), 0 0 0 1px var(--edge), 0 1px 3px rgba(0, 0, 0, .3); }
+.groove .range::-webkit-slider-thumb, .groove .range:active::-webkit-slider-thumb { margin-top: -1px; border-radius: 6px; background: linear-gradient(var(--mute), var(--mute)) center / 1.5px 10px no-repeat, linear-gradient(var(--key2), var(--key2-lo)); box-shadow: inset 0 1px 0 var(--edge-hi), 0 0 0 1px var(--edge), 0 1px 3px rgba(0, 0, 0, .3); }
+.groove .range::-moz-range-thumb { border-radius: 6px; background: linear-gradient(var(--mute), var(--mute)) center / 1.5px 10px no-repeat, linear-gradient(var(--key2), var(--key2-lo)); box-shadow: inset 0 1px 0 var(--edge-hi), 0 0 0 1px var(--edge), 0 1px 3px rgba(0, 0, 0, .3); }
+#t::-webkit-slider-thumb { border: 0; border-radius: 5px; background: linear-gradient(var(--sleeve), var(--sleeve)) 50% 5px / calc(100% - 10px) 12px no-repeat, linear-gradient(#FDFCF8, #EFECE2); box-shadow: 0 0 0 1px rgba(30, 26, 14, .3), 0 1px 3px rgba(0, 0, 0, .35); }
+#t::-moz-range-thumb { border: 0; border-radius: 5px; background: linear-gradient(var(--sleeve), var(--sleeve)) 50% 5px / calc(100% - 10px) 12px no-repeat, linear-gradient(#FDFCF8, #EFECE2); box-shadow: 0 0 0 1px rgba(30, 26, 14, .3), 0 1px 3px rgba(0, 0, 0, .35); }
+.stop-dot { border: 1px solid var(--mute); box-shadow: none; }
+.field { border: 0; border-radius: 7px; background: var(--well); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .12), inset 0 0 0 1px var(--edge); }
+.bar { border: 0; background: var(--well); box-shadow: inset 0 0 0 1px var(--edge); }
+.bar i { border-right: 0; }
+.swatch { border-width: 1px; }
+
+/* Header: a printed strip of the film's own board, folded over the table's top edge */
+.band {
+  border: 0; color: var(--board-ink);
+  background-color: color-mix(in oklab, var(--sleeve) 86%, #A3977C);
+  background-image: var(--grain), var(--fibre), linear-gradient(180deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, 0) 46%, rgba(0, 0, 0, .1));
+  background-size: 180px 180px, 240px 120px, auto;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .42), inset 0 -1px 0 rgba(0, 0, 0, .16), 0 1px 0 rgba(0, 0, 0, .22), 0 10px 18px -10px rgba(0, 0, 0, .42);
+}
+.band .wordmark { color: var(--board-ink); opacity: .92; }
+.band .seg-kind { height: var(--ctl-h); padding: 3px; border: 0; border-radius: 9px; background: rgba(20, 16, 6, .17); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .22), 0 1px 0 rgba(255, 255, 255, .22); }
+.band .seg-kind::before { top: 3px; bottom: 3px; left: 3px; width: calc(50% - 3px); border-radius: 6px; background: linear-gradient(#FDFCF8, #F0EDE3); box-shadow: inset 0 1px 0 #fff, 0 1px 2px rgba(0, 0, 0, .3); transition: transform .2s cubic-bezier(.2, .8, .3, 1); }
+.band .seg-kind button, .band .seg-kind button[aria-checked="true"] { background: none; box-shadow: none; color: var(--board-ink); }
+.band .seg-kind button[aria-checked="false"] { opacity: .72; }
+.theme { border: 0; color: var(--board-ink); background: linear-gradient(rgba(255, 255, 255, .34), rgba(255, 255, 255, .14)); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 0 0 1px rgba(20, 16, 6, .16), 0 1px 2px rgba(0, 0, 0, .18); transition: transform .08s; }
+.theme:active { transform: translateY(1px); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 0 0 1px rgba(20, 16, 6, .16); }
+.band .btn { background: linear-gradient(#2A2823, #1C1A16); color: #F6F3EA; }
+.band .boxmark { color: var(--board-ink); }
+
+/* Panel: paper with a soft edge; tabs are plain words with an ink underline, as on the sheet */
+.tabs { align-items: center; gap: 2px; background: none; border-bottom: 1px solid var(--edge); box-shadow: none; }
+.tab, .tab:hover, .tab[aria-selected="true"] { flex: none; min-width: 0; height: 44px; margin: 0; padding: 0 14px; border: 0; border-radius: 6px; background: none; font: 500 16px/44px var(--f-text); letter-spacing: .02em; }
+.tab[aria-selected="true"] { font-weight: 700; }
+.tab::after, .tab[aria-selected="true"]::after { content: ""; display: block; position: absolute; left: 14px; right: 14px; top: auto; bottom: 7px; width: auto; height: 2px; margin: 0; border-radius: 1px; background: currentColor; transform: scaleX(0); transition: transform .2s cubic-bezier(.2, .8, .3, 1); }
+.tab[aria-selected="true"]::after { transform: none; }
+@media (max-width: 999px) {
+  .tabs { justify-content: space-around; height: auto; border-bottom: 0; border-top: 0; background: var(--grain-soft), var(--paper); background-size: 180px 180px, auto; box-shadow: inset 0 1px 0 var(--edge-hi), 0 -1px 0 var(--edge), 0 -10px 20px -12px rgba(0, 0, 0, .3); }
+  .tab, .tab:hover, .tab[aria-selected="true"] { flex: 1; height: 52px; line-height: 52px; }
+  .tab::after, .tab[aria-selected="true"]::after { left: calc(50% - 16px); right: calc(50% - 16px); bottom: 10px; }
+}
+hr.sep { border: 0; height: 1px; background: var(--edge); }
+
+/* Tiles: small prints lying on the paper */
+.tile { border-radius: 5px; overflow: hidden; box-shadow: 0 0 0 1px var(--edge), 0 1px 2px rgba(24, 18, 6, .12), 0 5px 9px -5px rgba(24, 18, 6, .28); }
+.tile[aria-checked="true"] { box-shadow: 0 0 0 2px var(--paper), 0 0 0 3.5px var(--ink), 0 6px 12px -4px rgba(24, 18, 6, .35); }
+.tile[aria-checked="true"] .tile-pic::after { box-shadow: none; }
+.films .tile-name { box-shadow: inset 4px 0 0 color-mix(in oklab, var(--tile) 86%, #A3977C); }
+.tray { border: 0; border-radius: 9px; background: var(--well); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .12), inset 0 0 0 1px var(--edge); }
+
+/* Lock box: the loaded film's carton front, printed board with a dark end */
+.fbox, :root[data-theme="dark"] .fbox {
+  border: 0; border-radius: 5px;
+  background-color: color-mix(in oklab, var(--c) 86%, #A3977C);
+  background-image: var(--grain), linear-gradient(160deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, 0) 45%, rgba(0, 0, 0, .07));
+  background-size: 180px 180px, auto;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .45), inset 1px 0 0 rgba(255, 255, 255, .2), 0 0 0 1px rgba(20, 16, 6, .1), 0 1px 2px rgba(0, 0, 0, .22), 0 12px 20px -10px rgba(0, 0, 0, .45);
+}
+.fbox-main { background: none; color: var(--board-ink); }
+.fbox-main span i + i { border-left-width: 1px; }
+.fbox-side { background: var(--grain-soft), linear-gradient(180deg, #24221E, #171512); background-size: 180px 180px, auto; color: color-mix(in oklab, var(--c) 86%, #A3977C); box-shadow: inset 1px 0 0 rgba(255, 255, 255, .1); }
+
+/* Menus and dialogs: sheets of the same paper, floating */
+.menu { padding: 6px; border: 0; border-radius: 11px; background: var(--grain-soft), var(--sheet); background-size: 180px 180px, auto; color: var(--sheet-ink); box-shadow: inset 0 1px 0 var(--edge-hi), var(--float); }
+.menu button { border-radius: 7px; }
+.menu button:hover { background: var(--well); color: inherit; }
+.menu button[aria-pressed="true"], .pop button[aria-checked="true"] { background: linear-gradient(var(--key-hi), var(--key)); color: var(--key-ink); }
+.pop button em { border-width: 1px; }
+.dlg { border: 0; border-radius: 14px; background: var(--grain-soft), var(--sheet); background-size: 180px 180px, auto; color: var(--sheet-ink); box-shadow: inset 0 1px 0 var(--edge-hi), 0 0 0 1px var(--edge), 0 30px 60px -16px rgba(0, 0, 0, .55); }
+.dlg::backdrop { background: rgba(14, 13, 10, .46); }
+
+/* Strip: the roll as a small metal cassette, lit from the left; frames with a finer current mark */
+.can {
+  border: 0; border-radius: 4px; color: var(--board-ink);
+  background-color: color-mix(in oklab, var(--sleeve) 86%, #A3977C);
+  box-shadow: 0 0 0 1px rgba(0, 0, 0, .55), 0 2px 5px rgba(0, 0, 0, .4);
+  background-image: var(--grain-soft), linear-gradient(180deg, rgba(255, 255, 255, .34), rgba(255, 255, 255, .08) 24%, rgba(255, 255, 255, 0) 50%, rgba(0, 0, 0, .26)), linear-gradient(90deg, #D9D6CB 0, #8E8B80 9px, rgba(0, 0, 0, .55) 9px 10px, transparent 10px calc(100% - 10px), rgba(0, 0, 0, .55) calc(100% - 10px) calc(100% - 9px), #A5A297 calc(100% - 9px), #6F6C63);
+  background-size: 180px 180px, auto, auto;
+}
+.can::after { border-right-width: 1.5px; border-bottom-width: 1.5px; opacity: .8; }
+.rollbtn:active .can { transform: translateY(1px); }
+@media (max-width: 999px) {
+  .can {
+    border-radius: 0 4px 4px 0;
+    background-image: var(--grain-soft), linear-gradient(90deg, rgba(0, 0, 0, .12), rgba(255, 255, 255, .34) 26%, rgba(255, 255, 255, 0) 55%, rgba(0, 0, 0, .28)), linear-gradient(180deg, #D9D6CB 0, #8E8B80 7px, rgba(0, 0, 0, .55) 7px 8px, transparent 8px calc(100% - 8px), rgba(0, 0, 0, .55) calc(100% - 8px) calc(100% - 7px), #A5A297 calc(100% - 7px), #6F6C63);
+  }
+}
+.frame canvas, .frame img { border-radius: 1.5px; box-shadow: 0 0 0 .5px rgba(255, 255, 255, .12); }
+.frame[aria-current="true"] canvas, .frame[aria-current="true"] img { outline: 1.5px solid #F4F1E6; outline-offset: 2px; }
+.frame-add { border: 1px dashed rgba(244, 241, 230, .6); border-radius: 3px; color: rgba(244, 241, 230, .85); }
+
+/* Camera: leatherette body, machined edges, glass over the finder */
+.cam, :root[data-theme="dark"] .cam {
+  background: var(--grain), linear-gradient(170deg, #302F2B, #1C1B19 55%, #151412); background-size: 180px 180px, auto;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .2), inset 1px 0 0 rgba(255, 255, 255, .06), inset 0 -1px 0 rgba(0, 0, 0, .7), 0 0 0 1px rgba(0, 0, 0, .55), 0 2px 3px rgba(0, 0, 0, .35), 0 26px 38px -20px rgba(0, 0, 0, .6);
+}
+.memo { border-radius: 3px; background-color: color-mix(in oklab, var(--sleeve) 86%, #A3977C); background-image: var(--grain-soft); background-size: 180px 180px; color: var(--board-ink); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .35), 0 0 0 1px rgba(0, 0, 0, .8), 0 1px 0 1px rgba(255, 255, 255, .12); }
+.memo i { background: #1C1A16; color: color-mix(in oklab, var(--sleeve) 86%, #A3977C); }
+.counter { background: linear-gradient(#E4E0D3, #F6F3EA 60%); box-shadow: inset 0 2px 3px rgba(0, 0, 0, .32), 0 0 0 1px #000, 0 1px 0 1px rgba(255, 255, 255, .16); }
+.finder, body[data-fmt="120"] .finder { border-radius: 7px; box-shadow: 0 0 0 1px #000, 0 0 0 2.5px #2E2D2A, 0 1px 0 2.5px rgba(255, 255, 255, .16), inset 0 0 0 1px rgba(255, 255, 255, .05); }
+/* Glass: a faint diagonal reflection. It sits under the bright frame and the focal button and never takes taps */
+.finder::before { content: ""; position: absolute; inset: 0; pointer-events: none; background: linear-gradient(118deg, rgba(255, 255, 255, .1), rgba(255, 255, 255, .025) 30%, rgba(255, 255, 255, 0) 30.3%); }
+.brite { border-width: 1.5px; border-color: rgba(255, 255, 255, .78); }
+.brite::after { border-width: 1.5px; }
+.wheel { border-radius: 4px; background: repeating-linear-gradient(90deg, #4A4944 0 1.5px, #131210 1.5px 3.5px); box-shadow: 0 0 0 1px #000, 0 1px 0 1px rgba(255, 255, 255, .1), inset 0 5px 5px -2px rgba(255, 255, 255, .22), inset 0 -6px 6px -2px rgba(0, 0, 0, .6); }
+.shutter, .shutter:active:not(:disabled) {
+  background: radial-gradient(circle, rgba(255, 255, 255, .22), rgba(255, 255, 255, 0) 16px) 38% 34% / 100% 100% no-repeat,
+    radial-gradient(circle, color-mix(in oklab, var(--sleeve) 86%, #A3977C) 0 22px, #0E0E0C 22.6px 24.2px, transparent 24.8px),
+    conic-gradient(from 210deg, #F6F3EA, #A9A69B, #F1EEE4, #8D8A80, #F6F3EA) ;
+  box-shadow: 0 0 0 1px #000, 0 1px 0 1px rgba(255, 255, 255, .14), 0 3px 5px rgba(0, 0, 0, .6);
+  transition: transform .06s, box-shadow .06s;
+}
+.shutter::after { display: none; }
+.shutter:active:not(:disabled) { transform: translateY(1px) scale(.985); box-shadow: 0 0 0 1px #000, 0 1px 2px rgba(0, 0, 0, .6); }
+.cam .btn { height: 44px; border-radius: 7px; background: linear-gradient(#FBFAF5, #E8E4D8); color: #1A1814; box-shadow: inset 0 1px 0 #fff, 0 0 0 1px #000, 0 2px 4px rgba(0, 0, 0, .5); }
+.cam .btn::before { box-shadow: inset 0 1px 1px rgba(0, 0, 0, .7); }
+
+/* Empty states: a paper card on the table inside a finely dashed placement mark */
+body[data-state="empty"] .empty { border: 1px dashed color-mix(in srgb, var(--ink) 45%, transparent); border-radius: 8px; }
+.door, .door:active { border: 0; margin-bottom: 0; border-radius: 10px; }
+.door { background: var(--grain-soft), linear-gradient(var(--key2), var(--key2-lo)); background-size: 180px 180px, auto; color: var(--key2-ink); box-shadow: inset 0 1px 0 var(--edge-hi), 0 0 0 1px var(--edge), 0 2px 4px rgba(24, 18, 6, .12), 0 16px 26px -14px rgba(24, 18, 6, .45); transition: transform .08s, box-shadow .08s; }
+.door:active { transform: translateY(1px); box-shadow: inset 0 1px 0 var(--edge-hi), 0 0 0 1px var(--edge), 0 1px 2px rgba(24, 18, 6, .2); }
+.door-art { filter: drop-shadow(0 5px 5px rgba(0, 0, 0, .24)); }
+.door b { font: 700 18px/28px var(--f-text); letter-spacing: .04em; }
+
+@media (prefers-reduced-motion: reduce) {
+  .btn, .btn-line, .play, .theme, .door, .chips button, .tab::after, .band .seg-kind::before, .shutter, .door-art { transition: none; }
+}
+/* Focus: one fine ring set off from the control, light on the dark objects; the control keeps its own shadow */
+:focus-visible:not(.range) { outline: 2px solid var(--ink) !important; outline-offset: 2px !important; }
+:focus-visible:not(.range):not(.dlg):not(.field) { box-shadow: none !important; }
+.cam :focus-visible, .strip :focus-visible { outline-color: #F4F1E6 !important; }
+.dlg:focus-visible { outline: none !important; }
+/* Dialog actions: two keys of one height; the destructive one is printed red */
+.dlg-s { padding: 22px 20px 20px; }
+.delt { font-size: 16px; line-height: 24px; }
+.pair > .btn, .pair > .btn-line, .pair > .btn-line:active { height: 48px; font: 700 16px/24px var(--f-text); letter-spacing: .04em; }
+.btn-danger { border: 0; background: linear-gradient(#D5402A, #BE2F1B); color: #FFF8F2; }
+/* Findings from independent testing */
+.cam .btn, #dev { white-space: nowrap; }
+@media (max-width: 999px) { .pane-export { padding-bottom: 96px; } }
+/* Phone held sideways: finder on the left, controls in a column on the right, everything within one screen */
+@media (orientation: landscape) and (max-height: 520px) {
+  body[data-state="shoot"] .strip, body[data-state="shoot"] .band { display: none; }
+  body[data-state="shoot"] .cam, body[data-state="shoot"][data-fmt="120"] .cam { position: fixed; inset: 0; z-index: 40; width: auto; height: auto; box-sizing: border-box; display: grid; grid-template-columns: minmax(0, 1fr) 132px; grid-template-rows: auto minmax(0, 1fr); gap: 8px 12px; padding: 10px 12px; border-radius: 0; }
+  body[data-state="shoot"] .cam-top { grid-column: 2; grid-row: 1; flex-direction: column; align-items: stretch; height: auto; gap: 8px; }
+  body[data-state="shoot"] .finder, body[data-state="shoot"][data-fmt="120"] .finder { grid-column: 1; grid-row: 1 / 3; width: auto; height: 100%; max-width: 100%; aspect-ratio: 3 / 2; justify-self: center; align-self: center; margin: 0; }
+  body[data-state="shoot"][data-fmt="120"] .finder { aspect-ratio: 1; }
+  body[data-state="shoot"] .cam-bot { grid-column: 2; grid-row: 2; display: flex; flex-direction: column; align-items: center; justify-content: space-between; gap: 8px; }
+  body[data-state="shoot"] .wheel { display: none; }
+  body[data-state="shoot"] .cam .btn { justify-self: auto; width: 100%; }
+  .sheet { max-height: 100dvh; overflow: auto; }
+}
+/*CRAFT2-END*/
 </style>
 </head>
 <body data-kind="digital" data-tab="look" data-border="film" data-state="empty">
