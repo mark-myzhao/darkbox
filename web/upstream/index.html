@@ -1944,6 +1944,10 @@ body[data-locked="1"]:not([data-reversal="1"]) .row.paper-row.paper-row { displa
   body[data-state="work"] .pane hr.sep { margin: 8px 0; }
   body[data-state="work"] .pane-export hr.sep { display: none; }
   body[data-state="work"] .pane-export .fine { display: none; }   /* the same line is in the About sheet */
+  /* the result of a save stands at the head of the pane, above everything, so it is never under the fold */
+  body[data-state="work"][data-tab="export"][data-export="done"] .pane-export { display: flex; flex-direction: column; }
+  body[data-state="work"][data-export="done"] .pane-export #xmsg { order: -1; margin: 0 0 8px; flex: none; }
+  body[data-state="work"][data-export="done"] .pane-export > * { flex: none; }
   /* video export: lower rows so everything fits, and the save button stays at the foot of the pane whatever is open above it */
   body[data-state="work"][data-xk="vid"] .pane-export .seg { height: 34px; min-height: 0; }
   body[data-state="work"][data-xk="vid"] .pane-export .seg button { min-height: 0; font-size: 13px; }
@@ -2020,7 +2024,7 @@ body[data-locked="1"]:not([data-reversal="1"]) .row.paper-row.paper-row { displa
   .band-left { gap: 8px; }
   .band-actions { gap: 5px; }
   .band .theme, .band #sj-top { width: 38px; height: 38px; min-width: 0; }
-  .seg-kind { width: 88px; }
+  .band .seg-kind { width: 88px; }
 }
 /*CRAFT2-END*/
 </style>
@@ -2679,7 +2683,9 @@ async function develop(){const r=roll();if(!r||r.state!=='shooting'||!r.shots.le
 $('dev').onclick=develop;
 // ---------- Export ----------
 let dl=null;if(self.claude?.use)claude.use('downloads').then(d=>dl=d);
-const done=t=>{body.dataset.export='done';$('xmsg').textContent=t};
+const done=t=>{body.dataset.export='done';$('xmsg').textContent=t;$('xmsg').closest('.pane').scrollTop=0};   // the result shows at the head of the pane on phones
+// A fold opened inside a fixed-height pane brings its rows into view
+for(const d of $$('.pane .fold'))d.addEventListener('toggle',()=>{if(d.open){const pn=d.closest('.pane');if(pn.scrollHeight>pn.clientHeight)pn.scrollTo({top:pn.scrollHeight,behavior:'smooth'})}});
 async function save(filename,data){if(!dl){done('这个环境不能保存，请在 Claude 里打开本页');return false}try{await dl.save({filename,data});done('已保存 '+filename);return true}catch(_){done('没有保存成功，可以再试一次');return false}}
 const nm=x=>x.name.replace(/[^\p{L}\p{N}._-]/gu,'')||'negative';
 const lock=b=>{busy=b;$('sj').disabled=$('sv').disabled=$('sj-top').disabled=b};
