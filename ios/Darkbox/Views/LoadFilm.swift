@@ -12,6 +12,7 @@ struct LoadFilmSheet: View {
     /// What was chosen last. Films that do not come in it are loaded as 135, and the choice stays for the next one.
     @State private var wantedFormat = FilmFormat.f135
     private let boxes = FilmCatalog.shared.boxes
+    private nonisolated static let spacing = 26.0
 
     init(last: String, importPictures: @escaping () -> Void) {
         let film = FilmCatalog.shared.film(last)
@@ -89,7 +90,7 @@ struct LoadFilmSheet: View {
 
     private var shelf: some View {
         ScrollView(.horizontal, showsIndicators: false) {
-            HStack(spacing: 26) {
+            HStack(spacing: Self.spacing) {
                 ForEach(boxes) { film in
                     Carton(film: film, format: format(of: film), push: film.push == nil ? nil : $push,
                            turn: film.formats.count > 1 ? { turn(film) } : nil)
@@ -97,7 +98,10 @@ struct LoadFilmSheet: View {
                     .overlay {
                         if film.id != box { Color.clear.contentShape(Rectangle()).onTapGesture { show(film) } }
                     }
-                    .scrollTransition { content, phase in content.opacity(phase.isIdentity ? 1 : 0.82) }
+                    .visualEffect { content, box in
+                        let distance = Self.distance(of: box)
+                        return content.scaleEffect(1 - 0.06 * distance).opacity(1 - 0.18 * distance)
+                    }
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel(film.name)
                 }
@@ -111,6 +115,13 @@ struct LoadFilmSheet: View {
         .scrollPosition(id: $box, anchor: .center)
         .task { box = firstBox }
         .frame(height: Carton.height + 64)
+    }
+
+    /// How far a box is from the middle of the shelf: 0 in the middle, 1 where its neighbour rests and beyond.
+    /// It follows the finger, so the look of a box never jumps.
+    private nonisolated static func distance(of box: GeometryProxy) -> Double {
+        guard let shelf = box.bounds(of: .scrollView(axis: .horizontal)) else { return 0 }
+        return min(1, abs(shelf.midX - box.size.width / 2) / (box.size.width + spacing))
     }
 
     /// One tick per film, with a gap between kinds. The current one is long.
