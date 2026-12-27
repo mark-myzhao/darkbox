@@ -190,12 +190,14 @@ test('a photo and its controls fit on an upright phone without scrolling the pag
   await addPhotos(page, 1);
   for (const [width, height] of [[393, 659], [375, 553]]) {
     await page.setViewportSize({ width, height });
-    const { scrolls, picture, tabs } = await page.evaluate(() => {
+    const { scrolls, paneOverflow, picture, tabs } = await page.evaluate(() => {
       scrollTo(0, 100);
       const boxOf = selector => document.querySelector(selector).getBoundingClientRect();
-      return { scrolls: scrollY > 0, picture: boxOf('#cv').height, tabs: boxOf('.tabs').bottom };
+      const pane = document.querySelector('.pane-look');
+      return { scrolls: scrollY > 0, paneOverflow: pane.scrollHeight - pane.clientHeight, picture: boxOf('#cv').height, tabs: boxOf('.tabs').bottom };
     });
     assert.equal(scrolls, false);
+    assert.equal(paneOverflow, 0);
     assert.equal(tabs, height);
     assert.ok(picture > 100, `the picture is ${picture}px high`);
   }

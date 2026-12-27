@@ -1943,7 +1943,18 @@ body[data-locked="1"]:not([data-reversal="1"]) .row.paper-row.paper-row { displa
   body[data-state="work"] .pane-export { padding-bottom: 6px; }
   body[data-state="work"] .pane hr.sep { margin: 8px 0; }
   body[data-state="work"] .pane-export hr.sep { display: none; }
-  body[data-state="work"] .pane-export .fine { margin: 8px 0 0; }
+  body[data-state="work"] .pane-export .fine { display: none; }   /* the same line is in the About sheet */
+  /* video export: lower rows so everything fits, and the save button stays at the foot of the pane whatever is open above it */
+  body[data-state="work"][data-xk="vid"] .pane-export .seg { height: 34px; min-height: 0; }
+  body[data-state="work"][data-xk="vid"] .pane-export .seg button { min-height: 0; font-size: 13px; }
+  body[data-state="work"][data-xk="vid"] .pane-export > .seg { margin-bottom: 6px; }
+  body[data-state="work"][data-xk="vid"] .pane-export .stack { gap: 6px; margin-top: 0; }
+  body[data-state="work"][data-xk="vid"] .pane-export .row { min-height: 0; height: 34px; margin: 0; }
+  body[data-state="work"][data-xk="vid"] .pane-export .fold > summary { height: 22px; min-height: 0; line-height: 22px; }
+  body[data-state="work"][data-xk="vid"] .pane-export #sv, body[data-state="work"][data-xk="vid"] .pane-export .export-running { position: sticky; bottom: 0; z-index: 1; }
+  body[data-state="work"][data-xk="vid"] .pane-export #sv { height: 44px; box-shadow: 0 0 0 6px var(--paper), 0 -10px 10px -4px var(--paper); }
+  body[data-state="work"][data-xk="vid"] .pane-export .export-running { background: var(--paper); box-shadow: 0 0 0 6px var(--paper); }
+  body[data-state="work"][data-xk="vid"] .pane-export .fine, body[data-state="work"][data-xk="vid"] .pane-export .result:empty { display: none; }
   body[data-state="work"] .pane-look.only-neg .tray { margin-top: 4px; padding: 4px; }
   body[data-state="work"] .pane-look.only-neg .cal { gap: 4px; }
   body[data-state="work"] .pane-look.only-neg .cal .btn-line { height: 34px; min-height: 0; }
@@ -1970,7 +1981,9 @@ body[data-locked="1"]:not([data-reversal="1"]) .row.paper-row.paper-row { displa
 @media (max-width: 999px) and (orientation: portrait) and (max-height: 620px) {
   body[data-state="work"] .stage-names { display: none; }
   body[data-state="work"] .line { padding-bottom: 6px; }
-  body[data-state="work"] .paper { --pane-h: 196px; }
+  body[data-state="work"] .paper { --pane-h: 204px; }
+  .pane-look .row.paper-row, body[data-locked="1"]:not([data-reversal="1"]) .pane-look .row.paper-row.paper-row, .pane-look .rows .slider { height: 36px; }
+  .pane-look .rows .slider .groove, .pane-look .rows .slider .groove .range { height: 36px; }
   body[data-state="work"] .pane { padding-top: 8px; }
 }
 
@@ -2000,6 +2013,15 @@ body[data-locked="1"]:not([data-reversal="1"]) .row.paper-row.paper-row { displa
 #about a { white-space: nowrap; color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
 @media (min-width: 1000px) { #about { inset: 0; margin: auto; width: 480px; max-width: calc(100vw - 32px); height: fit-content; border-radius: 16px; padding-bottom: 26px; } }
 @media (prefers-reduced-motion: reduce) { #about[open] { animation: none; } }
+/* Narrow phones: the wordmark stays on one line and the header's round buttons close up */
+.wordmark { white-space: nowrap; flex: none; }
+@media (max-width: 350px) {
+  .band { padding-left: 10px; padding-right: 10px; }
+  .band-left { gap: 8px; }
+  .band-actions { gap: 5px; }
+  .band .theme, .band #sj-top { width: 38px; height: 38px; min-width: 0; }
+  .seg-kind { width: 88px; }
+}
 /*CRAFT2-END*/
 </style>
 </head>
