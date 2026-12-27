@@ -6,7 +6,7 @@ photo or as a video of it developing. The interface is in Chinese.
 
 **Open it:** https://mark-myzhao.github.io/darkbox/
 
-<img src="docs/screenshots.png" width="720" alt="Choosing a film, the finished picture with a film border, and the export options">
+<img src="docs/screenshots.png" width="720" alt="Loading a roll, a picture partway through developing, and the finished picture with its export options">
 
 Pictures are processed and stored on your own device. They are never uploaded. The web version
 loads some of its fonts from Google Fonts.

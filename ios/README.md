@@ -27,4 +27,6 @@ Press ⌘U in Xcode, or run `xcodebuild test -project ios/Darkbox.xcodeproj -sch
 
 ## Licence
 
-See [the main README](../README.md#licence). The film data and font licences ship in the app and are shown on its About page.
+See [the main README](../README.md#licence). The licence texts ship in the app. Its About page shows the film data licence in full and names the font licence.
+
+The bundled ZCOOL QingKe HuangYou font only holds the two characters of the app's name.
