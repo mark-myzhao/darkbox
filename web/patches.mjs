@@ -29,10 +29,15 @@ export const patches = [
     replace: '<span class="status-text" id="msg">正在载入</span>'
   },
   {
-    // The film data licence requires the credit, so it moves to a page of its own.
-    name: 'film data credit',
-    find: '胶片模拟由 <a href="https://github.com/andreavolpato/spektrafilm" target="_blank" rel="noopener">spektrafilm</a> 驱动，胶片数据以 CC BY-SA 4.0 授权',
-    replace: '<a href="credits.html">许可</a>'
+    name: 'link the licence of the code',
+    find: '<dd>MITNC-1.0</dd>',
+    replace: '<dd><a href="licenses/Darkbox.txt" target="_blank" rel="noopener">MITNC-1.0</a></dd>'
+  },
+  {
+    // Only these two fonts are served from here.
+    name: 'link the font licences',
+    find: '<dd>Michroma、Silkscreen、',
+    replace: '<dd><a href="licenses/Michroma-OFL.txt" target="_blank" rel="noopener">Michroma</a>、<a href="licenses/Silkscreen-OFL.txt" target="_blank" rel="noopener">Silkscreen</a>、'
   },
   {
     name: 'shell scripts',

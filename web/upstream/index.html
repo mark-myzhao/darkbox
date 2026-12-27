@@ -1915,6 +1915,91 @@ html:has(#big[open]) { overflow: hidden; }
 .big-x:focus-visible { outline: 2px solid #F1EEE6; outline-offset: 2px; }
 /* The carton on the door keeps its own type: the button's centred label rules stop at the label */
 .door .ctn { text-align: left; }
+/* ── Film pane rows: paper and exposure, one line each ── */
+.rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 14px; }
+.row-l { font: 500 13px/20px var(--f-text); color: var(--mute); }
+.row.paper-row { display: grid; gap: 8px; }
+body[data-locked="1"]:not([data-reversal="1"]) .row.paper-row.paper-row { display: grid !important; }
+
+/* ── Phone, upright, with a picture open: the whole screen is one fixed page. Header, strip, picture and developing line never move;
+   the pane under them has a fixed height and its contents are laid out to fit it (it scrolls inside itself only if a tab has more) ── */
+@media (max-width: 999px) and (orientation: portrait) {
+  html:has(body[data-state="work"]) { overflow: hidden; }
+  body[data-state="work"] { height: 100dvh; overflow: hidden; display: flex; flex-direction: column; }
+  body[data-state="work"] .app { flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; }
+  body[data-state="work"] .band, body[data-state="work"] .strip { flex: none; }
+  body[data-state="work"] .table { position: relative; top: auto; flex: 1 1 0; min-height: 0; display: flex; flex-direction: column; padding: 8px 10px 0; border-bottom: 0; }
+  body[data-state="work"] .print { flex: 1 1 0; min-height: 0; height: auto; margin: 0 40px 4px; }
+  /* picture tools stand in a column beside the picture */
+  body[data-state="work"] .table-top { position: absolute; right: 2px; top: 6px; z-index: 3; margin: 0; padding: 0; }
+  body[data-state="work"] .tools { flex-direction: column; gap: 0; }
+  body[data-state="work"] .tool { width: 40px; height: 40px; }
+  body[data-state="work"] .more .menu { right: 44px; top: 0; left: auto; }
+  body[data-state="work"] .line { flex: none; }
+  body[data-state="work"] .status { position: absolute; left: 12px; right: 52px; top: 8px; margin: 0; z-index: 2; pointer-events: none; }
+  body[data-state="work"] .paper { flex: none; height: calc(var(--pane-h) + 52px + env(safe-area-inset-bottom)); padding: 0 0 calc(52px + env(safe-area-inset-bottom)); box-sizing: border-box; overflow: hidden; --pane-h: 212px; }
+  body[data-state="work"] .pane { height: var(--pane-h); box-sizing: border-box; padding: 10px 16px 6px; overflow: hidden auto; overscroll-behavior: contain; scrollbar-width: none; }
+  body[data-state="work"] .pane::-webkit-scrollbar { display: none; }
+  body[data-state="work"] .pane-export { padding-bottom: 6px; }
+  body[data-state="work"] .pane hr.sep { margin: 8px 0; }
+  body[data-state="work"] .pane-export hr.sep { display: none; }
+  body[data-state="work"] .pane-export .fine { margin: 8px 0 0; }
+  body[data-state="work"] .pane-look.only-neg .tray { margin-top: 4px; padding: 4px; }
+  body[data-state="work"] .pane-look.only-neg .cal { gap: 4px; }
+  body[data-state="work"] .pane-look.only-neg .cal .btn-line { height: 34px; min-height: 0; }
+  /* negatives: while one adjustment is open, its slider takes the place of the print button */
+  body[data-state="work"] .pane-look.only-neg:has(#tray:not([hidden])) > hr.sep, body[data-state="work"] .pane-look.only-neg:has(#tray:not([hidden])) > #own-add { display: none; }
+
+  /* film pane: tiles, then paper and exposure as single lines */
+  .pane-look .films { padding-bottom: 4px; }
+  .pane-look .rows { gap: 2px; margin-top: 4px; }
+  .pane-look .row.paper-row, body[data-locked="1"]:not([data-reversal="1"]) .pane-look .row.paper-row.paper-row { display: flex !important; align-items: center; gap: 12px; height: 40px; }
+  .pane-look .row-l, .pane-look .rows .slider label { flex: none; width: 2.4em; font: 500 13px/20px var(--f-text); color: var(--mute); }
+  .pane-look #spaper { flex: 1; min-width: 0; display: flex; gap: 6px; overflow: auto hidden; padding: 3px 16px 3px 2px; margin-right: -16px; scrollbar-width: none; max-height: none; }
+  .pane-look #spaper::-webkit-scrollbar { display: none; }
+  .pane-look #spaper button { flex: none; height: 32px; padding: 0 11px; overflow: visible; }
+  .pane-look .rows .slider { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; column-gap: 12px; height: 40px; margin: 0; }
+  .pane-look .rows .slider label { grid-area: 1 / 1; margin: 0; }
+  .pane-look .rows .slider .groove { grid-area: 1 / 2; height: 40px; margin: 0; }
+  .pane-look .rows .slider .groove .range { height: 40px; }
+  .pane-look .rows .slider output { grid-area: 1 / 3; min-width: 2.6em; text-align: right; }
+  .pane-look .rows .slider .undo { grid-area: 1 / 4; width: 32px; height: 32px; margin: 0 -6px 0 -6px; }
+  body[data-state="work"] .lockbox { margin-bottom: 2px; }
+}
+/* Short phones: the stage names fold away and the pane gives a little back to the picture */
+@media (max-width: 999px) and (orientation: portrait) and (max-height: 620px) {
+  body[data-state="work"] .stage-names { display: none; }
+  body[data-state="work"] .line { padding-bottom: 6px; }
+  body[data-state="work"] .paper { --pane-h: 196px; }
+  body[data-state="work"] .pane { padding-top: 8px; }
+}
+
+/* ── About: a sheet like the loading sheet ── */
+#about { position: fixed; inset: auto 0 0 0; margin: 0; width: 100vw; max-width: 100vw; max-height: 88dvh; box-sizing: border-box; padding: 22px 22px calc(26px + env(safe-area-inset-bottom)); border: 0; border-radius: 18px 18px 0 0; overflow: hidden auto;
+  color: var(--sheet-ink); background: var(--grain-soft), radial-gradient(120% 90% at 50% 30%, var(--sheet-hi), transparent 70%), var(--sheet); background-size: 180px 180px, auto, auto;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 -24px 60px -18px rgba(0, 0, 0, .45); -webkit-user-select: text; user-select: text; }
+:root[data-theme="dark"] #about { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 -24px 60px -18px #000; }
+#about::backdrop { background: rgba(14, 13, 10, .46); }
+#about[open] { animation: sheet-up .28s cubic-bezier(.2, .8, .25, 1); }
+#about:focus { outline: none; }
+#about .dlg-x { position: absolute; right: 8px; top: 10px; width: 44px; height: 44px; border-radius: 50%; background: none; color: var(--sheet-mute); cursor: pointer; }
+#about .dlg-x::before, #about .dlg-x::after { content: ""; position: absolute; left: 15px; right: 15px; top: 21.25px; height: 1.5px; border-radius: 1px; background: currentColor; transform: rotate(45deg); }
+#about .dlg-x::after { transform: rotate(-45deg); }
+#about :focus-visible { outline: 2px solid var(--sheet-ink); outline-offset: 3px; box-shadow: none !important; }
+.ab-head { display: flex; align-items: baseline; gap: 10px; margin: 0 44px 14px 0; }
+.ab-head .wordmark { font-size: 30px; line-height: 36px; color: var(--sheet-ink); }
+.ab-head h2 { margin: 0; font: 700 15px/20px var(--f-text); letter-spacing: .04em; color: var(--sheet-mute); }
+#abver { font: 500 12px/20px var(--f-text); color: var(--sheet-mute); font-variant-numeric: tabular-nums; }
+#abver:empty { display: none; }
+.ab-lead { margin: 0 0 8px; max-width: 34em; font: 400 15px/24px var(--f-text); color: var(--sheet-ink); text-wrap: pretty; }
+.ab-h { margin: 22px 0 2px; font: 700 13px/20px var(--f-text); color: var(--sheet-mute); }
+.ab-list { margin: 0; }
+.ab-list > div { display: grid; grid-template-columns: 5em minmax(0, 1fr); gap: 12px; padding: 10px 0; border-top: 1px solid var(--sheet-rule); font: 400 13px/21px var(--f-text); }
+.ab-list dt { color: var(--sheet-mute); }
+.ab-list dd { margin: 0; color: var(--sheet-ink); overflow-wrap: anywhere; }
+#about a { white-space: nowrap; color: inherit; text-decoration: underline; text-decoration-thickness: 1px; text-underline-offset: 3px; }
+@media (min-width: 1000px) { #about { inset: 0; margin: auto; width: 480px; max-width: calc(100vw - 32px); height: fit-content; border-radius: 16px; padding-bottom: 26px; } }
+@media (prefers-reduced-motion: reduce) { #about[open] { animation: none; } }
 /*CRAFT2-END*/
 </style>
 </head>
@@ -1951,6 +2036,9 @@ html:has(#big[open]) { overflow: hidden; }
   </div>
   <div class="band-actions">
     <p class="boxmark" aria-hidden="true"><i class="reg"></i><b id="bm1"></b><span id="bm2"></span></p>
+    <button class="theme" type="button" id="aboutb" aria-label="关于" aria-haspopup="dialog">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v6"/><circle cx="12" cy="7.5" r=".6" fill="currentColor"/></svg>
+    </button>
     <button class="theme" type="button" id="theme" aria-label="深色模式" aria-pressed="false" title="深色模式">
       <svg class="icon i-moon"><use href="#i-moon"/></svg><svg class="icon i-sun"><use href="#i-sun"/></svg>
     </button>
@@ -2067,19 +2155,17 @@ html:has(#big[open]) { overflow: hidden; }
     <section class="pane pane-look only-dig" role="tabpanel" aria-label="胶片">
       <div class="lockbox" id="lockbox"></div>
       <div class="films" role="radiogroup" aria-label="胶片" id="films"></div>
-      <hr class="sep">
-      <div class="stack">
-        <details class="fold paper-row"><summary id="l-paper">相纸</summary>
+      <div class="rows">
+        <div class="row paper-row">
+          <span class="row-l" id="l-paper">相纸</span>
           <div class="chips c4" role="radiogroup" aria-labelledby="l-paper" id="spaper"></div>
-        </details>
+        </div>
         <div class="slider" data-default="0.5" data-format="ev">
           <label for="sev">曝光</label><output for="sev">+0.5</output>
           <button class="undo" type="button" aria-label="复原曝光" hidden><svg class="icon"><use href="#i-undo"/></svg></button>
           <div class="groove"><i class="fill"></i><i class="tick"></i><input class="range" type="range" id="sev" min="-2" max="1.5" step="0.1" value="0.5"></div>
         </div>
       </div>
-      <hr class="sep">
-      <p class="fine">胶片模拟由 <a href="https://github.com/andreavolpato/spektrafilm" target="_blank" rel="noopener">spektrafilm</a> 驱动，胶片数据以 CC BY-SA 4.0 授权</p>
     </section>
 
     <section class="pane pane-look only-neg" role="tabpanel" aria-label="调色">
@@ -2228,6 +2314,18 @@ html:has(#big[open]) { overflow: hidden; }
     <div class="scale" aria-hidden="true" id="nrsc"></div>
   </div>
   <div class="pair" id="nrpair"><button class="btn-line" type="button" id="nrimp">导入照片</button><button class="btn" type="button" id="nrgo">开始</button></div>
+</dialog>
+<dialog id="about" class="sheet" aria-labelledby="abt" tabindex="-1">
+  <button class="dlg-x" type="button" id="abx" aria-label="关闭"></button>
+  <div class="ab-head"><b class="wordmark" aria-hidden="true">暗盒</b><h2 id="abt">Darkbox</h2><span id="abver"></span></div>
+  <p class="ab-lead">把数码照片冲成胶片的样子。装一卷去拍，拍完一起冲扫；也可以导入照片，或者把翻拍的负片转成正片。</p>
+  <p class="ab-lead">照片只在这台设备上处理，不会上传。</p>
+  <h3 class="ab-h">许可</h3>
+  <dl class="ab-list">
+    <div><dt>代码</dt><dd>MITNC-1.0</dd></div>
+    <div><dt>胶片数据</dt><dd>由 Darkbox 改自 Andrea Volpato 的 <a href="https://github.com/andreavolpato/spektrafilm" target="_blank" rel="noopener">spektrafilm</a>，以 <a href="luts/SPEKTRAFILM_LICENSE.txt" target="_blank" rel="noopener">CC BY-SA 4.0</a> 授权，<a href="luts/CHANGELOG.txt" target="_blank" rel="noopener">改动说明</a></dd></div>
+    <div><dt>字体</dt><dd>Michroma、Silkscreen、ZCOOL QingKe HuangYou、Bricolage Grotesque、Noto Sans SC，SIL OFL 1.1</dd></div>
+  </dl>
 </dialog>
 <dialog id="big" aria-label="成片大图" tabindex="-1"><img id="bigi" alt="" draggable="false"><canvas id="bigc" width="2" height="2" aria-hidden="true"></canvas><button class="big-x" type="button" id="bigx" aria-label="返回"></button></dialog>
 <dialog id="delq" class="dlg dlg-s" aria-labelledby="delt" tabindex="-1"><div class="stack">
@@ -2439,6 +2537,7 @@ $('delx').onclick=()=>$('delq').close();$('delgo').onclick=()=>{$('delq').close(
   b.onclick=()=>{if(!m.hidden){shut();return}rollMenu();m.hidden=false;b.setAttribute('aria-expanded','true');const r=b.getBoundingClientRect();m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.min(r.bottom+6,innerHeight-m.offsetHeight-8)+'px';m.querySelector('[aria-checked=true]')?.focus()};
   m.addEventListener('click',shut);addEventListener('pointerdown',e=>{if(!m.hidden&&!m.contains(e.target)&&!b.contains(e.target))shut()});addEventListener('keydown',e=>{if(e.key==='Escape')shut()});addEventListener('resize',shut)}
 seg('kind',setMode);
+$('aboutb').onclick=()=>{$('about').showModal();$('about').focus()};$('abx').onclick=()=>$('about').close();$('about').addEventListener('click',e=>{if(e.target===$('about'))$('about').close()});
 // While shooting on a phone the strip is put away; the film memo on the camera opens the same roll menu
 $('shmemo').onclick=()=>{const m=$('rollmenu');rollMenu();m.hidden=false;const r=$('shmemo').getBoundingClientRect();m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.min(r.bottom+6,innerHeight-m.offsetHeight-8)+'px';m.querySelector('[aria-checked=true]')?.focus()};
 const step=d=>{for(let i=cur+d;i>=0&&i<F.length;i+=d)if(inRoll(F[i])){sel(i);return}};

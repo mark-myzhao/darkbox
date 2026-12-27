@@ -175,12 +175,29 @@ test('appears without waiting for the font server', async t => {
   answer();
 });
 
-test('links to the credits that the film data licence requires', async t => {
+test('the About sheet has the credits that the film data licence requires, and its links work', async t => {
   const page = await openApp(await newContext(t));
-  await Promise.all([page.waitForNavigation(), click(page, 'a[href="credits.html"]')]);
-  assert.match(await page.textContent('body'), /Andrea Volpato/);
-  for (const link of await page.locator('a').evaluateAll(all => all.map(a => a.href).filter(href => href.startsWith(location.origin)))) {
-    assert.equal((await page.request.get(link)).status(), 200, link);
+  await page.locator('#aboutb').tap();
+  const about = page.locator('#about[open]');
+  assert.match(await about.textContent(), /Andrea Volpato/);
+  const ownLinks = await about.locator('a').evaluateAll(all => all.map(a => a.href).filter(href => href.startsWith(location.origin)));
+  assert.equal(ownLinks.length, 5);
+  for (const link of ownLinks) assert.equal((await page.request.get(link)).status(), 200, link);
+});
+
+test('a photo and its controls fit on an upright phone without scrolling the page', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 1);
+  for (const [width, height] of [[393, 659], [375, 553]]) {
+    await page.setViewportSize({ width, height });
+    const { scrolls, picture, tabs } = await page.evaluate(() => {
+      scrollTo(0, 100);
+      const boxOf = selector => document.querySelector(selector).getBoundingClientRect();
+      return { scrolls: scrollY > 0, picture: boxOf('#cv').height, tabs: boxOf('.tabs').bottom };
+    });
+    assert.equal(scrolls, false);
+    assert.equal(tabs, height);
+    assert.ok(picture > 100, `the picture is ${picture}px high`);
   }
 });
 
