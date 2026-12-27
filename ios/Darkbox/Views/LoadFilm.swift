@@ -97,9 +97,7 @@ struct LoadFilmSheet: View {
                     .overlay {
                         if film.id != box { Color.clear.contentShape(Rectangle()).onTapGesture { show(film) } }
                     }
-                    .scrollTransition { content, phase in
-                        content.scaleEffect(phase.isIdentity ? 1 : 0.94).opacity(phase.isIdentity ? 1 : 0.8)
-                    }
+                    .scrollTransition { content, phase in content.opacity(phase.isIdentity ? 1 : 0.82) }
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel(film.name)
                 }
