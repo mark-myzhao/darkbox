@@ -25,7 +25,6 @@ Saved rolls are one JSON file plus the pictures. Pictures that the file does not
 
 Press ⌘U in Xcode, or run `xcodebuild test -project ios/Darkbox.xcodeproj -scheme Darkbox -destination 'platform=iOS Simulator,name=iPhone 17 Pro'`. GitHub runs them for every pull request that touches `ios/`.
 
-## Licences
+## Licence
 
-- `Darkbox/Resources/Films`: derived from [spektrafilm](https://github.com/andreavolpato/spektrafilm) by Andrea Volpato, CC BY-SA 4.0. See `SPEKTRAFILM_LICENSE.txt` and `CHANGELOG.txt` there. Both ship in the app and are shown on its About page.
-- `Darkbox/Resources/Fonts`: SIL Open Font License 1.1, texts next to the fonts. ZCOOL QingKe HuangYou only holds the two characters of the app's name; everything else is set in the system font.
+See [the main README](../README.md#licence). The film data and font licences ship in the app and are shown on its About page.

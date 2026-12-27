@@ -1,0 +1,28 @@
+name: Bug report
+description: Something does not work as it should
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Issues are public. Please don't attach photos or negatives you want to keep private.
+  - type: dropdown
+    id: version
+    attributes:
+      label: Version
+      options: [Web in a browser, Web on the Home Screen, iOS app]
+    validations:
+      required: true
+  - type: input
+    id: device
+    attributes:
+      label: Device and system
+      placeholder: iPhone 15, iOS 26, Safari
+    validations:
+      required: true
+  - type: textarea
+    id: problem
+    attributes:
+      label: What happened, and what did you expect?
+      description: List the steps that lead to it, if you can.
+    validations:
+      required: true

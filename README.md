@@ -6,7 +6,10 @@ photo or as a video of it developing. The interface is in Chinese.
 
 **Open it:** https://mark-myzhao.github.io/darkbox/
 
-Pictures are processed and stored on your own device. Nothing is uploaded.
+<img src="docs/screenshots.png" width="720" alt="Choosing a film, the finished picture with a film border, and the export options">
+
+Pictures are processed and stored on your own device. They are never uploaded. The web version
+loads some of its fonts from Google Fonts.
 
 ## Install on an iPhone
 
@@ -25,25 +28,10 @@ you start using it.
 | `web/test/` | End-to-end tests, using generated pictures. |
 | `ios/` | Native iOS version, see [its README](ios/README.md). |
 
-## Develop
+## Contributing
 
-Needs Node 22. In `web/`:
-
-```sh
-npm ci
-npx playwright install chromium   # first time only
-npm test                          # builds, then tests
-python3 -m http.server -d dist    # preview at http://localhost:8000
-```
-
-Merging to `main` publishes the site.
-
-## Update from the artifact
-
-1. Copy the changed files into `web/upstream/` and set `web/UPSTREAM_VERSION`.
-   Leave out the sample negatives (`f*.jpg`): they are personal photos, and the build refuses them.
-2. Run `npm test`. If upstream changed something the shell relies on, the build names the
-   patch in `web/patches.mjs` that no longer fits.
+Bug reports and pull requests are welcome. [CONTRIBUTING.md](CONTRIBUTING.md) explains how to
+build, test and change each version.
 
 ## Licence
 

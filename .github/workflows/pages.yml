@@ -2,9 +2,9 @@ name: Pages
 on:
   push:
     branches: [main]
-    paths: ['web/**', '.github/workflows/pages.yml']
+    paths: ['web/**', LICENSE, '.github/workflows/pages.yml']
   pull_request:
-    paths: ['web/**', '.github/workflows/pages.yml']
+    paths: ['web/**', LICENSE, '.github/workflows/pages.yml']
   workflow_dispatch:
 permissions:
   contents: read
