@@ -89,46 +89,77 @@ struct RollsSheet: View {
 }
 
 struct AboutView: View {
-    private var licence: String {
-        ["SPEKTRAFILM_LICENSE", "CHANGELOG"].compactMap { name in
-            Bundle.main.url(forResource: name, withExtension: "txt").flatMap { try? String(contentsOf: $0, encoding: .utf8) }
-        }.joined(separator: "\n\n")
+    @Environment(\.dismiss) private var dismiss
+    @State private var document: Document?
+
+    /// A text that ships with the app.
+    private struct Document: Identifiable {
+        var id: String
+        var text: String
+
+        init?(file: String) {
+            guard let url = Bundle.main.url(forResource: file, withExtension: nil),
+                  let text = try? String(contentsOf: url, encoding: .utf8) else { return nil }
+            (id, self.text) = (file, text)
+        }
     }
 
     var body: some View {
-        NavigationStack {
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    HStack(alignment: .firstTextBaseline, spacing: 10) {
-                        Text("暗盒").font(.display(40))
-                        Text("Darkbox").font(.latin(20, heavy: true))
-                    }
-                    Text("图片只在这台手机上处理，不会上传。").font(.system(size: 15))
-                    Perforation()
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("胶片数据").font(.system(size: 15, weight: .bold))
-                        Text("胶片模拟用的数据来自 Andrea Volpato 的 spektrafilm，以 CC BY-SA 4.0 授权。本应用从中烘制了颜色查找表，格式和白点有改动。")
-                        Link("github.com/andreavolpato/spektrafilm", destination: URL(string: "https://github.com/andreavolpato/spektrafilm")!)
-                        Link("CC BY-SA 4.0", destination: URL(string: "https://creativecommons.org/licenses/by-sa/4.0/")!)
-                        NavigationLink("许可全文和改动说明") {
-                            ScrollView { Text(licence).font(.system(size: 11, design: .monospaced)).padding() }.background(Color.paper)
-                        }
-                    }
-                    .font(.system(size: 14))
-                    VStack(alignment: .leading, spacing: 8) {
-                        Text("字体").font(.system(size: 15, weight: .bold))
-                        Text("站酷庆科黄油体、Bricolage Grotesque、Silkscreen、Michroma，均以 SIL Open Font License 1.1 授权。")
-                    }
-                    .font(.system(size: 14))
-                    Text("胶卷和相纸的名称属于各自的厂商，本应用与它们没有关系。").font(.system(size: 13)).foregroundStyle(Color.mute)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 8) {
+                HStack(alignment: .firstTextBaseline, spacing: 10) {
+                    Text("暗盒").font(.display(34))
+                    Text("Darkbox").font(.latin(16, heavy: true)).foregroundStyle(Color.mute)
                 }
-                .padding(20).padding(.top, 10)
-                .frame(maxWidth: .infinity, alignment: .leading)
+                .padding(.bottom, 6)
+                Text("把数码照片冲成胶片的样子。装一卷去拍，拍完一起冲扫；也可以导入照片，或者把翻拍的负片转成正片。")
+                Text("照片只在这台手机上处理，不会上传。")
+                Text("许可").font(.system(size: 13, weight: .bold)).foregroundStyle(Color.mute).padding(.top, 14)
+                row("代码", "[MITNC-1.0](https://github.com/mark-myzhao/darkbox/blob/main/LICENSE)")
+                row("胶片数据", "由 Darkbox 改自 Andrea Volpato 的 [spektrafilm](https://github.com/andreavolpato/spektrafilm)，以 [CC BY-SA 4.0](SPEKTRAFILM_LICENSE.txt) 授权，[改动说明](CHANGELOG.txt)")
+                row("字体", "Michroma、Silkscreen、ZCOOL QingKe HuangYou、Bricolage Grotesque，SIL OFL 1.1")
             }
-            .background(Color.paper)
-            .foregroundStyle(Color.ink)
-            .tint(Color(hex: 0x3D7BE0))
+            .font(.system(size: 15)).lineSpacing(5)
+            .padding(EdgeInsets(top: 22, leading: 22, bottom: 26, trailing: 22))
+            .frame(maxWidth: .infinity, alignment: .leading)
         }
-        .presentationDragIndicator(.visible)
+        .scrollBounceBehavior(.basedOnSize)
+        .overlay(alignment: .topTrailing) {
+            Button { dismiss() } label: {
+                Image(systemName: "xmark").font(.system(size: 16, weight: .medium)).foregroundStyle(Color.mute)
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .padding(8)
+            .accessibilityLabel("关闭")
+        }
+        .foregroundStyle(Color.ink)
+        .tint(Color.ink)
+        .environment(\.openURL, OpenURLAction { url in
+            document = Document(file: url.absoluteString)
+            return document == nil ? .systemAction : .handled
+        })
+        .sheet(item: $document) { document in
+            ScrollView { Text(document.text).font(.system(size: 11, design: .monospaced)).padding() }
+                .background(Color.paper)
+                .presentationDragIndicator(.visible)
+        }
+        .background { SheetPaper() }
+        .presentationDetents([.height(410), .large])
+        .presentationCornerRadius(20)
+    }
+
+    /// Links are underlined. One without a site opens a text that ships with the app.
+    private func row(_ title: String, _ markdown: String) -> some View {
+        var text = (try? AttributedString(markdown: markdown)) ?? AttributedString(markdown)
+        for run in text.runs where run.link != nil { text[run.range].underlineStyle = .single }
+        return VStack(spacing: 10) {
+            Rectangle().fill(Color.edge).frame(height: 1)
+            HStack(alignment: .firstTextBaseline, spacing: 12) {
+                Text(title).foregroundStyle(Color.mute).frame(width: 64, alignment: .leading)
+                Text(text).frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .font(.system(size: 13)).lineSpacing(4)
+        }
     }
 }

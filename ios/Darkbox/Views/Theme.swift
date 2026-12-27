@@ -77,4 +77,6 @@ extension Font {
 
 extension EnvironmentValues {
     @Entry var sleeve = Sleeve.yellow
+    /// A phone as low as the iPhone SE, where the picture needs every point.
+    @Entry var isShortScreen = false
 }

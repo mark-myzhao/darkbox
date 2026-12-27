@@ -131,21 +131,7 @@ struct ScaleSlider: View {
     @GestureState private var isDragging = false
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 6) {
-            HStack {
-                Text(title).font(.system(size: 15, weight: .medium))
-                Spacer()
-                if value != neutral {
-                    Button { set(neutral); onSettle() } label: {
-                        Image(systemName: "arrow.counterclockwise").font(.system(size: 13, weight: .semibold))
-                            .frame(width: 32, height: 28).contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("复原\(title)")
-                }
-                Text(format(value)).font(.latin(15, heavy: true)).monospacedDigit()
-            }
-            .frame(height: 28)
+        LabeledRow(title: title) {
             GeometryReader { g in
                 let w = g.size.width - 20, x = (value - range.lowerBound) / (range.upperBound - range.lowerBound)
                 ZStack(alignment: .topLeading) {
@@ -176,7 +162,18 @@ struct ScaleSlider: View {
                 .onTapGesture(count: 2) { set(neutral); onSettle() }
             }
             .frame(height: 34)
+            Text(format(value)).font(.latin(15, heavy: true)).monospacedDigit().lineLimit(1).fixedSize()
+                .frame(width: 42, alignment: .trailing)
+            // Keeps its place while it is hidden, so that the scale does not change under the finger.
+            Button { set(neutral); onSettle() } label: {
+                Image(systemName: "arrow.counterclockwise").font(.system(size: 13, weight: .semibold))
+                    .frame(width: 32, height: 40).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .opacity(value == neutral ? 0 : 1).disabled(value == neutral)
+            .padding(.horizontal, -8)
         }
+        .frame(height: 40)
         .foregroundStyle(Color.ink)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
@@ -190,20 +187,5 @@ struct ScaleSlider: View {
     private func set(_ v: Double) {
         let snapped = (v / step).rounded() * step
         value = min(range.upperBound, max(range.lowerBound, snapped))
-    }
-}
-
-/// Perforated line between sections, like the edge of a tear-off sheet.
-struct Perforation: View {
-    var body: some View {
-        Line().stroke(Color.rule, style: StrokeStyle(lineWidth: 4, lineCap: .round, dash: [0.1, 9])).frame(height: 4)
-    }
-    struct Line: Shape {
-        func path(in r: CGRect) -> Path {
-            Path {
-                $0.move(to: CGPoint(x: 2, y: r.midY))
-                $0.addLine(to: CGPoint(x: r.maxX - 2, y: r.midY))
-            }
-        }
     }
 }

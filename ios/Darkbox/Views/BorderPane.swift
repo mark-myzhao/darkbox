@@ -6,7 +6,7 @@ struct BorderPane: View {
 
     var body: some View {
         @Bindable var room = room
-        VStack(spacing: 16) {
+        VStack(spacing: 10) {
             Segments(options: [(.none, "无边"), (.thin, "细黑边"), (.film, "胶片片边")], selection: $room.settings.border.style)
             if room.settings.border.style != .none {
                 ScaleSlider(title: "宽度", value: Binding { room.settings.border.width * 100 } set: { room.settings.border.width = $0 / 100 },
@@ -38,14 +38,13 @@ struct BorderPane: View {
     }
 }
 
-/// A labelled line that opens what is needed less often.
+/// A line that opens what is needed less often.
 struct Fold: View {
-    var title = "更多"
     @Binding var open: Bool
     var body: some View {
         Button { withAnimation(.snappy) { open.toggle() } } label: {
             HStack(spacing: 8) {
-                Text(title).font(.system(size: 14, weight: .medium))
+                Text("更多").font(.system(size: 14, weight: .medium))
                 Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold)).rotationEffect(.degrees(open ? 180 : 0))
                 Rectangle().fill(Color.edge).frame(height: 1)
             }

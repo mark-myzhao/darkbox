@@ -1,8 +1,10 @@
 import SwiftUI
 
-/// The paper form under the table: look, border, export.
+/// The paper form under the table: look, border, export. Its height is fixed, so that the picture above never moves.
+/// It scrolls only if a tab holds more than fits.
 struct PanelView: View {
     @Environment(Darkroom.self) private var room
+    @Environment(\.isShortScreen) private var isShortScreen
 
     var body: some View {
         VStack(spacing: 0) {
@@ -15,10 +17,10 @@ struct PanelView: View {
                     case .export: ExportPane()
                     }
                 }
-                .padding(.vertical, 16)
+                .padding(.top, isShortScreen ? 8 : 10).padding(.bottom, 6)
             }
             .scrollBounceBehavior(.basedOnSize)
-            .containerRelativeFrame(.vertical) { height, _ in min(216, height * 0.28) }       // leaves small phones a larger picture
+            .frame(height: isShortScreen ? 196 : 212)
             tabs
         }
         .background {
@@ -51,7 +53,7 @@ struct LabeledRow<Content: View>: View {
     @ViewBuilder var content: Content
     var body: some View {
         HStack(spacing: 12) {
-            Text(title).font(.system(size: 15, weight: .medium)).frame(width: 46, alignment: .leading)
+            Text(title).font(.system(size: 14, weight: .medium)).foregroundStyle(Color.mute).frame(width: 44, alignment: .leading)
             content
         }
     }

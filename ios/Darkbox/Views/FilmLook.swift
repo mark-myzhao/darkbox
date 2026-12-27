@@ -2,25 +2,23 @@ import SwiftUI
 
 struct FilmLook: View {
     @Environment(Darkroom.self) private var room
-    @State private var showsPapers = false
+    @Environment(\.isShortScreen) private var isShortScreen
     private let catalog = FilmCatalog.shared
 
     var body: some View {
         if let sim = room.frame?.simulation {
             let film = catalog.film(sim.film)
-            VStack(spacing: 16) {
-                if room.isLocked {
-                    FilmBox(film: film, format: room.roll?.format ?? .f135).padding(.horizontal, 16)
-                } else {
-                    wall(sim)
-                }
-                if film.isNegative {
-                    VStack(spacing: 8) {
-                        Fold(title: "相纸", open: $showsPapers)
-                        if showsPapers { PaperKeys(selection: sim.paper) { room.setPaper($0) } }
+            VStack(spacing: 2) {
+                Group {
+                    if room.isLocked {
+                        FilmBox(film: film, format: room.roll?.format ?? .f135).padding(.horizontal, 16)
+                    } else {
+                        wall(sim)
                     }
-                    .padding(.horizontal, 16)
                 }
+                .frame(height: isShortScreen ? 96 : 110)
+                .padding(.bottom, 2)
+                if film.isNegative { PaperRow(selection: sim.paper) { room.setPaper($0) } }
                 ScaleSlider(title: "曝光", value: exposure, range: -2...1.5, step: 0.1, neutral: Simulation.defaultExposure,
                             format: { ($0 > 0.001 ? "+" : "") + String(format: "%.1f", $0) }) { room.finishEdit() }
                     .padding(.horizontal, 16)
@@ -43,29 +41,35 @@ struct FilmLook: View {
                 }
                 .padding(.horizontal, 16)
             }
-            .frame(height: 112)
             .onAppear { proxy.scrollTo(sim.film, anchor: .center) }
         }
     }
 }
 
-struct PaperKeys: View {
+/// All papers on one line. The chosen one has a ring.
+struct PaperRow: View {
     var selection: String
     var choose: (String) -> Void
+
     var body: some View {
-        let papers = FilmCatalog.shared.papers, perRow = 4
-        VStack(spacing: 11) {
-            ForEach(Array(stride(from: 0, to: papers.count, by: perRow)), id: \.self) { start in
-                HStack(spacing: 9) {
-                    ForEach(papers[start..<min(start + perRow, papers.count)]) { key($0) }
+        LabeledRow(title: "相纸") {
+            ScrollViewReader { proxy in
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 9) {
+                        ForEach(FilmCatalog.shared.papers) { key($0) }
+                    }
+                    .padding(EdgeInsets(top: 4, leading: 4, bottom: 4, trailing: 16))        // room for the ring
                 }
+                .onChange(of: selection, initial: true) { proxy.scrollTo(selection) }        // a new film brings its own paper
             }
         }
+        .padding(.leading, 16)
+        .frame(height: 40)
     }
 
     private func key(_ paper: PrintPaper) -> some View {
-        Button { choose(paper.id) } label: { Text(paper.short).font(.box(14)).lineLimit(1) }
-            .buttonStyle(KeyStyle(height: 40))
+        Button { choose(paper.id) } label: { Text(paper.short).font(.box(14)).padding(.horizontal, 11) }
+            .buttonStyle(KeyStyle(height: 32))
             .overlay { ChoiceRing(isOn: selection == paper.id, radius: 7) }
             .accessibilityLabel(paper.name)
             .accessibilityAddTraits(selection == paper.id ? .isSelected : [])
@@ -73,6 +77,7 @@ struct PaperKeys: View {
 }
 
 struct FilmTile: View {
+    @Environment(\.isShortScreen) private var isShortScreen
     var film: FilmStock
     var picture: CGImage?
     var selected: Bool
@@ -84,7 +89,7 @@ struct FilmTile: View {
                 Group {
                     if let picture { Image(decorative: picture, scale: 2).resizable().scaledToFill() } else { Rectangle().fill(Color.rule) }
                 }
-                .frame(width: 112, height: 72).clipped()
+                .frame(width: 112, height: isShortScreen ? 58 : 72).clipped()
                 HStack(spacing: 7) {
                     Rectangle().fill(Sleeve.color(film.id)).frame(width: 4)
                     Text(film.short).font(.box(13)).lineLimit(1).minimumScaleFactor(0.8)

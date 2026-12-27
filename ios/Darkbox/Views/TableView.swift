@@ -8,24 +8,28 @@ struct TableView: View {
 
     var body: some View {
         VStack(spacing: 8) {
-            tools
             picture
+                .padding(.horizontal, 36)
+                .overlay(alignment: .topTrailing) {
+                    ViewThatFits(in: .vertical) {
+                        tools
+                        Color.clear.frame(width: 0, height: 0)      // while the keyboard leaves no room
+                    }
+                }
+                .overlay(alignment: .topLeading) { status }
             DevelopingLine()
-            status
         }
-        .padding(.horizontal, 12)
-        .padding(.top, 6)
+        .padding(EdgeInsets(top: 8, leading: 12, bottom: 6, trailing: 12))
         .background {
             RadialGradient(colors: [.white.opacity(0.5), .clear], center: .center, startRadius: 20, endRadius: 280).blendMode(.softLight)
         }
     }
 
     private var tools: some View {
-        HStack(spacing: 2) {
-            Spacer()
+        VStack(spacing: 0) {
             ToolButton(icon: "rotate.left", label: "旋转 90°") { room.rotate() }
             Image(systemName: "square.righthalf.filled")
-                .font(.system(size: 19, weight: .medium)).frame(width: 46, height: 40)
+                .font(.system(size: 19, weight: .medium)).frame(width: 44, height: 40)
                 .contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 0).updating($holdsCompare) { _, holds, _ in holds = true })
                 .onChange(of: holdsCompare) { room.isComparing = holdsCompare }
@@ -47,7 +51,7 @@ struct TableView: View {
                 }
                 Button("移除这张", systemImage: "trash", role: .destructive) { isRemoving = true }
             } label: {
-                Image(systemName: "ellipsis").font(.system(size: 19, weight: .bold)).frame(width: 46, height: 40).contentShape(Rectangle())
+                Image(systemName: "ellipsis").font(.system(size: 19, weight: .bold)).frame(width: 44, height: 40).contentShape(Rectangle())
             }
             .accessibilityLabel("更多")
             .confirmationDialog(room.isLocked ? "这张照片只存在暗盒里，移除后找不回来。" : "从这一卷里移除？相册里的原图不受影响。",
@@ -56,6 +60,7 @@ struct TableView: View {
             }
         }
         .foregroundStyle(Color.ink)
+        .offset(x: 8)       // the icons stand at the edge of the screen, not their wide touch areas
     }
 
     private var picture: some View {
@@ -82,7 +87,6 @@ struct TableView: View {
             }
             .frame(width: g.size.width, height: g.size.height)
         }
-        .frame(minHeight: 110)
         .fullScreenCover(isPresented: Bindable(room).isEnlarged) { LargeView() }
         .simultaneousGesture(DragGesture(minimumDistance: 40).onEnded { v in
             guard room.pick == nil, abs(v.translation.width) > abs(v.translation.height) * 1.6 else { return }
@@ -90,24 +94,28 @@ struct TableView: View {
         })
     }
 
-    private var status: some View {
-        HStack(spacing: 8) {
-            if let progress = room.progress {
-                ProgressView().controlSize(.mini)
-                Text(progress)
-            } else if let warning = room.problem ?? (room.pick == nil ? analysisWarning : nil) {
-                Circle().fill(Color.warn).frame(width: 7)
-                Text(warning)
-            } else if let pick = room.pick {
-                Text(pick == .base ? "点一下片基" : "点一下应该是灰色的地方")
+    /// A short note over the table, only while there is something to say.
+    @ViewBuilder private var status: some View {
+        if let note = room.progress ?? room.problem ?? hint ?? analysisWarning {
+            HStack(spacing: 8) {
+                if room.progress != nil {
+                    ProgressView().controlSize(.mini)
+                } else if room.problem != nil || hint == nil {
+                    Circle().fill(Color.warn).frame(width: 7)
+                }
+                Text(note)
             }
-            Spacer()
+            .font(.system(size: 13))
+            .foregroundStyle(Color.ink)
+            .padding(.horizontal, 10).padding(.vertical, 5)
+            .background(Color.paper.opacity(0.92), in: RoundedRectangle(cornerRadius: 7))
+            .padding(.trailing, 44)
+            .allowsHitTesting(false)
         }
-        .font(.system(size: 13))
-        .foregroundStyle(Color.mute)
-        .frame(height: 20)
-        .padding(.bottom, 4)
     }
+
+    /// What to do with the eyedropper.
+    private var hint: String? { room.pick.map { $0 == .base ? "点一下片基" : "点一下应该是灰色的地方" } }
 
     /// Shown with the finished picture, when the negative itself limits how good it can get.
     private var analysisWarning: String? {
@@ -125,7 +133,7 @@ struct ToolButton: View {
     var action: () -> Void
     var body: some View {
         Button(action: action) {
-            Image(systemName: icon).font(.system(size: 19, weight: .medium)).frame(width: 46, height: 40).contentShape(Rectangle())
+            Image(systemName: icon).font(.system(size: 19, weight: .medium)).frame(width: 44, height: 40).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
@@ -136,6 +144,7 @@ struct ToolButton: View {
 struct DevelopingLine: View {
     @Environment(Darkroom.self) private var room
     @Environment(\.sleeve) private var sleeve
+    @Environment(\.isShortScreen) private var isShortScreen
     private let trays: [UInt32] = [0xC9C9C2, 0x8A4A1F, 0xF2A05A, 0x8FCFDB, 0x0E0E0E]
 
     var body: some View {
@@ -171,7 +180,7 @@ struct DevelopingLine: View {
                     let i = Timeline.stage(at: room.playback.time) + (d == .increment ? 1 : -1)
                     if Timeline.stops.indices.contains(i) { room.playback.scrub(to: Timeline.stops[i]) }
                 }
-                names
+                if !isShortScreen { names }
             }
         }
     }

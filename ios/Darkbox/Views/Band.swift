@@ -9,11 +9,7 @@ struct Band: View {
 
     var body: some View {
         HStack(spacing: 14) {
-            Button { sheet = .about } label: {
-                Text("暗盒").font(.display(30)).foregroundStyle(Color.filmBlack)
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("暗盒，关于")
+            Text("暗盒").font(.display(30)).foregroundStyle(Color.filmBlack)
             WorkspaceSwitch()
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 0) {
@@ -22,8 +18,14 @@ struct Band: View {
             }
             .foregroundStyle(Color.filmBlack)
             .accessibilityHidden(true)
+            Button { sheet = .about } label: {
+                Image(systemName: "info.circle").font(.system(size: 20, weight: .medium)).foregroundStyle(Color.filmBlack)
+                    .frame(width: 40, height: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel("关于")
         }
-        .padding(.horizontal, 16)
+        .padding(.leading, 16).padding(.trailing, 6)
         .frame(height: 54)
         .background {
             Board(color: sleeve)

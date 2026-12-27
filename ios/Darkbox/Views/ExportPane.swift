@@ -9,8 +9,11 @@ struct ExportPane: View {
 
     var body: some View {
         @Bindable var room = room
-        VStack(spacing: 14) {
+        VStack(spacing: 8) {
             Segments(options: [(false, "成片"), (true, "视频")], selection: $isVideo).disabled(exporter.isRunning)
+            if let result = exporter.result {
+                Text(result).font(.system(size: 13)).foregroundStyle(Color.mute).frame(maxWidth: .infinity, alignment: .leading)
+            }
             if isVideo {
                 LabeledRow(title: "时长") { Segments(options: [(3.0, "3 秒"), (6.0, "6 秒")], selection: $room.settings.video.duration) }
                 LabeledRow(title: "尺寸") { Segments(options: sizes, selection: $room.settings.video.longEdge) }
@@ -18,9 +21,6 @@ struct ExportPane: View {
                 LabeledRow(title: "尺寸") { Segments(options: sizes, selection: $room.settings.jpegLongEdge) }
             }
             action
-            if let result = exporter.result {
-                Text(result).font(.system(size: 13)).foregroundStyle(Color.mute).frame(maxWidth: .infinity, alignment: .leading)
-            }
             if isVideo {
                 Fold(open: $more)
                 if more {
@@ -53,27 +53,29 @@ struct ExportPane: View {
             }
             .frame(height: 54)
         } else {
-            Button(action: save) {
-                HStack(spacing: 10) {
-                    Image(systemName: "arrow.down.to.line").font(.system(size: 17, weight: .semibold))
-                    Text(isVideo ? "保存视频" : "保存成片")
-                    Spacer()
-                    if !isVideo, let j = room.finishedJob() {
-                        let (w, h) = j.outputSize(longEdge: room.settings.jpegLongEdge)
-                        Text(verbatim: "JPG \(w) × \(h)").font(.latin(12)).opacity(0.75)
+            HStack(spacing: 12) {
+                Button(action: save) {
+                    HStack(spacing: 10) {
+                        Image(systemName: "arrow.down.to.line").font(.system(size: 17, weight: .semibold))
+                        VStack(alignment: .leading, spacing: 1) {
+                            Text(isVideo ? "保存视频" : "保存成片")
+                            if !isVideo, let j = room.finishedJob() {
+                                let (w, h) = j.outputSize(longEdge: room.settings.jpegLongEdge)
+                                Text(verbatim: "JPG \(w) × \(h)").font(.latin(11)).opacity(0.75)
+                            }
+                        }
                     }
                 }
-                .padding(.horizontal, 18)
-            }
-            .buttonStyle(PrimaryStyle())
-            .disabled(exporter.isRunning || room.image == nil)
-            if !isVideo, room.strip.count > 1 {
-                Button("保存整卷 \(room.strip.count) 张") {
-                    room.playback.stop()
-                    exporter.saveRoll(room.strip, from: room)
+                .buttonStyle(PrimaryStyle())
+                .disabled(exporter.isRunning || room.image == nil)
+                if !isVideo, room.strip.count > 1 {
+                    Button("保存整卷 \(room.strip.count) 张") {
+                        room.playback.stop()
+                        exporter.saveRoll(room.strip, from: room)
+                    }
+                    .buttonStyle(PrimaryStyle(isFilled: false))
+                    .disabled(exporter.isRunning || room.isBusy)
                 }
-                .buttonStyle(PrimaryStyle(isFilled: false))
-                .disabled(exporter.isRunning || room.isBusy)
             }
         }
     }

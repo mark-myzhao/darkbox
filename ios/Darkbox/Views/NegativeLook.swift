@@ -2,10 +2,10 @@ import SwiftUI
 
 struct NegativeLook: View {
     @Environment(Darkroom.self) private var room
-    @State private var open: AdjustmentKind?
+    @State private var open: AdjustmentKind? = .exposure
 
     var body: some View {
-        VStack(spacing: 14) {
+        VStack(spacing: 8) {
             ScrollView(.horizontal, showsIndicators: false) {
                 HStack(spacing: 9) {
                     ForEach(AdjustmentKind.allCases) { k in
@@ -15,7 +15,7 @@ struct NegativeLook: View {
                         }
                     }
                 }
-                .padding(.horizontal, 16).padding(.vertical, 6)
+                .padding(.horizontal, 16).padding(.vertical, 4)
             }
             if let open {
                 Group {

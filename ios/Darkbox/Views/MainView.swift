@@ -16,6 +16,7 @@ struct MainView: View {
     @State private var isPicking = false
     @State private var picks: [PhotosPickerItem] = []
     @State private var importsIntoNewRoll = false
+    @State private var isShortScreen = false
 
     private var sleeve: Color {
         if let film = room.frame?.simulation?.film ?? room.roll?.film { return Sleeve.color(film) }
@@ -32,9 +33,14 @@ struct MainView: View {
                 table
             }
         }
-        .background(Color.table.ignoresSafeArea())
+        .background {
+            Color.table
+                .onGeometryChange(for: Bool.self) { $0.size.height < 700 } action: { isShortScreen = $0 }
+                .ignoresSafeArea()
+        }
         .foregroundStyle(Color.ink)
         .environment(\.sleeve, sleeve)
+        .environment(\.isShortScreen, isShortScreen)
         .animation(.linear(duration: 0.18), value: sleeve)
         .photosPicker(isPresented: $isPicking, selection: $picks, maxSelectionCount: 36, selectionBehavior: .ordered,
                       matching: .images, preferredItemEncoding: .current)
