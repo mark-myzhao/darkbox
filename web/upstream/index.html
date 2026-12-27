@@ -1450,8 +1450,9 @@ body[data-vert="1"]:not([data-fmt="120"]) .finder { aspect-ratio: 2 / 3; width: 
   padding: 30px calc((100% - var(--cw)) / 2) 40px; scrollbar-width: none;
 }
 #nr .car::-webkit-scrollbar { display: none; }
-#nr .slide { flex: none; width: var(--cw); scroll-snap-align: center; transition: transform .25s cubic-bezier(.2, .8, .3, 1), opacity .25s; }
-#nr .slide:not([aria-current]) { transform: scale(.94); opacity: .82; cursor: pointer; }
+/* Every carton keeps its size; the ones beside the chosen one only step back in light */
+#nr .slide { flex: none; width: var(--cw); scroll-snap-align: center; transition: opacity .25s; will-change: opacity; }
+#nr .slide:not([aria-current]) { opacity: .82; cursor: pointer; }
 
 /* Scale: one tick per film, a wider gap between kinds; the current film's tick is long and inked */
 #nr .scale { display: flex; justify-content: center; align-items: flex-end; gap: 7px; height: 12px; margin: 0 0 22px; }
