@@ -45,9 +45,19 @@ Merging to `main` publishes the site.
 2. Run `npm test`. If upstream changed something the shell relies on, the build names the
    patch in `web/patches.mjs` that no longer fits.
 
-## Licences
+## Licence
 
-- The film data in `web/upstream/luts/` was adapted for this project from
-  [spektrafilm](https://github.com/andreavolpato/spektrafilm) by Andrea Volpato and is licensed under
-  CC BY-SA 4.0. Keep `SPEKTRAFILM_LICENSE.txt` and `CHANGELOG.txt` (what was changed) with it.
-- The Michroma and Silkscreen fonts are under the SIL Open Font License 1.1, see `web/licenses/`.
+Darkbox's own code and documentation are under the [MIT + NO CLAUDE License (MITNC-1.0)](LICENSE).
+It grants MIT-style rights, commercial use included, to everyone except Anthropic, its affiliates
+and those acting for them. Because it excludes a party, it is a source-available licence, not an
+[OSI-approved](https://opensource.org/osd) open source one.
+
+These parts belong to others and keep their own licences:
+
+| Part | Where | Licence |
+| --- | --- | --- |
+| Film data, adapted for this project from [spektrafilm](https://github.com/andreavolpato/spektrafilm) by Andrea Volpato | `web/upstream/luts/`, `ios/Darkbox/Resources/Films/` | CC BY-SA 4.0. Keep `SPEKTRAFILM_LICENSE.txt` and `CHANGELOG.txt` (what was changed) with it. |
+| Michroma and Silkscreen fonts | `web/upstream/*.woff2` | SIL Open Font License 1.1, texts in `web/licenses/` |
+| Bricolage Grotesque, Michroma, Silkscreen and ZCOOL QingKe HuangYou fonts | `ios/Darkbox/Resources/Fonts/` | SIL Open Font License 1.1, texts next to the fonts |
+
+Film and paper names belong to their manufacturers, who have no connection with Darkbox.
