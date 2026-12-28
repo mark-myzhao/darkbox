@@ -1916,10 +1916,29 @@ html:has(#big[open]) { overflow: hidden; }
 /* The carton on the door keeps its own type: the button's centred label rules stop at the label */
 .door .ctn { text-align: left; }
 /* ── Film pane rows: paper and exposure, one line each ── */
-.rows { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px; margin-top: 14px; }
-.row-l { font: 500 13px/20px var(--f-text); color: var(--mute); }
-.row.paper-row { display: grid; gap: 8px; }
-body[data-locked="1"]:not([data-reversal="1"]) .row.paper-row.paper-row { display: grid !important; }
+/* Paper and exposure: two quiet keys that carry the current values. A key opens its tray; the trays are folded away otherwise */
+.keys { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin-bottom: 12px; }
+.key { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 10px 0 12px; border: 0; border-radius: 9px; background: none; color: var(--ink); font: 500 13px/20px var(--f-text); box-shadow: inset 0 0 0 1px var(--edge); cursor: pointer; -webkit-tap-highlight-color: transparent; transition: background .16s ease, box-shadow .16s ease; }
+.key span { flex: none; color: var(--mute); }
+.key b { flex: 1; min-width: 0; text-align: left; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+.key .chev { flex: none; width: 12px; height: 12px; color: var(--mute); transition: transform .2s ease; }
+.key[aria-expanded="true"] { background: var(--well); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .12), inset 0 0 0 1px var(--edge); }
+.key[aria-expanded="true"] .chev { transform: rotate(180deg); }
+.key:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
+body[data-reversal="1"] #kpaper { display: none; }
+.dtray { display: none; margin: -4px 0 12px; padding: 8px; border-radius: 9px; background: var(--well); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .12), inset 0 0 0 1px var(--edge); }
+body[data-dtray] .dtray { display: block; animation: dtray .18s ease; }
+@keyframes dtray { from { opacity: 0; transform: translateY(-4px); } }
+@media (prefers-reduced-motion: reduce) { body[data-dtray] .dtray { animation: none; } }
+body:not([data-dtray="paper"]) .dtray #spaper, body:not([data-dtray="ev"]) .dtray .slider { display: none; }
+.dtray #spaper { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; max-height: none; overflow: visible; padding: 0; margin: 0; }
+.dtray #spaper button { height: 38px; padding: 0 4px; min-width: 0; }
+.dtray .slider { display: grid; grid-template-columns: minmax(0, 1fr) 32px; align-items: center; column-gap: 6px; margin: 0; padding: 0 2px 0 8px; }
+.dtray .slider label, .dtray .slider output { display: none; }
+.dtray .slider .groove { grid-area: 1 / 1; height: 44px; margin: 0; }
+.dtray .slider .groove .range { height: 44px; }
+.dtray .slider .undo { grid-area: 1 / 2; width: 32px; height: 32px; margin: 0; }
+.dtray .slider .undo[hidden] { display: block !important; visibility: hidden; }
 
 /* ── Phone, upright, with a picture open: the whole screen is one fixed page. Header, strip, picture and developing line never move;
    the pane under them has a fixed height and its contents are laid out to fit it (it scrolls inside itself only if a tab has more) ── */
@@ -1965,20 +1984,12 @@ body[data-locked="1"]:not([data-reversal="1"]) .row.paper-row.paper-row { displa
   /* negatives: while one adjustment is open, its slider takes the place of the print button */
   body[data-state="work"] .pane-look.only-neg:has(#tray:not([hidden])) > hr.sep, body[data-state="work"] .pane-look.only-neg:has(#tray:not([hidden])) > #own-add { display: none; }
 
-  /* film pane: tiles, then paper and exposure as single lines */
+  /* film pane: the keys, then the film; an open tray takes the film's place so nothing scrolls */
   .pane-look .films { padding-bottom: 4px; }
-  .pane-look .rows { gap: 2px; margin-top: 4px; }
-  .pane-look .row.paper-row, body[data-locked="1"]:not([data-reversal="1"]) .pane-look .row.paper-row.paper-row { display: flex !important; align-items: center; gap: 12px; height: 40px; }
-  .pane-look .row-l, .pane-look .rows .slider label { flex: none; width: 2.4em; font: 500 13px/20px var(--f-text); color: var(--mute); }
-  .pane-look #spaper { flex: 1; min-width: 0; display: flex; gap: 6px; overflow: auto hidden; padding: 3px 16px 3px 2px; margin-right: -16px; scrollbar-width: none; max-height: none; }
-  .pane-look #spaper::-webkit-scrollbar { display: none; }
-  .pane-look #spaper button { flex: none; height: 32px; padding: 0 11px; overflow: visible; }
-  .pane-look .rows .slider { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center; column-gap: 12px; height: 40px; margin: 0; }
-  .pane-look .rows .slider label { grid-area: 1 / 1; margin: 0; }
-  .pane-look .rows .slider .groove { grid-area: 1 / 2; height: 40px; margin: 0; }
-  .pane-look .rows .slider .groove .range { height: 40px; }
-  .pane-look .rows .slider output { grid-area: 1 / 3; min-width: 2.6em; text-align: right; }
-  .pane-look .rows .slider .undo { grid-area: 1 / 4; width: 32px; height: 32px; margin: 0 -6px 0 -6px; }
+  .pane-look .keys { margin-bottom: 8px; }
+  .pane-look .dtray { margin: 0; }
+  body[data-state="work"][data-dtray] .pane-look #films, body[data-state="work"][data-dtray] .pane-look .lockbox { display: none !important; }
+  body[data-state="work"][data-dtray="ev"] .pane-look .dtray { padding: 14px 8px; }
   body[data-state="work"] .lockbox { margin-bottom: 2px; }
 }
 /* Short phones: the stage names fold away and the pane gives a little back to the picture */
@@ -1986,8 +1997,6 @@ body[data-locked="1"]:not([data-reversal="1"]) .row.paper-row.paper-row { displa
   body[data-state="work"] .stage-names { display: none; }
   body[data-state="work"] .line { padding-bottom: 6px; }
   body[data-state="work"] .paper { --pane-h: 204px; }
-  .pane-look .row.paper-row, body[data-locked="1"]:not([data-reversal="1"]) .pane-look .row.paper-row.paper-row, .pane-look .rows .slider { height: 36px; }
-  .pane-look .rows .slider .groove, .pane-look .rows .slider .groove .range { height: 36px; }
   body[data-state="work"] .pane { padding-top: 8px; }
 }
 
@@ -2067,9 +2076,6 @@ body[data-locked="1"]:not([data-reversal="1"]) .row.paper-row.paper-row { displa
     </button>
     <button class="theme" type="button" id="theme" aria-label="深色模式" aria-pressed="false" title="深色模式">
       <svg class="icon i-moon"><use href="#i-moon"/></svg><svg class="icon i-sun"><use href="#i-sun"/></svg>
-    </button>
-    <button class="btn" type="button" id="sj-top" aria-label="保存成片">
-      <svg class="icon"><use href="#i-save"/></svg><span>保存成片</span>
     </button>
   </div>
 </header>
@@ -2179,19 +2185,20 @@ body[data-locked="1"]:not([data-reversal="1"]) .row.paper-row.paper-row { displa
     </div>
 
     <section class="pane pane-look only-dig" role="tabpanel" aria-label="胶片">
-      <div class="lockbox" id="lockbox"></div>
-      <div class="films" role="radiogroup" aria-label="胶片" id="films"></div>
-      <div class="rows">
-        <div class="row paper-row">
-          <span class="row-l" id="l-paper">相纸</span>
-          <div class="chips c4" role="radiogroup" aria-labelledby="l-paper" id="spaper"></div>
-        </div>
+      <div class="keys" id="dkeys">
+        <button class="key" type="button" id="kpaper" data-k="paper" aria-expanded="false" aria-controls="dtray"><span>相纸</span><b id="kpv"></b><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+        <button class="key" type="button" id="kev" data-k="ev" aria-expanded="false" aria-controls="dtray"><span>曝光</span><b id="kevv"></b><svg class="chev" viewBox="0 0 12 12" aria-hidden="true"><path d="M2.5 4.5 6 8l3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      </div>
+      <div class="dtray" id="dtray">
+        <div class="chips c4" role="radiogroup" aria-label="相纸" id="spaper"></div>
         <div class="slider" data-default="0.5" data-format="ev">
           <label for="sev">曝光</label><output for="sev">+0.5</output>
           <button class="undo" type="button" aria-label="复原曝光" hidden><svg class="icon"><use href="#i-undo"/></svg></button>
           <div class="groove"><i class="fill"></i><i class="tick"></i><input class="range" type="range" id="sev" min="-2" max="1.5" step="0.1" value="0.5"></div>
         </div>
       </div>
+      <div class="lockbox" id="lockbox"></div>
+      <div class="films" role="radiogroup" aria-label="胶片" id="films"></div>
     </section>
 
     <section class="pane pane-look only-neg" role="tabpanel" aria-label="调色">
@@ -2451,7 +2458,7 @@ function ui(){const x=f();if(!x)doorCarton();if(!x)body.style.setProperty('--sle
   if(!x){msg('');return}const sim=!!x.sim,ref=!!x.ref;r&&r.kind==='shoot'?body.dataset.locked='1':delete body.dataset.locked;$('retl').textContent=sim?'移到负片':'移到数码';$('retype').hidden=!x.blob||(!sim&&!LM);
   ref?body.dataset.own='1':delete body.dataset.own;body.dataset.border=B.on==='full'?'film':B.on;
   body.style.setProperty('--sleeve',sim?SLEEVE(x.sim.film):NEGSLEEVE);
-  if(sim){const m=filmOf(x);m.type==='neg'?delete body.dataset.reversal:body.dataset.reversal='1';for(const b of $$('.tile',$('films')))b.setAttribute('aria-checked',String(b.dataset.v===x.sim.film));setSeg('spaper',x.sim.paper);setSl('sev',x.sim.ev);previews()}
+  if(sim){const m=filmOf(x);m.type==='neg'?delete body.dataset.reversal:body.dataset.reversal='1';for(const b of $$('.tile',$('films')))b.setAttribute('aria-checked',String(b.dataset.v===x.sim.film));setSeg('spaper',x.sim.paper);setSl('sev',x.sim.ev);dKeys();previews()}
   else{delete body.dataset.reversal;$('solo').setAttribute('aria-pressed',String(x.stock==='auto'));for(const[k]of SL)setSl('s-'+k,x.adj[k]);chg();
     $('refc').hidden=!ref||x.ref.rc.join()==='0,0,1,1';$('refc').setAttribute('aria-pressed',String(ref&&x.ref.on));
     if(ref&&$('ownimg').dataset.of!==x.ref.url){$('ownimg').src=x.ref.url;$('ownimg').dataset.of=x.ref.url}
@@ -2481,6 +2488,10 @@ const setAdj=(k,v,done)=>{f().adj[k]=v;stop();T=1;draw();if(done){thumb(cur);dra
 for(const[k]of SL)slider('s-'+k,(v,done)=>{setAdj(k,v,done);chg()});seg('adjk',setAdjK);
 $('solo').onclick=()=>{const x=f();if(!x||x.sim)return;x.stock=x.stock==='auto'?roll().stock:'auto';stop();T=1;all()};
 const simSet=async(film,paper)=>{const x=f();if(!x||!x.sim)return;if(film)x.sim.film=SIM.film=film;if(paper)x.sim.paper=SIM.paper=paper;stop();T=1;ui();try{await simLoad(x)}catch(_){msg('这款胶卷的数据没有载入，请再选一次','warn');return}thumb(F.indexOf(x));ui();draw()};
+// Paper and exposure stay folded behind two keys that show the current values; a key opens its tray, the same key closes it
+const dTray=k=>{k&&k!==body.dataset.dtray?body.dataset.dtray=k:delete body.dataset.dtray;for(const q of $$('.key',$('dkeys')))q.setAttribute('aria-expanded',String(q.dataset.k===body.dataset.dtray))};
+const dKeys=()=>{const x=f();if(!x||!x.sim)return;$('kpv').textContent=PSHORT[x.sim.paper]||PNAME(x.sim.paper);$('kevv').textContent=$('sev').closest('.slider').querySelector('output').textContent;if(body.dataset.reversal&&body.dataset.dtray==='paper')dTray()};
+for(const q of $$('.key',$('dkeys')))q.onclick=()=>dTray(q.dataset.k);
 seg('films',v=>simSet(v));seg('spaper',v=>{const r=roll();r&&r.kind==='shoot'&&r.state==='done'?rollPaper(r,v):simSet(null,v)});
 async function rollPaper(r,paper){const xs=F.filter(x=>x.roll===r.id&&x.sim);r.paper=paper;for(const x of xs)x.sim.paper=paper;stop();T=1;ui();try{await Promise.all(xs.map(simLoad))}catch(_){msg('这款相纸的数据没有载入，请再选一次','warn');return}for(const x of xs)thumb(F.indexOf(x));ui();draw()}
 // Film wall tiles: the current photo rendered once per film. Drawn on the main canvas and copied off, so the main picture is redrawn after each
@@ -2491,7 +2502,7 @@ async function previews(){const x=f();if(!x||!x.sim||!x.sim.lp||!LM)return;const
     const c=$('films').querySelector('[data-v="'+m.id+'"] canvas'),a=E.aspect(x,false),W=a>=1.5?Math.round(120*a):180,H=Math.round(W/a),keep=x.sim;
     x.sim={...keep,lp,ln:lp};E.setOrig(0);E.draw(x,1,W,H,false,null);x.sim=keep;c.width=W;c.height=H;c.getContext('2d').drawImage(cv,0,0);draw()}
   pvKey=key}
-slider('sev',(v,done)=>{const x=f();if(!x||!x.sim)return;x.sim.ev=v;stop();T=1;draw();if(done){thumb(cur);draw();previews()}});
+slider('sev',(v,done)=>{const x=f();if(!x||!x.sim)return;x.sim.ev=v;dKeys();stop();T=1;draw();if(done){thumb(cur);draw();previews()}});
 const setPick=p=>{pick=pick===p?'':p;stop();if(pick==='base'){full=true;T=NEG}else{full=false;T=1}ui();draw();if(pick)msg(pick==='base'?'点一下片基':'点一下应该是灰色的地方')};
 $('pbase').onclick=()=>setPick('base');$('pgray').onclick=()=>setPick('gray');
 cv.onclick=e=>{if(!pick){bigOpen();return}const r=cv.getBoundingClientRect(),x=f();const v=E.sample(x,(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height,full,pick==='base');
@@ -2579,7 +2590,7 @@ addEventListener('keydown',e=>{if(e.target.closest('input,select,button,label,su
 // Film box: the identity of a shot roll. It follows the choices while loading, and sits on the film tab after developing
 const PNAME=id=>PSHORT[id]||LM.papers.find(p=>p.id===id)?.name||'';
 function fbox(film,paper,fmt,lock){const m=LM.films.find(x=>x.id===film),neg=m.type==='neg';
-  return '<div class="fbox" style="--c:'+SLEEVE(film)+'"><div class="fbox-main"><b>'+m.label+'</b><span><i>'+(neg?'负片':'反转片')+'</i>'+(neg&&paper?'<i>'+PNAME(paper)+(/^kodak_23/.test(paper)?' 拷贝片':' 相纸')+'</i>':'')+'</span>'+(lock?'<svg class="icon" role="img" aria-label="已锁定"><use href="#i-lock"/></svg>':'')+'</div><div class="fbox-side"><i>'+fmt+'</i><b>'+(fmt==='135'?36:12)+'</b><i>EXP</i></div></div>'}
+  return '<div class="fbox" style="--c:'+SLEEVE(film)+'"><div class="fbox-main"><b>'+m.label+'</b><span><i>'+(neg?'负片':'反转片')+'</i>'+(neg&&paper&&!lock?'<i>'+PNAME(paper)+(/^kodak_23/.test(paper)?' 拷贝片':' 相纸')+'</i>':'')+'</span>'+(lock?'<svg class="icon" role="img" aria-label="已锁定"><use href="#i-lock"/></svg>':'')+'</div><div class="fbox-side"><i>'+fmt+'</i><b>'+(fmt==='135'?36:12)+'</b><i>EXP</i></div></div>'}
 // Film catalogue for the loading sheet: four kinds, one carton per film. Push-processed stocks are a setting on their base film's carton
 const KINDS=[['日常',['kodak_gold_200','kodak_ultramax_400','fujifilm_c200','fujifilm_xtra_400']],['人像',['kodak_portra_160','kodak_portra_400','kodak_portra_800','fujifilm_pro_400h']],
   ['风景',['kodak_ektar_100','fujifilm_provia_100f','fujifilm_velvia_100','kodak_ektachrome_100','kodak_kodachrome_64']],['电影',['kodak_vision3_50d','kodak_vision3_250d','kodak_vision3_200t','kodak_vision3_500t','kodak_verita_200d']]];
@@ -2688,7 +2699,7 @@ const done=t=>{body.dataset.export='done';$('xmsg').textContent=t;$('xmsg').clos
 for(const d of $$('.pane .fold'))d.addEventListener('toggle',()=>{if(d.open){const pn=d.closest('.pane');if(pn.scrollHeight>pn.clientHeight)pn.scrollTo({top:pn.scrollHeight,behavior:'smooth'})}});
 async function save(filename,data){if(!dl){done('这个环境不能保存，请在 Claude 里打开本页');return false}try{await dl.save({filename,data});done('已保存 '+filename);return true}catch(_){done('没有保存成功，可以再试一次');return false}}
 const nm=x=>x.name.replace(/[^\p{L}\p{N}._-]/gu,'')||'negative';
-const lock=b=>{busy=b;$('sj').disabled=$('sv').disabled=$('sj-top').disabled=b};
+const lock=b=>{busy=b;$('sj').disabled=$('sv').disabled=b};
 const prog=p=>{const n=Math.round(p*100);$('bar').style.width=n+'%';$('pct').textContent=n+'%';$('prog').setAttribute('aria-valuenow',n)};
 async function jpg(){const x=f(),b=bord(),[w,h]=E.outSize(x,b,JRES);E.draw(x,1,w,h,false,b);return new Promise(r=>cv.toBlob(r,'image/jpeg',.94))}
 // Negative opening: hold on the negative for 0.3 s (so the cover frame is recognisable), then remove the mask and print to the final
@@ -2701,7 +2712,7 @@ async function rec1(VL){const x=f(),b=bord(),[w,h]=E.outSize(x,b,VL),d=DUR*1000;
 // If the device cannot record the chosen size, fall back one step smaller
 let vnote='';async function video(){const want=VRES;vnote='';for(const L of[...new Set([want,2160,1440])].filter(v=>v<=want)){if(cancelled)return null;try{const b=await rec1(L);if(b&&b.size>2000){if(L<want)vnote='这台设备录不了所选尺寸，已改用长边 '+L;return b}}catch(_){}}return null}
 const saveJpg=async()=>{if(!f()||busy)return;stop();lock(true);try{const ok=await save(nm(f())+'.jpg',await jpg());lock(false);draw();if(tab!=='export')msg($('xmsg').textContent,ok?'info':'warn')}finally{lock(false)}};
-$('sj').onclick=$('sj-top').onclick=saveJpg;
+$('sj').onclick=saveJpg;
 $('sv').onclick=async()=>{if(!f()||busy)return;stop();cancelled=false;lock(true);prog(0);body.dataset.export='running';try{const b=await video();if(cancelled)done('已取消');else if(!b)done('这个浏览器不能录制视频');else{await save(nm(f())+'_develop'+(b.type.includes('mp4')?'.mp4':'.webm'),b);if(vnote)$('xmsg').textContent+='（'+vnote+'）'}}finally{lock(false);T=1;draw()}};
 $('cancel').onclick=()=>{cancelled=true};
 new ResizeObserver(()=>draw()).observe($('stage'));
