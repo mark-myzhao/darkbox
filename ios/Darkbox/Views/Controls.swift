@@ -120,6 +120,8 @@ struct ChoiceRing: View {
 /// A slider like an enlarger scale. Double tap goes back to the default.
 struct ScaleSlider: View {
     var title: String
+    /// Leaves out title and value, where they stand elsewhere.
+    var isBare = false
     @Binding var value: Double
     var range: ClosedRange<Double>
     var step: Double
@@ -131,7 +133,7 @@ struct ScaleSlider: View {
     @GestureState private var isDragging = false
 
     var body: some View {
-        LabeledRow(title: title) {
+        LabeledRow(title: isBare ? nil : title) {
             GeometryReader { g in
                 let w = g.size.width - 20, x = (value - range.lowerBound) / (range.upperBound - range.lowerBound)
                 ZStack(alignment: .topLeading) {
@@ -162,8 +164,10 @@ struct ScaleSlider: View {
                 .onTapGesture(count: 2) { set(neutral); onSettle() }
             }
             .frame(height: 34)
-            Text(format(value)).font(.latin(15, heavy: true)).monospacedDigit().lineLimit(1).fixedSize()
-                .frame(width: 42, alignment: .trailing)
+            if !isBare {
+                Text(format(value)).font(.latin(15, heavy: true)).monospacedDigit().lineLimit(1).fixedSize()
+                    .frame(width: 42, alignment: .trailing)
+            }
             // Keeps its place while it is hidden, so that the scale does not change under the finger.
             Button { set(neutral); onSettle() } label: {
                 Image(systemName: "arrow.counterclockwise").font(.system(size: 13, weight: .semibold))

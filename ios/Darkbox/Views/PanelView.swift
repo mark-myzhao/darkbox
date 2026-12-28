@@ -49,11 +49,13 @@ struct PanelView: View {
 }
 
 struct LabeledRow<Content: View>: View {
-    var title: String
+    var title: String?
     @ViewBuilder var content: Content
     var body: some View {
         HStack(spacing: 12) {
-            Text(title).font(.system(size: 14, weight: .medium)).foregroundStyle(Color.mute).frame(width: 44, alignment: .leading)
+            if let title {
+                Text(title).font(.system(size: 14, weight: .medium)).foregroundStyle(Color.mute).frame(width: 44, alignment: .leading)
+            }
             content
         }
     }
