@@ -14,7 +14,13 @@ final class Camera: NSObject {
 
     /// Focusing by hand. iOS does not tell how far out of focus the picture is, so autofocus looks for the right lens
     /// position first, and the lens then goes back to where the ring stands. The finder shows how far the two are apart.
-    var isRingWanted = false { didSet { if isRingWanted != oldValue, state == .running { applyFocusing() } } }
+    var isRingWanted = false {
+        didSet {
+            guard isRingWanted != oldValue, state == .running else { return }
+            state = .idle       // no pictures while the session changes
+            Task { if isWanted { await start() } }
+        }
+    }
     var hasFocusRing: Bool { isRingWanted && canFocusByHand }
     private(set) var canFocusByHand = false
     /// Where the ring and the sharp picture are, from 0 (nearest) to 1. The sharp one is nil while it is not known.
@@ -32,6 +38,7 @@ final class Camera: NSObject {
     /// shooting with autofocus costs nothing extra.
     @ObservationIgnored private let video = AVCaptureVideoDataOutput()
     @ObservationIgnored private var search: Task<Void, Never>?
+    @ObservationIgnored private var isLensMoving = false
     @ObservationIgnored private var lensMoved = Date.distantPast
     @ObservationIgnored private let queue = DispatchQueue(label: "darkbox.camera")
     @ObservationIgnored private var device: AVCaptureDevice?
@@ -56,16 +63,30 @@ final class Camera: NSObject {
             return
         }
         guard isWanted else { return }
-        let session = session
+        let session = session, output = output, video = video, hasFocusRing = hasFocusRing
         await withCheckedContinuation { done in
             queue.async {
+                Self.prepare(session, output, video, forFocusRing: hasFocusRing)
                 if !session.isRunning { session.startRunning() }
                 done.resume()
             }
         }
         guard isWanted else { return stop() }
+        guard hasFocusRing == self.hasFocusRing else { return await start() }       // changed meanwhile
         state = .running
-        applyFocusing()
+        startFocusing()
+    }
+
+    /// Runs on the camera's queue.
+    nonisolated private static func prepare(_ session: AVCaptureSession, _ output: AVCapturePhotoOutput, _ video: AVCaptureVideoDataOutput,
+                                            forFocusRing hasFocusRing: Bool) {
+        if session.outputs.contains(video) != hasFocusRing {
+            session.beginConfiguration()
+            if !hasFocusRing { session.removeOutput(video) } else if session.canAddOutput(video) { session.addOutput(video) }
+            session.commitConfiguration()
+        }
+        // This takes a picture from just before the shutter was pressed, when the lens may still have been elsewhere.
+        output.isZeroShutterLagEnabled = output.isZeroShutterLagSupported && !hasFocusRing
     }
 
     private func setUp(_ camera: AVCaptureDevice) -> Bool {
@@ -172,30 +193,18 @@ final class Camera: NSObject {
 
     // MARK: Focusing by hand
 
-    private func applyFocusing() {
+    private func startFocusing() {
+        endSearch()
+        isLensMoving = false
         if !hasFocusRing {
-            endSearch()
             ring = nil
             sharp = nil
         }
-        deliverVideo(hasFocusRing)
-        // This takes a picture from just before the shutter was pressed, when the lens may still have been elsewhere.
-        output.isZeroShutterLagEnabled = output.isZeroShutterLagSupported && !hasFocusRing
         if let device, (try? device.lockForConfiguration()) != nil {
             device.isSubjectAreaChangeMonitoringEnabled = hasFocusRing
             device.unlockForConfiguration()
         }
         focus(at: Self.centre)
-    }
-
-    private func deliverVideo(_ isOn: Bool) {
-        let session = session, video = video
-        queue.async {
-            guard session.outputs.contains(video) != isOn, !isOn || session.canAddOutput(video) else { return }
-            session.beginConfiguration()
-            if isOn { session.addOutput(video) } else { session.removeOutput(video) }
-            session.commitConfiguration()
-        }
     }
 
     /// Lets autofocus find the sharp position for the middle of the finder, then puts the lens back.
@@ -219,6 +228,7 @@ final class Camera: NSObject {
             guard !Task.isCancelled else { return }
             let found = Double(device.lensPosition)
             search = nil
+            isLensMoving = false
             if device.focusMode != .autoFocus { sharp = found }
             turnRing(to: ring ?? found)
         }
@@ -229,25 +239,39 @@ final class Camera: NSObject {
         search = nil
     }
 
-    /// The picture is taken where the ring stands, also if autofocus was still looking. Waits half a second at most.
+    /// The picture is taken where the ring stands, also if autofocus was still looking. Waits for the lens half a second at most.
     private func bringLensToRing() async {
-        endSearch()
-        guard let ring, let device else { return }
-        turnRing(to: ring)
-        let start = Date.now
-        while abs(Double(device.lensPosition) - ring) > 0.01, start.timeIntervalSinceNow > -0.5 {
-            try? await Task.sleep(for: .milliseconds(10))
+        if ring == nil { await search?.value }      // the first search also gives the ring its place
+        if search != nil {
+            endSearch()
+            isLensMoving = false
         }
+        moveLens()
+        let start = Date.now
+        while isLensMoving, start.timeIntervalSinceNow > -0.5 { try? await Task.sleep(for: .milliseconds(5)) }
     }
 
     func turnRing(to position: Double) {
-        guard hasFocusRing, let device else { return }
-        let position = min(1, max(0, position))
-        ring = position
-        guard search == nil, (try? device.lockForConfiguration()) != nil else { return }        // the search moves the lens there later
-        device.setFocusModeLocked(lensPosition: Float(position))
-        device.unlockForConfiguration()
+        guard hasFocusRing else { return }
+        ring = min(1, max(0, position))
+        if search == nil { moveLens() }     // otherwise the lens goes there after the search
+    }
+
+    /// Sends the lens to the ring. A finger turns the ring faster than the lens moves, so only one move is under way,
+    /// and the next one goes to where the ring stands by then.
+    private func moveLens() {
+        guard !isLensMoving, let ring, let device, (try? device.lockForConfiguration()) != nil else { return }
+        isLensMoving = true
         lensMoved = .now
+        device.setFocusModeLocked(lensPosition: Float(ring)) { [weak self] _ in
+            Task { @MainActor in self?.lensArrived(at: ring) }
+        }
+        device.unlockForConfiguration()
+    }
+
+    private func lensArrived(at position: Double) {
+        isLensMoving = false
+        if ring != position, search == nil, hasFocusRing { moveLens() }
     }
 
     /// Another subject needs another lens position. A moving lens also changes the picture, so what
