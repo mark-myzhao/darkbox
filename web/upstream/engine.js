@@ -6,7 +6,7 @@ const GOLD=[2.42,1,.51];            // Gold 200: density slopes relative to gree
 const HP=gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_FLOAT).precision>0?'highp':'mediump';
 const VS='attribute vec2 a;varying vec2 q;void main(){q=a*.5+.5;q.y=1.-q.y;gl_Position=vec4(a,0.,1.);}';
 // Linear light of a photo. Highlights are clipped in it; guess that they were up to LMAX times brighter
-const LIGHT=`const float LMAX=16.,GRAIN=.6;
+const LIGHT=`const float LMAX=16.;
 vec3 sdec(vec3 v){return mix(v/12.92,pow((v+.055)/1.055,vec3(2.4)),step(.04045,v));}
 float clipped(vec3 c){return smoothstep(.94,1.,max(c.r,max(c.g,c.b)))*smoothstep(.45,.7,dot(c,vec3(.3,.55,.15)));}   // A saturated colour clips one channel without being a light
 vec3 light(vec3 c,float guess){return sdec(c)*(1.+(LMAX-1.)*guess*clipped(c));}
@@ -31,7 +31,9 @@ vec3 pos=clamp(.015+.975*v,0.,1.);if(ur>.5)pos=texture2D(rt,wr).rgb;   // Refere
 if(fl>.5)pos*=smoothstep(.12,.3,c.r);   // When showing the whole capture, the film holder's black surround stays black
 vec3 src=c;float nf=0.;
 if(fm>.5){vec3 h=texture2D(ht,uv).rgb;h=max(h*h*LMAX-light(c,1.),0.)*vec3(1.,.25,0.)*ha;   // Halation: light scattered back from the film base, mostly into the red layer. Only what exceeds the light already here, so even areas keep their colour
-vec3 e=(sdec(c)+h)*ex*exp((texture2D(gt,uv*gs,-.5).rgb-.5)*GRAIN);e=senc(min(e,1.));   // Grain: uneven exposure, so the film's own curve quiets it in deep shadows and highlights
+vec3 e=(sdec(c)+h)*ex,sl=smoothstep(-3.,3.,log2(max(e,1e-5)*16.));   // Grain is uneven exposure. Little light only develops the coarse grains of a colour's fast layer; more light brings in its slow layer, whose fine grains fill the gaps. Middle grey, .18/2.88 (the gain in luts.json), is halfway
+vec3 fast=(texture2D(gt,uv*gs*.75,-.5).rgb-.5)*.9,slow=(texture2D(gt,uv*gs*1.5+.5,-.5).rgb-.5)*.5;   // A third coarser and a third finer than the film's grain size; the offset keeps the two apart in the corner
+e=senc(min(e*exp(mix(fast,slow,sl)),1.));
 pos=lut(lp,e);c=mix(lut(ln,e),pos,rv);nf=dot(e,vec3(.3,.55,.15));}   // Digital photo: both the final and the virtual negative come from LUTs; reversal film has no negative
 
 float n=mix(clamp((Y-lv.x)/(lv.y-lv.x),0.,1.),nf,fm);float g=h(floor(gl_FragCoord.xy/1.5))-.5;
