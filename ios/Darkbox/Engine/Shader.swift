@@ -11,7 +11,7 @@ enum Shader {
         float4 levels;          // low, high, gamma, gain
         float4 crop, window;
         float4 tone;            // saturation, contrast, window width px, window height px
-        float4 emulsion;        // grain tiles across and down the picture, strength of the halation
+        float4 emulsion;        // grain tiles across and down the picture at the film's grain size, strength of the halation
         float time;
         float lightGain;        // for film simulation: exposure, in the scale the tables were made for
         float lutSize;
@@ -121,9 +121,15 @@ enum Shader {
             // already here counts, so even areas keep their colour.
             float3 scattered = glow.sample(smp, uv, level(0)).rgb;
             scattered = max(scattered * scattered * brightest - light(c, 1.), 0.) * float3(1., .25, 0.) * U.emulsion.z;
-            // Grain: uneven exposure, so the film's own curve quiets it in deep shadows and highlights.
-            float3 uneven = exp((grain.sample(tile, uv * U.emulsion.xy, bias(-.5)).rgb - .5) * .6);
-            float3 e = senc(min((sdec(c) + scattered) * U.lightGain * uneven, 1.));
+            float3 e = (sdec(c) + scattered) * U.lightGain;
+            // Grain is uneven exposure. Little light only develops the coarse grains of a colour's fast layer; more light
+            // brings in its slow layer, whose fine grains fill the gaps. Middle grey, .18 / 2.88 (the gain in luts.json), is
+            // halfway.
+            float3 slowShare = smoothstep(-3., 3., log2(max(e, 1e-5) * 16.));
+            // A third coarser and a third finer than the film's grain size; the offset keeps the two apart in the corner.
+            float3 fast = (grain.sample(tile, uv * U.emulsion.xy * .75, bias(-.5)).rgb - .5) * .9;
+            float3 slow = (grain.sample(tile, uv * U.emulsion.xy * 1.5 + .5, bias(-.5)).rgb - .5) * .5;
+            e = senc(min(e * exp(mix(fast, slow, slowShare)), 1.));
             pos = lut(printLut, e, U.lutSize);
             c = mix(lut(negativeLut, e, U.lutSize), pos, U.isReversal);
             simulatedLight = dot(e, float3(.3, .55, .15));
