@@ -3,27 +3,6 @@ import CoreVideo
 import XCTest
 
 final class FocusTests: XCTestCase {
-    func testScaleLearnsFromAutofocus() {
-        var scale = FocusScale()
-        XCTAssertEqual(scale.position(for: 0.2), 0)
-        XCTAssertEqual(scale.position(for: 0.1), 0)         // too near to focus
-        scale.learn(position: 0.45, at: 0.4)                // half of the travel, but too near to learn from
-        XCTAssertEqual(scale.farthest, 0.8)
-        scale.learn(position: 0.72, at: 1)
-        XCTAssertEqual(scale.position(for: 1), 0.72, accuracy: 1e-9)
-        XCTAssertEqual(scale.position(for: 0.4), 0.45, accuracy: 1e-9)
-        XCTAssertEqual(scale.position(for: 1000), 0.9, accuracy: 1e-3)
-    }
-
-    func testMiddleOfDepthIgnoresHolesAndEdges() throws {
-        let map = try buffer(160, 120, kCVPixelFormatType_DepthFloat32) { x, y -> Float in
-            if abs(x - 80) > 20 || abs(y - 60) > 20 { return 5 }
-            return x % 3 == 0 ? .nan : 1.5
-        }
-        XCTAssertEqual(Rangefinder.middle(of: map), 1.5)
-        XCTAssertNil(Rangefinder.middle(of: try buffer(160, 120, kCVPixelFormatType_DepthFloat32) { _, _ in Float.nan }))
-    }
-
     /// A white line down the middle: whole when sharp, moved apart above and below the split when not.
     func testSplitImageMovesApart() throws {
         let sharp = try finder(.split, defocus: 0)
@@ -35,7 +14,7 @@ final class FocusTests: XCTestCase {
         XCTAssertEqual(line(near, y: 200), 200, accuracy: 1)        // outside the prisms
     }
 
-    func testPrismsTurnDarkWithoutADistance() throws {
+    func testPrismsTurnDarkWhileTheSharpPositionIsUnknown() throws {
         let pixels = try finder(.split, defocus: nil)
         XCTAssertEqual(Int(pixels[(280 * 400 + 200) * 4]), 102, accuracy: 3)
         XCTAssertEqual(pixels[(200 * 400 + 200) * 4], 255)
@@ -51,7 +30,7 @@ final class FocusTests: XCTestCase {
 
     private func finder(_ screen: FocusScreen, defocus: Double?) throws -> [UInt8] {
         let renderer = try XCTUnwrap(Renderer.shared, "no Metal device")
-        let picture = try buffer(600, 800, kCVPixelFormatType_32BGRA) { x, _ -> UInt32 in abs(x - 300) < 5 ? 0xFFFF_FFFF : 0xFF00_0000 }
+        let picture = try buffer(600, 800) { x in abs(x - 300) < 5 ? 0xFFFF_FFFF : 0xFF00_0000 }
         let look = FinderLook(screen: screen, defocus: defocus, finder: CGSize(width: 400, height: 600),
                               picture: CGSize(width: 600, height: 800), magnification: 1)
         let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: 400, height: 600, mipmapped: false)
@@ -71,17 +50,18 @@ final class FocusTests: XCTestCase {
         return Double(bright.reduce(0, +)) / Double(max(1, bright.count))
     }
 
-    private func buffer<Pixel>(_ width: Int, _ height: Int, _ format: OSType, _ value: (Int, Int) -> Pixel) throws -> CVPixelBuffer {
+    /// Every row is the same. The value is a BGRA pixel.
+    private func buffer(_ width: Int, _ height: Int, _ value: (Int) -> UInt32) throws -> CVPixelBuffer {
         var made: CVPixelBuffer?
         let options = [kCVPixelBufferMetalCompatibilityKey: true, kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary
-        CVPixelBufferCreate(nil, width, height, format, options, &made)
+        CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_32BGRA, options, &made)
         let buffer = try XCTUnwrap(made)
         CVPixelBufferLockBaseAddress(buffer, [])
         defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
         let base = try XCTUnwrap(CVPixelBufferGetBaseAddress(buffer))
         for y in 0..<height {
-            let row = (base + y * CVPixelBufferGetBytesPerRow(buffer)).assumingMemoryBound(to: Pixel.self)
-            for x in 0..<width { row[x] = value(x, y) }
+            let row = (base + y * CVPixelBufferGetBytesPerRow(buffer)).assumingMemoryBound(to: UInt32.self)
+            for x in 0..<width { row[x] = value(x) }
         }
         return buffer
     }

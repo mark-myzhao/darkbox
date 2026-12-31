@@ -46,7 +46,7 @@ final class FocusFinderView: MTKView, MTKViewDelegate {
         delegate = self
         (layer as? CAMetalLayer)?.colorspace = camera.colorSpace
         addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
-        camera.rangefinder.showPicture = { [weak self] in
+        camera.showPicture = { [weak self] in
             self?.picture = $0
             self?.setNeedsDisplay()
         }
@@ -80,7 +80,7 @@ final class FocusFinderView: MTKView, MTKViewDelegate {
         #endif
     }
 
-    /// Meters at the touched point. The camera's own coordinates lie on their side.
+    /// Meters at the touched point, and looks for the sharp position again. The camera's own coordinates lie on their side.
     @objc private func tapped(_ g: UITapGestureRecognizer) {
         guard let look else { return }
         let p = g.location(in: self)

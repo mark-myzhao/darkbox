@@ -31,8 +31,12 @@ struct ShootView: View {
             }
             .padding(EdgeInsets(top: 10, leading: 10, bottom: 8, trailing: 10))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .task(id: CameraNeed(isOn: needsCamera(roll), byHand: isByHand)) {
-                if needsCamera(roll) { await camera.start(byHand: isByHand) } else { camera.stop() }
+            .task(id: needsCamera(roll)) {
+                if needsCamera(roll) { await camera.start() } else { camera.stop() }
+            }
+            .onChange(of: focusScreen, initial: true) { camera.isRingWanted = focusScreen != .auto }
+            .onReceive(NotificationCenter.default.publisher(for: AVCaptureDevice.subjectAreaDidChangeNotification)) { _ in
+                Task { camera.subjectChanged() }
             }
             .onDisappear { camera.stop() }
             .onReceive(NotificationCenter.default.publisher(for: AVCaptureSession.runtimeErrorNotification)) { _ in
@@ -50,9 +54,6 @@ struct ShootView: View {
     }
 
     private func needsCamera(_ roll: Roll) -> Bool { phase == .active && !roll.isFull && !room.isBusy }
-
-    /// What is asked for. The camera follows a moment later.
-    private var isByHand: Bool { focusScreen != .auto && camera.canFocusByHand }
 
     private func top(_ roll: Roll) -> some View {
         HStack {
@@ -128,7 +129,7 @@ struct ShootView: View {
         .frame(maxWidth: .infinity)
     }
 
-    /// The system's preview, or the app's own drawing when it has to show prisms: the preview layer can hold up the depth data.
+    /// The system's preview, or the app's own drawing when it has to show prisms.
     @ViewBuilder private func livePicture(magnification: Double) -> some View {
         if camera.hasFocusRing, let renderer = room.renderer {
             FocusFinder(camera: camera, renderer: renderer, screen: focusScreen, magnification: magnification)
@@ -247,11 +248,6 @@ struct ShootView: View {
             }
         }
     }
-}
-
-/// A change of either starts the camera again.
-private struct CameraNeed: Equatable {
-    var isOn, byHand: Bool
 }
 
 private struct FinderLabel: View {

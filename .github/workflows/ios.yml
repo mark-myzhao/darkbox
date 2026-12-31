@@ -30,7 +30,6 @@ jobs:
           xcodebuild build-for-testing -project ios/Darkbox.xcodeproj -scheme Darkbox -destination "id=$SIM" \
             -derivedDataPath build CODE_SIGNING_ALLOWED=NO 2>&1 | tee build.log | grep -E "error:|warning:.*ios/|BUILD" | sort -u
       - name: Test
-        if: false
         run: |
           set -o pipefail
           xcodebuild test-without-building -project ios/Darkbox.xcodeproj -scheme Darkbox -destination "id=$SIM" \
@@ -38,16 +37,7 @@ jobs:
       # Slow, so only when the workflow is started by hand.
       - name: Screenshots
         if: github.event_name == 'workflow_dispatch'
-        run: |
-          xcrun simctl install "$SIM" build/Build/Products/Debug-iphonesimulator/Darkbox.app
-          for s in split:0.5 split:0.667 prism:0.5 prism:0.667; do
-            xcrun simctl terminate "$SIM" io.github.mark-myzhao.darkbox || true
-            xcrun simctl launch "$SIM" io.github.mark-myzhao.darkbox -scene shoot -fixtures "$PWD/ios/DarkboxTests/Fixtures" -focusScreen ${s%:*} -ring ${s#*:}
-            sleep 9
-            xcrun simctl io "$SIM" screenshot --type=png s.png
-            sips -Z 1400 -s format jpeg -s formatOptions 70 s.png --out s.jpg >/dev/null
-            echo "SHOT $s"; base64 -i s.jpg | fold -w 4000 | sed 's/^/B64 /'
-          done
+        run: ios/scripts/screenshots.sh "$SIM" build/Build/Products/Debug-iphonesimulator/Darkbox.app shots
       - uses: actions/upload-artifact@v4
         if: always()
         with:

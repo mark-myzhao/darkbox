@@ -176,7 +176,7 @@ enum Shader {
         float shift;            // how far the prisms move the picture, in finder widths
         // Switches, 0 or 1.
         float hasMicroprisms;
-        float isBlind;          // the distance is not known
+        float isBlind;          // the sharp lens position is not known
     };
     // Like a real focusing screen: prisms in the middle move the picture sideways as long as it is out of focus. A split
     // image has two, one above the other; a microprism field has many small pyramids, which break the picture up.

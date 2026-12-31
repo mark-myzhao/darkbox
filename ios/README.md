@@ -15,7 +15,7 @@ Apps signed with a free account stop opening after 7 days. Press ⌘R again to r
 - `Darkbox/Engine`: negative conversion, film simulation, borders and video. The maths and the shader are ports of `engine.js`, the engine of the web version under `web/`.
 - `Darkbox/Store`: the app's state. `Darkroom` holds rolls and frames, `Lab` does the slow file work, `Disk` knows where files are, `Exporter` saves to Photos.
 - `Darkbox/Camera`, `Darkbox/Views`: the camera and the interface.
-- Focusing by hand (split image, microprisms) is only offered on phones with a LiDAR scanner. The prisms are drawn: `Rangefinder` measures the distance, `FocusScale` knows where the lens belongs for it, and the finder shader moves the picture by the difference. The simulator has no camera, so try it on a phone. Builds started from Xcode show the measured numbers in the finder.
+- Focusing by hand (split image, microprisms) is simulated, because iOS does not tell how far out of focus a picture is. `Camera` lets autofocus find the sharp lens position, puts the lens back to where the ring stands, and the finder shader moves the picture by the difference. The simulator has no camera, so try it on a phone. Builds started from Xcode show both positions in the finder.
 - `DarkboxTests`: compares the engine with pictures and numbers made by `engine.js`, and checks that rolls survive restarts and failures.
 - `scripts/make-fixtures.js`: makes the test pictures again. They are drawn by the script; no photographs are used.
 - `scripts/screenshots.sh`: one screenshot per screen from a simulator.

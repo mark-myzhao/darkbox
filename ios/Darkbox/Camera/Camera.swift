@@ -1,6 +1,5 @@
 import AVFoundation
 import Observation
-import OSLog
 import UIKit
 
 /// The back camera. Pictures go straight to the roll; only the negative is shown until the roll is developed.
@@ -12,21 +11,26 @@ final class Camera: NSObject {
     /// What the camera sees along its long side, in degrees.
     private(set) var fieldOfView = 0.0
     private(set) var sensorAspect = 4.0 / 3
-    /// Focusing by hand needs a distance to compare the lens with. Only the LiDAR scanner of the Pro phones measures one.
-    private(set) var canFocusByHand = true
-    /// Whether the camera now in use is focused by hand.
-    private(set) var hasFocusRing = false
-    /// Where the focus ring stands, from 0 (nearest) to 1. Nil until autofocus has found its starting place.
+
+    /// Focusing by hand. iOS does not tell how far out of focus the picture is, so autofocus looks for the right lens
+    /// position first, and the lens then goes back to where the ring stands. The finder shows how far the two are apart.
+    var isRingWanted = false { didSet { if isRingWanted != oldValue, state == .running { applyFocusing() } } }
+    var hasFocusRing: Bool { isRingWanted && canFocusByHand }
+    private(set) var canFocusByHand = false
+    /// Where the ring and the sharp picture are, from 0 (nearest) to 1. The sharp one is nil while it is not known.
     private(set) var ring: Double?
+    private(set) var sharp: Double?
+    /// Gets the live picture while there is a focus ring.
+    @ObservationIgnored var showPicture: ((CVPixelBuffer) -> Void)?
 
     /// 24 megapixels. Files of 48 are twice as large, and the app shows and exports at most 4096 pixels anyway.
-    nonisolated private static let maxPhotoWidth: Int32 = 5712
-
-    private static let hasLiDAR = AVCaptureDevice.default(.builtInLiDARDepthCamera, for: .video, position: .back) != nil
+    private static let maxPhotoWidth: Int32 = 5712
 
     @ObservationIgnored let session = AVCaptureSession()
-    @ObservationIgnored private(set) lazy var rangefinder = Rangefinder()
-    @ObservationIgnored private var output: AVCapturePhotoOutput?
+    @ObservationIgnored private let output = AVCapturePhotoOutput()
+    @ObservationIgnored private let video = AVCaptureVideoDataOutput()
+    @ObservationIgnored private var search: Task<Void, Never>?
+    @ObservationIgnored private var lensMoved = Date.distantPast
     @ObservationIgnored private let queue = DispatchQueue(label: "darkbox.camera")
     @ObservationIgnored private var device: AVCaptureDevice?
     @ObservationIgnored private var rotation: AVCaptureDevice.RotationCoordinator?
@@ -34,27 +38,10 @@ final class Camera: NSObject {
     @ObservationIgnored private var captured: Data?
     /// Whether the camera should be on. It may still be starting, or finishing a picture.
     @ObservationIgnored private var isWanted = false
-    @ObservationIgnored private var isByHand = false
 
-    func start(byHand: Bool) async {
+    func start() async {
         isWanted = true
-        isByHand = byHand
-        ring = nil
-        if let folder = UserDefaults.standard.string(forKey: "fixtures"), let image = UIImage(contentsOfFile: folder + "/photo.png") {
-            fieldOfView = 69.4; hasFocusRing = byHand; state = .running
-            ring = UserDefaults.standard.double(forKey: "ring"); rangefinder.distance = 1.2
-            try? await Task.sleep(for: .seconds(2))
-            var b: CVPixelBuffer?
-            CVPixelBufferCreate(nil, 1080, 1440, kCVPixelFormatType_32BGRA, [kCVPixelBufferMetalCompatibilityKey: true, kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary, &b)
-            CVPixelBufferLockBaseAddress(b!, [])
-            let c = CGContext(data: CVPixelBufferGetBaseAddress(b!), width: 1080, height: 1440, bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(b!), space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!
-            let k = max(1080 / image.size.width, 1440 / image.size.height), w = image.size.width * k, h = image.size.height * k
-            c.draw(image.cgImage!, in: CGRect(x: (1080 - w) / 2, y: (1440 - h) / 2, width: w, height: h))
-            CVPixelBufferUnlockBaseAddress(b!, [])
-            rangefinder.showPicture?(b!)
-            return
-        }
-        guard let camera = AVCaptureDevice.default(byHand ? .builtInLiDARDepthCamera : .builtInWideAngleCamera, for: .video, position: .back) else {
+        guard let camera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else {
             state = .unavailable
             return
         }
@@ -62,116 +49,64 @@ final class Camera: NSObject {
             state = .denied
             return
         }
-        guard isWanted, isByHand == byHand else { return }
-        if device != camera { state = .idle }
-        let session = session, extras = byHand ? rangefinder.outputs : []
-        let output = await withCheckedContinuation { done in
-            queue.async {
-                let output = Self.setUp(camera, in: session, extras: extras)
-                if output != nil, !session.isRunning { session.startRunning() }
-                done.resume(returning: output)
-            }
-        }
-        guard isByHand == byHand else { return }        // changed meanwhile, and starting again
-        guard let output else {
-            if byHand {
-                Logger().error("Cannot focus by hand with \(camera.activeFormat)")
-                canFocusByHand = false
-            } else {
-                state = .unavailable
-            }
+        guard device != nil || setUp(camera) else {
+            state = .unavailable
             return
         }
-        if self.output !== output { adopt(camera, output) }
+        guard isWanted else { return }
+        let session = session
+        await withCheckedContinuation { done in
+            queue.async {
+                if !session.isRunning { session.startRunning() }
+                done.resume()
+            }
+        }
         guard isWanted else { return stop() }
         state = .running
-        if byHand { await findFocus(with: camera) }
+        applyFocusing()
     }
 
-    /// Puts this camera into the session, in place of the one before. Runs on the camera's queue.
-    nonisolated private static func setUp(_ camera: AVCaptureDevice, in session: AVCaptureSession,
-                                          extras: [AVCaptureOutput]) -> AVCapturePhotoOutput? {
-        if (session.inputs.first as? AVCaptureDeviceInput)?.device == camera {
-            return session.outputs.lazy.compactMap { $0 as? AVCapturePhotoOutput }.first
-        }
-        guard let input = try? AVCaptureDeviceInput(device: camera) else { return nil }
-        let output = AVCapturePhotoOutput()
+    private func setUp(_ camera: AVCaptureDevice) -> Bool {
+        guard let input = try? AVCaptureDeviceInput(device: camera) else { return false }
         session.beginConfiguration()
-        session.outputs.forEach(session.removeOutput)
-        session.inputs.forEach(session.removeInput)
         session.sessionPreset = .photo
         guard session.canAddInput(input), session.canAddOutput(output) else {
             session.commitConfiguration()
-            return nil
+            return false
         }
         session.addInput(input)
         session.addOutput(output)
+        addVideo()
         session.commitConfiguration()
-        guard extras.isEmpty || Rangefinder.connect(extras, to: session, camera: camera) else { return nil }
-        let sizes = camera.activeFormat.supportedMaxPhotoDimensions.filter { $0.width <= maxPhotoWidth }
-        if let largest = sizes.max(by: { $0.width < $1.width }) { output.maxPhotoDimensions = largest }
-        return output
-    }
-
-    private func adopt(_ camera: AVCaptureDevice, _ output: AVCapturePhotoOutput) {
         fieldOfView = Double(camera.activeFormat.videoFieldOfView)
         let size = CMVideoFormatDescriptionGetDimensions(camera.activeFormat.formatDescription)
         sensorAspect = Double(max(size.width, size.height)) / Double(max(1, min(size.width, size.height)))
+        let sizes = camera.activeFormat.supportedMaxPhotoDimensions.filter { $0.width <= Self.maxPhotoWidth }
+        if let largest = sizes.max(by: { $0.width < $1.width }) { output.maxPhotoDimensions = largest }
         rotation = AVCaptureDevice.RotationCoordinator(device: camera, previewLayer: nil)
         device = camera
-        self.output = output
-        hasFocusRing = isByHand
-        focus(at: Self.centre)      // the ring may have left the lens anywhere
+        canFocusByHand = video.connection(with: .video) != nil && camera.isLockingFocusWithCustomLensPositionSupported
+            && camera.isFocusModeSupported(.autoFocus) && camera.isFocusPointOfInterestSupported
+        return true
     }
 
-    /// Autofocus finds the subject once. The ring starts there, and the scale learns which position belongs to that distance.
-    private func findFocus(with camera: AVCaptureDevice) async {
-        rangefinder.reset()
-        if camera.minimumFocusDistance > 0 { rangefinder.scale.nearest = Double(camera.minimumFocusDistance) / 1000 }
-        if (try? camera.lockForConfiguration()) != nil {
-            autofocus(camera, at: Self.centre)
-            camera.unlockForConfiguration()
-        }
-        for tick in 0..<20 {        // two seconds at most
-            guard (try? await Task.sleep(for: .milliseconds(100))) != nil else { return }
-            if tick > 3, !camera.isAdjustingFocus, rangefinder.distance != nil { break }
-        }
-        guard isByHand, state == .running else { return }
-        let position = Double(camera.lensPosition)
-        if let distance = rangefinder.distance { rangefinder.scale.learn(position: position, at: distance) }
-        turnRing(to: position)
-    }
-
-    func turnRing(to position: Double) {
-        guard isByHand, let device, (try? device.lockForConfiguration()) != nil else { return }
-        defer { device.unlockForConfiguration() }
-        ring = min(1, max(0, position))
-        device.setFocusModeLocked(lensPosition: Float(ring ?? 1))
-    }
-
-    /// How far the lens is from where it should be for the middle of the finder. 0 is sharp, negative is focused too near.
-    /// Nil if the distance is not known.
-    var defocus: Double? {
-        guard let ring, let distance = rangefinder.distance else { return nil }
-        return ring - rangefinder.scale.position(for: distance)
+    /// The live picture for the app's own finder. It stays off until there is a focus ring.
+    private func addVideo() {
+        guard session.canAddOutput(video) else { return }
+        session.addOutput(video)
+        video.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
+        video.automaticallyConfiguresOutputBufferDimensions = false
+        video.deliversPreviewSizedOutputBuffers = true
+        video.setSampleBufferDelegate(self, queue: .main)
+        guard let c = video.connection(with: .video) else { return }
+        if c.isVideoRotationAngleSupported(90) { c.videoRotationAngle = 90 }        // upright
+        c.isEnabled = false
     }
 
     /// A phone call or a crash of the media services can stop the session. This brings it back.
     func restartIfStopped() async {
-        if isWanted, !session.isRunning { await start(byHand: isByHand) }
+        if isWanted, !session.isRunning { await start() }
     }
-
-    /// The colours of the live picture.
-    var colorSpace: CGColorSpace? { CGColorSpace(name: device?.activeColorSpace == .P3_D65 ? CGColorSpace.displayP3 : CGColorSpace.sRGB) }
-
-    #if DEBUG
-    /// Distance, lens position and where it should be, and the size of the pictures.
-    var readings: String {
-        let distance = rangefinder.distance
-        func text(_ value: Double?) -> String { value.map { String(format: "%.3f", $0) } ?? "-" }
-        return "\(text(distance)) m  \(text(ring)) > \(text(distance.map(rangefinder.scale.position)))  \(output?.maxPhotoDimensions.width ?? 0) px"
-    }
-    #endif
 
     /// How much of the largest crop the lens sees, or nil while the camera's optics are not known.
     func scale(focalLength: Int, format: FilmFormat) -> Double? {
@@ -182,6 +117,7 @@ final class Camera: NSObject {
     /// Turns the camera off, after the picture being taken is finished.
     func stop() {
         isWanted = false
+        endSearch()
         guard !isTaking else { return }
         let session = session
         queue.async { if session.isRunning { session.stopRunning() } }
@@ -192,8 +128,9 @@ final class Camera: NSObject {
     func take(_ receive: @escaping (Data?) -> Void) {
         guard state == .running, !isTaking else { return }
         // Taking a picture while a phone call holds the camera would crash the app.
-        guard session.isRunning, let output, output.connection(with: .video)?.isActive == true else { return receive(nil) }
+        guard session.isRunning, output.connection(with: .video)?.isActive == true else { return receive(nil) }
         isTaking = true
+        if endSearch(), let ring { turnRing(to: ring) }     // the picture is taken where the ring stands
         // The photo output only holds its delegate weakly, so this keeps the camera alive until the picture is done.
         self.receive = { data in
             receive(data)
@@ -211,23 +148,97 @@ final class Camera: NSObject {
 
     static let centre = CGPoint(x: 0.5, y: 0.5)
 
-    /// Focuses, unless that is done by hand, and meters here until the next picture is taken. `point` is in the camera's own coordinates (0...1).
+    /// Focuses and meters here until the next picture is taken. With a focus ring, only the middle counts for focus. `point` is in the camera's own coordinates (0...1).
     func focus(at point: CGPoint) {
         guard let device, (try? device.lockForConfiguration()) != nil else { return }
         defer { device.unlockForConfiguration() }
-        if !isByHand { autofocus(device, at: point) }
+        if hasFocusRing {
+            findSharp(with: device)
+        } else if device.isFocusPointOfInterestSupported, device.isFocusModeSupported(.continuousAutoFocus) {
+            device.focusPointOfInterest = point
+            device.focusMode = .continuousAutoFocus
+        }
         if device.isExposurePointOfInterestSupported, device.isExposureModeSupported(.continuousAutoExposure) {
             device.exposurePointOfInterest = point
             device.exposureMode = .continuousAutoExposure
         }
     }
 
-    /// The device has to be locked for configuration.
-    private func autofocus(_ device: AVCaptureDevice, at point: CGPoint) {
-        guard device.isFocusPointOfInterestSupported, device.isFocusModeSupported(.continuousAutoFocus) else { return }
-        device.focusPointOfInterest = point
-        device.focusMode = .continuousAutoFocus
+    // MARK: Focusing by hand
+
+    private func applyFocusing() {
+        if !hasFocusRing {
+            endSearch()
+            ring = nil
+            sharp = nil
+        }
+        video.connection(with: .video)?.isEnabled = hasFocusRing
+        if let device, (try? device.lockForConfiguration()) != nil {
+            device.isSubjectAreaChangeMonitoringEnabled = hasFocusRing
+            device.unlockForConfiguration()
+        }
+        focus(at: Self.centre)
     }
+
+    /// Lets autofocus find the sharp position for the middle of the finder, then puts the lens back.
+    private func findSharp(with device: AVCaptureDevice) {
+        endSearch()
+        sharp = nil
+        search = Task {
+            guard (try? device.lockForConfiguration()) != nil else {
+                search = nil
+                return
+            }
+            device.focusPointOfInterest = Self.centre
+            device.focusMode = .autoFocus       // changes to locked when it is done
+            device.unlockForConfiguration()
+            let start = Date.now
+            repeat {
+                guard (try? await Task.sleep(for: .milliseconds(30))) != nil else { return }
+            } while device.focusMode == .autoFocus && start.timeIntervalSinceNow > -1.5
+            let found = Double(device.lensPosition)
+            search = nil
+            sharp = found
+            turnRing(to: ring ?? found)
+        }
+    }
+
+    /// Returns whether autofocus was still looking.
+    @discardableResult private func endSearch() -> Bool {
+        defer { search = nil }
+        search?.cancel()
+        return search != nil
+    }
+
+    func turnRing(to position: Double) {
+        guard hasFocusRing, let device else { return }
+        let position = min(1, max(0, position))
+        ring = position
+        guard search == nil, (try? device.lockForConfiguration()) != nil else { return }        // the search moves the lens there later
+        device.setFocusModeLocked(lensPosition: Float(position))
+        device.unlockForConfiguration()
+        lensMoved = .now
+    }
+
+    /// Another subject needs another lens position. A moving lens also changes the picture, but not the subject.
+    func subjectChanged() {
+        if hasFocusRing, state == .running, !isTaking, search == nil, lensMoved.timeIntervalSinceNow < -0.7 { focus(at: Self.centre) }
+    }
+
+    /// From the sharp position to the ring. Negative is focused too near. Nil while the sharp position is not known.
+    var defocus: Double? {
+        if let ring, let sharp { ring - sharp } else { nil }
+    }
+
+    /// The colours of the live picture.
+    var colorSpace: CGColorSpace? { CGColorSpace(name: device?.activeColorSpace == .P3_D65 ? CGColorSpace.displayP3 : CGColorSpace.sRGB) }
+
+    #if DEBUG
+    var readings: String {
+        func text(_ value: Double?) -> String { value.map { String(format: "%.3f", $0) } ?? "-" }
+        return "ring \(text(ring))  sharp \(text(sharp))"
+    }
+    #endif
 
     private func finishTaking() {
         receive = nil
@@ -235,6 +246,13 @@ final class Camera: NSObject {
         isTaking = false
         focus(at: Self.centre)
         if !isWanted { stop() }
+    }
+}
+
+extension Camera: AVCaptureVideoDataOutputSampleBufferDelegate {
+    nonisolated func captureOutput(_ output: AVCaptureOutput, didOutput sample: CMSampleBuffer, from connection: AVCaptureConnection) {
+        guard let picture = sample.imageBuffer else { return }
+        MainActor.assumeIsolated { showPicture?(picture) }      // the queue is the main one
     }
 }
 
