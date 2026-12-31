@@ -308,6 +308,7 @@ test('the viewing table shows every roll, and pictures stay where they were laid
   await addPhotos(page, 6);
   await startRoll(page, 2);
   const isPainted = () => page.waitForFunction(() => __app.tbI.length === 8 && __app.tbI.every(item => item.cv));
+  const isAt = (actual, expected) => assert.ok(Math.hypot(actual.x - expected.x, actual.y - expected.y) < 2, JSON.stringify([actual, expected]));
   const card = n => page.evaluate(n => { const { x, y, width } = __app.tbI[n].el.getBoundingClientRect(); return { x: x + width / 2, y: y + width / 2 }; }, n);
   const lay = async (n, dx, dy) => {
     const { x, y } = await card(n);
@@ -315,10 +316,12 @@ test('the viewing table shows every roll, and pictures stay where they were laid
     await page.mouse.down();
     await page.waitForFunction(n => __app.tbI[n].el.classList.contains('up'), n);
     await page.mouse.move(x + dx, y + dy);
+    const target = { x: x + dx, y: y + dy };
+    isAt(await card(n), target);                  // it follows the pointer and stays there when let go
     await page.mouse.up();
-    return { x: x + dx, y: y + dy };
+    isAt(await card(n), target);
+    return target;
   };
-  const isAt = (actual, expected) => assert.ok(Math.hypot(actual.x - expected.x, actual.y - expected.y) < 2, JSON.stringify([actual, expected]));
 
   await page.locator('#shtb').tap();
   await isPainted();
