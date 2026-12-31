@@ -33,7 +33,7 @@ struct ViewingTable: View {
               open: { room.view($0) },
               move: { room.lay($0) },
               tapTable: { withAnimation(.easeInOut(duration: 0.22)) { isPure.toggle() } },
-              showLoupe: { hasLoupe = $0 },
+              closeLoupe: { hasLoupe = false },
               setLoupeStrength: { loupeStrength = $0 })
     }
 

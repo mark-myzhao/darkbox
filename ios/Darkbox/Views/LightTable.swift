@@ -16,8 +16,7 @@ struct LightTable: UIViewRepresentable {
         var open: (Frame) -> Void
         var move: (SlidePlace) -> Void
         var tapTable: () -> Void
-        /// Brings the loupe out or puts it away.
-        var showLoupe: (Bool) -> Void
+        var closeLoupe: () -> Void
         var setLoupeStrength: (Double) -> Void
     }
 
@@ -64,7 +63,7 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
         addSubview(scroll)
         loupe.isHidden = true
         loupe.onLoad = { [weak self] in self?.updateLoupe() }
-        loupe.onClose = { [weak self] in self?.actions.showLoupe(false) }
+        loupe.onClose = { [weak self] in self?.actions.closeLoupe() }
         loupe.onNextStrength = { [weak self] in
             guard let self else { return }
             self.actions.setLoupeStrength(LoupeView.strength(after: loupeStrength))
@@ -164,14 +163,7 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
     // MARK: Touching pictures
 
     @objc private func tapped(_ tap: UITapGestureRecognizer) {
-        guard let slide = layout.slide(at: tap.location(in: table)) else { return actions.tapTable() }
-        if slide.frame.exposure == nil {
-            actions.open(slide.frame)
-        } else {
-            scroll.scrollRectToVisible(scroll.convert(slide.rect, from: table), animated: false)
-            moveLoupe(to: convert(slide.center, from: table))
-            actions.showLoupe(true)
-        }
+        if let slide = layout.slide(at: tap.location(in: table)) { actions.open(slide.frame) } else { actions.tapTable() }
     }
 
     /// A touch that stops the moving table is not a tap on a picture.

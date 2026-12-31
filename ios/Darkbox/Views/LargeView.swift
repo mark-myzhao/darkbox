@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The picture on the whole screen, as it would be saved, or the negative if it is not developed yet.
-/// A sideways swipe shows the next picture, a downward one goes back.
+/// A sideways swipe shows the next picture, a downward one goes back. So does a tap on a negative.
 struct LargeView: View {
     @Environment(Darkroom.self) private var room
     @State private var drag = CGSize.zero
@@ -9,10 +9,10 @@ struct LargeView: View {
 
     var body: some View {
         ZStack {
-            Color(hex: 0x0B0A09)
+            Color(hex: 0x0B0A09).opacity(room.isViewing ? 0.9 : 1)      // the viewing table shows through
             if let renderer = room.renderer {
                 ZoomPicture(job: room.enlargedJob(), renderer: renderer, onSwipe: { drag = $0 }, onSwipeEnd: finish, onHold: hold,
-                            onZoom: { isZoomed = $0 }, onPinchOut: close)
+                            onZoom: { isZoomed = $0 }, onPinchOut: close, onTap: room.frame?.exposure == nil ? nil : close)
                     .offset(drag)
                     .opacity(max(0.35, 1 - drag.height / 400))
                     .accessibilityElement()
@@ -69,6 +69,8 @@ private struct ZoomPicture: UIViewRepresentable {
     var onZoom: (Bool) -> Void
     /// The picture was made smaller than the screen.
     var onPinchOut: () -> Void
+    /// What a tap does instead of zooming in.
+    var onTap: (() -> Void)?
 
     func makeUIView(context: Context) -> ZoomView { ZoomView(renderer: renderer) }
 
@@ -78,6 +80,7 @@ private struct ZoomPicture: UIViewRepresentable {
         v.onHold = onHold
         v.onZoom = onZoom
         v.onPinchOut = onPinchOut
+        v.onTap = onTap
         if let job { v.show(job) }
     }
 }
@@ -88,6 +91,7 @@ private final class ZoomView: UIScrollView, UIScrollViewDelegate {
     var onHold: (Bool) -> Void = { _ in }
     var onZoom: (Bool) -> Void = { _ in }
     var onPinchOut: () -> Void = {}
+    var onTap: (() -> Void)?
     private let picture: RenderView
     private let swipe = UIPanGestureRecognizer()
     private var isSideways = false
@@ -200,6 +204,7 @@ private final class ZoomView: UIScrollView, UIScrollViewDelegate {
 
     @objc private func tapped(_ tap: UITapGestureRecognizer) {
         guard zoomScale <= 1 else { return setZoomScale(1, animated: true) }
+        if let onTap { return onTap() }
         let scale = 2.5, point = tap.location(in: picture)
         let size = CGSize(width: bounds.width / scale, height: bounds.height / scale)
         zoom(to: CGRect(x: point.x - size.width / 2, y: point.y - size.height / 2, width: size.width, height: size.height), animated: true)

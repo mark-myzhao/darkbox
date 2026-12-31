@@ -779,8 +779,9 @@ final class Darkroom {
 
     func finishedJob(for frame: Frame, image: MTLTexture) -> RenderJob? {
         guard let renderer else { return nil }
-        let film = borders.border(for: frame, image: image, settings: settings.border, filmName: label(of: frame),
-                                  number: number(of: frame), renderer: renderer)
+        // A negative always has its edges. The chosen border is for prints.
+        let film = borders.border(for: frame, image: image, settings: frame.exposure == nil ? settings.border : BorderSettings(),
+                                  filmName: label(of: frame), number: number(of: frame), renderer: renderer)
         return RenderJob(frame: frame, image: image, border: film, time: frame.finalTime, dissolve: settings.video.dissolve)
     }
 

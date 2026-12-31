@@ -9,12 +9,16 @@ struct LoadFilmSheet: View {
     @State private var isImportMenuOpen = false
     /// The box in the middle. Set once the shelf is there, because it does not scroll before that.
     @State private var box: String?
+    /// The box that is drawn over the others. It changes halfway, where two boxes look the same.
+    @State private var front: String?
     private let firstBox: String
     @State private var push: Int
     /// What was chosen last. Films that do not come in it are loaded as 135, and the choice stays for the next one.
     @State private var wantedFormat = FilmFormat.f135
     private let boxes = FilmCatalog.shared.boxes
     private nonisolated static let spacing = 26.0
+    /// From the middle of the chosen box to that of the next, on every width of screen.
+    private nonisolated static let neighbourDistance = 243.0
 
     init(last: String, importPictures: @escaping (_ kind: Roll.Kind, _ choice: FilmChoice) -> Void) {
         let film = FilmCatalog.shared.film(last)
@@ -134,9 +138,13 @@ struct LoadFilmSheet: View {
                         if film.id != box { Color.clear.contentShape(Rectangle()).onTapGesture { show(film) } }
                     }
                     .visualEffect { content, box in
-                        let distance = Self.distance(of: box)
-                        return content.scaleEffect(1 - 0.06 * distance).opacity(1 - 0.18 * distance)
+                        // The neighbours stand further back on the same ground, partly behind the chosen box.
+                        let place = Self.place(of: box), distance = abs(place)
+                        return content.scaleEffect(1 - 0.28 * distance, anchor: .bottom).opacity(1 - 0.4 * distance)
+                            .offset(x: (Self.neighbourDistance - box.size.width - Self.spacing) * place)
                     }
+                    .onGeometryChange(for: Bool.self) { abs(Self.place(of: $0)) < 0.5 } action: { if $0 { front = film.id } }
+                    .zIndex(film.id == front ? 1 : 0)
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel(film.name)
                 }
@@ -152,11 +160,11 @@ struct LoadFilmSheet: View {
         .frame(height: Carton.height + 64)
     }
 
-    /// How far a box is from the middle of the shelf: 0 in the middle, 1 where its neighbour rests and beyond.
+    /// Where a box is on the shelf: 0 in the middle, -1 and 1 where its neighbours rest and beyond.
     /// It follows the finger, so the look of a box never jumps.
-    private nonisolated static func distance(of box: GeometryProxy) -> Double {
+    private nonisolated static func place(of box: GeometryProxy) -> Double {
         guard let shelf = box.bounds(of: .scrollView(axis: .horizontal)) else { return 0 }
-        return min(1, abs(shelf.midX - box.size.width / 2) / (box.size.width + spacing))
+        return max(-1, min(1, (box.size.width / 2 - shelf.midX) / (box.size.width + spacing)))
     }
 
     /// One tick per film, with a gap between kinds. The current one is long.

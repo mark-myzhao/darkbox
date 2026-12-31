@@ -40,10 +40,10 @@ struct Carton: View {
         static func of(_ format: FilmFormat) -> Shape {
             switch format {
             case .f135: Shape(front: CGSize(width: 246, height: 164), depth: CGSize(width: 54, height: 30),
-                        titleSize: 47, speedSize: 44, bandHeight: 34, barcodeHeight: 20, pushKeySize: 30,
+                        titleSize: 47, speedSize: 44, bandHeight: 34, barcodeHeight: 20, pushKeySize: 32,
                         pushAlignment: .bottomTrailing, pushInsets: EdgeInsets(top: 0, leading: 0, bottom: 43, trailing: 10))
             case .f120: Shape(front: CGSize(width: 258, height: 100), depth: CGSize(width: 50, height: 27.8),
-                        titleSize: 34, speedSize: 32, bandHeight: 26, barcodeHeight: 15, pushKeySize: 20,
+                        titleSize: 34, speedSize: 32, bandHeight: 26, barcodeHeight: 15, pushKeySize: 24,
                         pushAlignment: .topTrailing, pushInsets: EdgeInsets(top: 3, leading: 0, bottom: 0, trailing: 34))
             }
         }
@@ -190,13 +190,13 @@ private struct PlainPress: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { configuration.label.opacity(configuration.isPressed ? 0.8 : 1) }
 }
 
-/// A paper label stuck on the box, ticked with a pen.
+/// A paper label stuck on the box, with one round key per choice.
 private struct PushLabel: View {
     @Binding var push: Int
     var keySize: Double
 
     var body: some View {
-        HStack(spacing: 1) {
+        HStack(spacing: 2) {
             Text(tr("增感")).font(.system(size: 11, weight: .bold)).padding(.trailing, 4).accessibilityHidden(true)
             ForEach(FilmStock.pushes.indices, id: \.self) { stops in
                 let on = stops == push
@@ -204,7 +204,11 @@ private struct PushLabel: View {
                     Text(stops == 0 ? "0" : "+\(stops)").font(.latin(12, heavy: true))
                         .foregroundStyle(on ? Color.board : Color.filmBlack)
                         .frame(width: keySize, height: keySize)
-                        .background { if on { Circle().fill(Color.filmBlack) } }
+                        .background {
+                            Circle().fill(on ? AnyShapeStyle(Color.filmBlack) : AnyShapeStyle(LinearGradient.ivory))
+                                .shadow(color: .black.opacity(on ? 0 : 0.3), radius: 1, y: 1)
+                        }
+                        .overlay { Circle().strokeBorder(Color.filmBlack.opacity(0.55), lineWidth: 1) }
                         .padding(.vertical, 8).contentShape(Rectangle()).padding(.vertical, -8)      // easier to hit
                 }
                 .buttonStyle(.plain)
