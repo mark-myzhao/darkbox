@@ -382,8 +382,8 @@ test('the viewing table shows every roll, and pictures stay where they were laid
   assert.deepEqual(page.errors, []);
 });
 
-test('a tapped film box comes to rest in the middle', async t => {
-  const page = await openApp(await newContext(t, { reducedMotion: 'no-preference' }));
+for (const reducedMotion of ['no-preference', 'reduce']) test(`a tapped film box comes to rest in the middle, larger than the others (reduced motion: ${reducedMotion})`, async t => {
+  const page = await openApp(await newContext(t, { reducedMotion }));
   await page.evaluate(() => __app.openNew('shoot'));
   const chosen = () => page.evaluate(() => document.querySelector('#nr .slide[aria-current]').dataset.v);
   for (let n = 0; n < 3; n++) {
@@ -393,7 +393,8 @@ test('a tapped film box comes to rest in the middle', async t => {
     await page.waitForFunction(before => document.querySelector('#nr .slide[aria-current]').dataset.v !== before, before);
     await page.waitForFunction(() => {
       const middle = element => { const { left, width } = element.getBoundingClientRect(); return left + width / 2; };
-      return Math.abs(middle(document.querySelector('#nr .slide[aria-current] .ctn')) - middle(document.getElementById('nrc'))) < 2;
+      const slide = document.querySelector('#nr .slide[aria-current]'), [box, other] = [slide, slide.previousElementSibling].map(slide => slide.querySelector('.ctn'));
+      return Math.abs(middle(box) - middle(document.getElementById('nrc'))) < 2 && box.getBoundingClientRect().width > 1.5 * other.getBoundingClientRect().width;
     });
   }
 });

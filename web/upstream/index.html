@@ -2215,7 +2215,13 @@ html[lang="en"] .cam-r .btn { padding-left: 8px; padding-right: 8px; font-size: 
 /* The chosen carton stands out: neighbours sit on the same ground line, smaller and behind */
 /* the slide itself is never transformed, so scroll snapping and offsets stay true; the carton inside it is */
 #nr .slide { position: relative; transform: none; opacity: 1; will-change: auto; }
-#nr .slide > .ctn { transform-origin: 50% 100%; transform: scale(.72); opacity: .6; will-change: transform, opacity; }
+#nr .slide > .ctn { transform-origin: 50% 100%; transform: scale(.56); opacity: .55; will-change: transform, opacity; }
+/* The chosen carton is full size; one carton away it is 56% and pulled 70px inwards, which leaves a 22px gap and no overlap at any point of the scroll.
+   326px is one carton's pitch (300 wide, 26 gap). */
+@keyframes ctn-fx { 0% { transform: translateX(-70px) scale(.56); opacity: .55; } 50% { transform: none; opacity: 1; } 100% { transform: translateX(70px) scale(.56); opacity: .55; } }
+@supports (animation-timeline: view(inline)) {
+  #nr .slide > .ctn { animation: ctn-fx linear both; animation-timeline: view(inline); animation-range: cover calc(50% - 326px) cover calc(50% + 326px); }
+}
 /* Push reads as three keys: every choice has its own ring, the chosen one is inked */
 .ct-push { height: 40px; padding: 0 4px 0 10px; gap: 6px; bottom: 41px; font-size: 12px; }
 .ct-pushset { gap: 3px; }
@@ -2243,6 +2249,10 @@ dialog input, dialog textarea { -webkit-user-select: text; user-select: text; }
 /* A settings row whose choice the system overrides */
 .set-row .set-why { display: block; font: 500 11px/14px var(--f-text); opacity: .8; }
 .set-row .seg[aria-disabled="true"] { opacity: .45; pointer-events: none; }
+/* Reduced motion switches animations off everywhere; the cartons' size is not motion of its own but follows the scroll position, so it stays */
+@media (prefers-reduced-motion: reduce) { @supports (animation-timeline: view(inline)) {
+  #nr .slide > .ctn { animation: ctn-fx linear both !important; animation-timeline: view(inline) !important; animation-range: cover calc(50% - 326px) cover calc(50% + 326px) !important; }
+} }
 /*CRAFT2-END*/
 </style>
 </head>
@@ -2875,9 +2885,12 @@ function nrSet(i){i=Math.max(0,Math.min(NR.ids.length-1,i));NR.i=i;const id=NR.i
 function nrGo(i,jump){i=Math.max(0,Math.min(NR.ids.length-1,i));const s=slides()[i];if(!s)return;car.scrollTo({left:s.offsetLeft-(car.clientWidth-s.offsetWidth)/2,behavior:jump||calm()?'instant':'smooth'});if(jump||calm())nrSet(i)}
 // Each carton's size and light follow its distance from the middle continuously (p: 1 in the middle, 0 one carton away), so nothing jumps when the choice changes.
 // Transform and opacity are set directly, not through a custom property, so only the compositor has work to do
+// Where the browser can tie an animation to the scroll position (view timeline), CSS sizes the cartons in step with the scrolling itself;
+// the script below only does it for browsers without that, one frame behind the scroll.
+const NRCSS=!!(self.CSS&&CSS.supports&&CSS.supports('animation-timeline: view(inline)'));
 function nrFx(){const c=car.scrollLeft+car.clientWidth/2,S=slides(),P=S.map(s=>{const p=Math.max(0,1-Math.abs(s.offsetLeft+s.offsetWidth/2-c)/(s.offsetWidth+26));return p>.99?1:+p.toFixed(3)});
   // the carton in the middle is full size and in front; its neighbours are clearly smaller, dimmer and tucked in behind it, all following the scroll position
-  S.forEach((s,q)=>{const v=P[q];if(s._p!==v||s._q!==q-NR.i){s._p=v;s._q=q-NR.i;const side=Math.sign(s.offsetLeft+s.offsetWidth/2-c);const b=s.firstElementChild;b.style.transform='translateX('+(-side*(1-v)*84).toFixed(1)+'px) scale('+(.72+.28*v).toFixed(4)+')';b.style.opacity=(.6+.4*v).toFixed(3);s.style.zIndex=String(Math.round(v*10))}})}
+  S.forEach((s,q)=>{const v=P[q];if(s._p!==v||s._q!==q-NR.i){s._p=v;s._q=q-NR.i;const side=Math.sign(s.offsetLeft+s.offsetWidth/2-c);if(!NRCSS){const b=s.firstElementChild;b.style.transform='translateX('+(-side*(1-v)*70).toFixed(1)+'px) scale('+(.56+.44*v).toFixed(4)+')';b.style.opacity=(.55+.45*v).toFixed(3)}}})}
 {let raf=0;car.addEventListener('scroll',()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;nrFx();const c=car.scrollLeft+car.clientWidth/2;let b=0,d=1e9;slides().forEach((s,q)=>{const v=Math.abs(s.offsetLeft+s.offsetWidth/2-c);if(v<d){d=v;b=q}});if(b!==NR.i)nrSet(b)})},{passive:true});
   $('nr').addEventListener('keydown',e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(!d||NR.kind!=='shoot'||e.target.closest('[role=radiogroup]'))return;e.preventDefault();nrGo(NR.i+d)});
   car.addEventListener('click',e=>{const fl=e.target.closest('.ct-end'),pb=e.target.closest('.ct-push [role=radio]');
