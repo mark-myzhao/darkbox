@@ -36,6 +36,9 @@ struct FilmStock: Codable, Identifiable {
 
 struct PrintPaper: Codable, Identifiable {
     var id, name: String
+    /// Print film for the cinema, not paper.
+    var isFilm: Bool { ["kodak_2383", "kodak_2393"].contains(id) }
+    var maker: String { id.hasPrefix("fujifilm") ? "Fujifilm" : "Kodak" }
     var short: String {
         ["kodak_portra_endura": "Portra", "kodak_supra_endura": "Supra", "kodak_ultra_endura": "Ultra",
          "kodak_endura_premier": "Premier", "kodak_ektacolor_edge": "Edge",

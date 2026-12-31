@@ -28,8 +28,8 @@ struct FilmLook: View {
                 .padding(.horizontal, 16)
                 switch tray {
                 case .paper:
-                    PaperKeys(selection: sim.paper) { room.setPaper($0) }
-                        .padding(8).sunken(RoundedRectangle(cornerRadius: 9)).padding(.horizontal, 16)
+                    PaperSheets(selection: sim.paper) { room.setPaper($0) }
+                        .padding(EdgeInsets(top: 10, leading: 10, bottom: 11, trailing: 10)).sunken(RoundedRectangle(cornerRadius: 9)).padding(.horizontal, 16)
                 case .exposure:
                     ScaleSlider(title: "曝光", isBare: true, value: exposure, range: -2...1.5, step: 0.1,
                                 neutral: Simulation.defaultExposure, format: exposureText) { room.finishEdit() }
@@ -93,25 +93,6 @@ private struct TrayKey: View {
         .buttonStyle(.plain)
         .accessibilityLabel(title)
         .accessibilityValue(value + (isOpen ? "，已展开" : "，已收起"))
-    }
-}
-
-/// All papers. The chosen one has a ring.
-private struct PaperKeys: View {
-    var selection: String
-    var choose: (String) -> Void
-    private let columns = Array(repeating: GridItem(.flexible(), spacing: 6), count: 4)
-
-    var body: some View {
-        LazyVGrid(columns: columns, spacing: 6) {
-            ForEach(FilmCatalog.shared.papers) { paper in
-                Button { choose(paper.id) } label: { Text(paper.short).font(.box(14)).lineLimit(1) }
-                    .buttonStyle(KeyStyle(height: 38))
-                    .overlay { ChoiceRing(isOn: selection == paper.id, radius: 7) }
-                    .accessibilityLabel(paper.name)
-                    .accessibilityAddTraits(selection == paper.id ? .isSelected : [])
-            }
-        }
     }
 }
 
