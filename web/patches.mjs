@@ -169,6 +169,11 @@ async function bigShow(){const x=f(),q=++bseq,wanted=()=>q===bseq;
     replace: "await $('vf').play().catch(()=>{});Darkbox.runFinder($('vf'),(w,h)=>roll()&&frameOf(roll(),w,h))}"
   },
   {
+    name: 'open the new roll, also from a roll of scans',
+    find: "$('nr').close();openRoll(roll())}",
+    replace: "$('nr').close();openRoll(rolls.at(-1))}"
+  },
+  {
     name: 'try the camera again for each new roll',
     find: 'await camStart();   //',
     replace: 'camOff=false;await camStart();   //'

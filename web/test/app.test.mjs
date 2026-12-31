@@ -736,6 +736,13 @@ test('deleting a roll removes its photos and shots from storage', async t => {
   assert.deepEqual(page.errors, []);
 });
 
+test('a new roll can be shot while scans are open', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 1, { negative: true });
+  await startRoll(page, 1);
+  assert.deepEqual((await summary(page)).shots, [0, 1]);
+});
+
 test('after deleting the last scans a new roll can be loaded', async t => {
   const page = await openApp(await newContext(t));
   await addPhotos(page, 1, { negative: true });
