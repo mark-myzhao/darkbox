@@ -63,8 +63,10 @@ struct TableLayout: Equatable {
 
     func slide(at point: CGPoint) -> Slide? { slides.last { $0.rect.contains(point) } }
 
-    /// The picture whose middle is closest, if it is not further away than its neighbour would be.
+    /// The picture at this point, otherwise the one whose middle is closest, if it is not further away than its
+    /// neighbour would be.
     func nearestSlide(to point: CGPoint) -> Slide? {
+        if let slide = slide(at: point) { return slide }
         func distance(_ slide: Slide) -> CGFloat { hypot(slide.center.x - point.x, slide.center.y - point.y) }
         return slides.min { distance($0) < distance($1) }.flatMap { distance($0) <= Self.cell ? $0 : nil }
     }

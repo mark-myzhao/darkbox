@@ -54,7 +54,7 @@ struct TableView: View {
                 Image(systemName: "ellipsis").font(.system(size: 19, weight: .bold)).frame(width: 44, height: 40).contentShape(Rectangle())
             }
             .accessibilityLabel("更多")
-            .confirmationDialog(room.isLocked ? "这张照片只存在暗盒里，移除后找不回来。" : "从这一卷里移除？相册里的原图不受影响。",
+            .confirmationDialog(room.isCameraRoll ? "这张照片只存在暗盒里，移除后找不回来。" : "从这一卷里移除？相册里的原图不受影响。",
                                 isPresented: $isRemoving, titleVisibility: .visible) {
                 Button("移除这张", role: .destructive) { room.removeFrame() }
             }

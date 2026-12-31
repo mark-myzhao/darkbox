@@ -16,7 +16,7 @@ struct StripView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: 6) {
                         ForEach(room.strip) { f in FrameThumb(frame: f).id(f.id) }
-                        if room.roll != nil, !room.isLocked { addButton }
+                        if room.roll != nil, !room.isCameraRoll { addButton }
                     }
                     .padding(.horizontal, 10)
                 }
@@ -59,7 +59,7 @@ struct Canister: View {
     var roll: Roll?
     private var color: Color {
         guard let roll else { return .cream }
-        return roll.kind == .negative ? Sleeve.yellow : roll.film.map(Sleeve.color) ?? .cream
+        return Sleeve.color(of: roll)
     }
 
     var body: some View {

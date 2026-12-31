@@ -4,8 +4,9 @@ import SwiftUI
 struct LoadFilmSheet: View {
     @Environment(Darkroom.self) private var room
     @Environment(\.dismiss) private var dismiss
-    /// Real negatives, or photos that are put on the chosen film.
-    var importPictures: (_ areNegatives: Bool) -> Void
+    /// Photos that are put on the chosen film, or scans of it.
+    var importPictures: (_ kind: Roll.Kind, _ choice: FilmChoice) -> Void
+    @State private var isImportMenuOpen = false
     /// The box in the middle. Set once the shelf is there, because it does not scroll before that.
     @State private var box: String?
     private let firstBox: String
@@ -15,7 +16,7 @@ struct LoadFilmSheet: View {
     private let boxes = FilmCatalog.shared.boxes
     private nonisolated static let spacing = 26.0
 
-    init(last: String, importPictures: @escaping (_ areNegatives: Bool) -> Void) {
+    init(last: String, importPictures: @escaping (_ kind: Roll.Kind, _ choice: FilmChoice) -> Void) {
         let film = FilmCatalog.shared.film(last)
         firstBox = film.box.id
         _push = State(initialValue: film.push ?? 0)
@@ -59,19 +60,27 @@ struct LoadFilmSheet: View {
             shelf
             ticks.padding(.bottom, 22)
             HStack(spacing: 8) {
-                Button("导入负片") { importPictures(true) }.buttonStyle(PrimaryStyle(isFilled: false))
-                Button("导入照片") {
-                    room.settings.lastFilm = film.id
-                    importPictures(false)
-                }
-                .buttonStyle(PrimaryStyle(isFilled: false))
+                Button("导入") { isImportMenuOpen.toggle() }
+                    .buttonStyle(PrimaryStyle(isFilled: false, isOpen: isImportMenuOpen))
+                    .accessibilityValue(isImportMenuOpen ? "已展开" : "已收起")
+                    .overlay(alignment: .bottom) {
+                        if isImportMenuOpen { importMenu.padding(.bottom, PrimaryStyle.height + 8) }
+                    }
                 Button("去拍") {
                     room.loadCamera(film: film.id, format: format(of: film))
                     dismiss()
                 }
                 .buttonStyle(PrimaryStyle())
+                .allowsHitTesting(!isImportMenuOpen)
             }
             .padding(.horizontal, 20)
+            .background {
+                // Reaches over the whole sheet, where a tap closes the menu.
+                if isImportMenuOpen {
+                    Color.clear.frame(width: 2000, height: 2000).contentShape(Rectangle()).onTapGesture { isImportMenuOpen = false }
+                }
+            }
+            .zIndex(1)
         }
         .padding(.top, 14)
         .frame(maxHeight: .infinity, alignment: .top)
@@ -80,6 +89,30 @@ struct LoadFilmSheet: View {
         .presentationDetents([.height(480)])
         .presentationCornerRadius(20)
         .sensoryFeedback(.selection, trigger: box)
+    }
+
+    private var importMenu: some View {
+        let shape = RoundedRectangle(cornerRadius: 9), choice = FilmChoice(film: film.id, format: format(of: film))
+        return VStack(spacing: 0) {
+            importRow("照片", icon: "photo") { importPictures(.imported, choice) }
+            importRow("底片", icon: "film") { importPictures(film.isNegative ? .negative : .reversal, choice) }
+        }
+        .background(Color.card, in: shape)
+        .overlay(shape.strokeBorder(Color.edge, lineWidth: 1))
+        .compositingGroup()
+        .shadow(color: .black.opacity(0.25), radius: 12, y: 6)
+    }
+
+    private func importRow(_ title: String, icon: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                Image(systemName: icon).font(.system(size: 16, weight: .medium)).frame(width: 22)
+                Text(title).font(.system(size: 14, weight: .bold))
+                Spacer(minLength: 0)
+            }
+            .padding(.horizontal, 18).frame(height: 48).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
     }
 
     /// Turns the box to its other format, if there is one.

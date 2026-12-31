@@ -32,7 +32,7 @@ struct FilmLook: View {
                         .padding(10).sunken(RoundedRectangle(cornerRadius: 9)).padding(.horizontal, 16)
                 case .exposure:
                     ScaleSlider(title: "曝光", isBare: true, value: exposure, range: Simulation.exposures, step: 0.1,
-                                neutral: Simulation.defaultExposure, format: exposureText) { room.finishEdit() }
+                                neutral: sim.neutralExposure, format: exposureText) { room.finishEdit() }
                         .padding(16).sunken(RoundedRectangle(cornerRadius: 9)).padding(.horizontal, 16)
                 case nil:
                     if room.isLocked {

@@ -74,8 +74,10 @@ final class Darkroom {
     var isShooting: Bool { roll.map { !$0.isDeveloped } ?? false }
     /// Whether the open roll holds real negatives, which are inverted instead of put on film.
     var hasNegatives: Bool { roll?.kind == .negative }
-    /// The film of a camera roll cannot be changed after it was loaded.
-    var isLocked: Bool { roll?.kind == .shot }
+    /// Whether the open roll was shot in the app, which then holds the only copy of its pictures.
+    var isCameraRoll: Bool { roll?.kind == .shot }
+    /// The film of a photo can be changed. Camera rolls and scanned reversal film are what they are.
+    var isLocked: Bool { isCameraRoll || roll?.kind == .reversal }
     var isBusy: Bool { progress != nil }
     var isDeveloping: Bool { developingRoll != nil }
 
@@ -106,7 +108,9 @@ final class Darkroom {
     /// The film name printed on the edge.
     func label(of frame: Frame) -> String {
         if let simulation = frame.simulation { return FilmCatalog.shared.film(simulation.film).label }
-        return roll(frame.roll)?.isGold == true && !frame.ownColour ? "GOLD 200" : "C-41"
+        let roll = self.roll(frame.roll)
+        if let film = roll?.film { return FilmCatalog.shared.film(film).label }
+        return roll?.isGold == true && !frame.ownColour ? "GOLD 200" : "C-41"
     }
 
     // MARK: Loading and saving
@@ -175,7 +179,7 @@ final class Darkroom {
                 rolls[i].shots.append(file)
             } else {
                 rolls.append(Roll(id: rollID, kind: .shot, name: Self.recovered, film: settings.lastFilm,
-                                  paper: Simulation(film: settings.lastFilm).paper, format: origin?.format ?? .f135,
+                                  format: origin?.format ?? .f135, paper: Simulation(film: settings.lastFilm).paper,
                                   shots: [file], isDeveloped: false))
             }
             found = true
@@ -244,8 +248,8 @@ final class Darkroom {
             return
         }
         settings.lastFilm = film
-        let new = Roll(kind: .shot, name: FilmCatalog.shared.film(film).label, film: film, paper: Simulation(film: film).paper,
-                       format: format, isDeveloped: false)
+        let new = Roll(kind: .shot, name: FilmCatalog.shared.film(film).label, film: film, format: format,
+                       paper: Simulation(film: film).paper, isDeveloped: false)
         rolls.append(new)
         open(new)
         save()
@@ -263,19 +267,28 @@ final class Darkroom {
         for shot in roll.shots { try? FileManager.default.removeItem(at: disk.shot(shot)) }
     }
 
-    private func addRoll(_ kind: Roll.Kind) -> Roll {
-        func name(_ n: Int) -> String { kind == .negative ? "负片 \(n)" : "导入 \(n)" }
-        var number = 1
-        while rolls.contains(where: { $0.name == name(number) }) { number += 1 }
-        let new = Roll(kind: kind, name: name(number))
+    /// Scans are named after their film if it is known. Photos can each be put on another one.
+    private func addRoll(_ kind: Roll.Kind, choice: FilmChoice? = nil) -> Roll {
+        var new = Roll(kind: kind, name: "")
+        if new.isScanned, let choice {
+            new.film = choice.film
+            new.format = choice.format
+            new.name = FilmCatalog.shared.film(choice.film).label
+        } else {
+            func name(_ n: Int) -> String { kind == .negative ? "底片 \(n)" : "导入 \(n)" }
+            var number = 1
+            while rolls.contains(where: { $0.name == name(number) }) { number += 1 }
+            new.name = name(number)
+        }
         rolls.append(new)
         return new
     }
 
-    /// Where new pictures go: the open roll if it takes this kind, otherwise the latest that does, otherwise a new one.
+    /// Where pictures of an unknown film go: the open roll if it takes this kind, otherwise the latest that does,
+    /// otherwise a new one.
     private func rollForPictures(_ kind: Roll.Kind) -> Roll {
-        let open = roll.map { [$0] } ?? []
-        return (open + rolls.reversed()).first { $0.kind == kind } ?? addRoll(kind)
+        if let roll, roll.kind == kind { return roll }
+        return rolls.last { $0.kind == kind && $0.film == nil } ?? addRoll(kind)
     }
 
     // MARK: Shooting
@@ -385,12 +398,14 @@ final class Darkroom {
 
     // MARK: Importing
 
-    func importPictures(_ pictures: [IncomingPicture], as kind: Roll.Kind, intoNewRoll: Bool) async {
+    /// With a choice of film, the pictures go on a new roll of it, otherwise to the ones that are there.
+    func importPictures(_ pictures: [IncomingPicture], as kind: Roll.Kind, onNewRollOf choice: FilmChoice?) async {
         guard !pictures.isEmpty, !isBusy else { return }
         guard isLoaded else {
             problem = Self.notLoaded
             return
         }
+        if kind == .imported, let choice { settings.lastFilm = choice.film }
         playback.stop()
         problem = nil
         let background = BackgroundTime()
@@ -415,11 +430,11 @@ final class Darkroom {
                 break
             }
             // Made only now, so that no empty roll stays behind.
-            let roll = target ?? (intoNewRoll ? addRoll(kind) : rollForPictures(kind))
+            let roll = target ?? (choice == nil ? rollForPictures(kind) : addRoll(kind, choice: choice))
             target = roll
             var frame = Frame(id: id, roll: roll.id, name: picture.name, file: file, date: date ?? .now)
             frame.analysis = analysis
-            if analysis == nil { frame.simulation = Simulation(film: settings.lastFilm) }
+            if analysis == nil { frame.simulation = roll.film.map(Simulation.scan) ?? Simulation(film: settings.lastFilm) }
             frames.append(frame)
             first = first ?? frame
             save()
@@ -594,7 +609,7 @@ final class Darkroom {
             $0.pickedGray = nil
             $0.flipped = false
             $0.rotation = 0
-            $0.simulation?.exposure = Simulation.defaultExposure
+            if let neutral = $0.simulation?.neutralExposure { $0.simulation?.exposure = neutral }
         }
     }
 
@@ -621,7 +636,7 @@ final class Darkroom {
 
     func removeFrame() {
         guard let gone = frame, let roll, !isBusy else { return }
-        if roll.kind == .shot, strip.count == 1 { return deleteRoll(roll) }
+        if isCameraRoll, strip.count == 1 { return deleteRoll(roll) }
         let i = strip.firstIndex { $0.id == gone.id } ?? 0
         frames.removeAll { $0.id == gone.id }
         let left = strip

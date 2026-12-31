@@ -45,7 +45,7 @@ struct RollsSheet: View {
     }
 
     private func row(_ r: Roll) -> some View {
-        let on = r.id == room.roll?.id, colour = r.kind == .negative ? Sleeve.yellow : r.film.map(Sleeve.color) ?? .cream
+        let on = r.id == room.roll?.id, colour = Sleeve.color(of: r)
         return HStack(spacing: 0) {
             Button { room.open(r); dismiss() } label: {
                 HStack(spacing: 12) {
@@ -55,8 +55,8 @@ struct RollsSheet: View {
                     case .shot:
                         Text(r.format.rawValue).font(.latin(11, heavy: true)).padding(.horizontal, 6).padding(.vertical, 2)
                             .foregroundStyle(Color.card).background(Color.ink, in: RoundedRectangle(cornerRadius: 3))
-                    case .negative:
-                        Text("负片").font(.system(size: 11, weight: .bold)).padding(.horizontal, 6).padding(.vertical, 2)
+                    case .negative, .reversal:
+                        Text("底片").font(.system(size: 11, weight: .bold)).padding(.horizontal, 6).padding(.vertical, 2)
                             .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color.ink, lineWidth: 1))
                     case .imported: EmptyView()
                     }

@@ -24,18 +24,27 @@ struct KeyStyle: ButtonStyle {
 
 /// The key for the main action of a screen.
 struct PrimaryStyle: ButtonStyle {
+    static let height: CGFloat = 52
     /// Two equal choices side by side differ only in this.
     var isFilled = true
+    /// Pressed in while the menu it opened is there.
+    var isOpen = false
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: 7)
         configuration.label
             .font(.system(size: 16, weight: .bold))
-            .frame(maxWidth: .infinity, minHeight: 52)
+            .frame(maxWidth: .infinity, minHeight: Self.height)
             .foregroundStyle(isFilled ? Color.card : Color.ink)
-            .background(isFilled ? LinearGradient.mainKey : .key, in: shape)
-            .raised(shape, isPressed: configuration.isPressed)
+            .background {
+                if isOpen {
+                    Color.clear.sunken(shape)
+                } else {
+                    shape.fill(isFilled ? LinearGradient.mainKey : .key).raised(shape, isPressed: configuration.isPressed)
+                }
+            }
+            .contentShape(Rectangle())
             .offset(y: configuration.isPressed ? 1 : 0)
             .opacity(enabled ? 1 : 0.4)
             .animation(.easeOut(duration: 0.08), value: configuration.isPressed)

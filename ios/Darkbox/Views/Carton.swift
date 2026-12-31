@@ -241,7 +241,7 @@ private struct Barcode: View {
     }
 }
 
-/// The front of the loaded film's box, on the panel. A shot roll keeps its film.
+/// The front of the loaded film's box, on the panel. Its film cannot be changed.
 struct FilmBox: View {
     var film: FilmStock
     var format: FilmFormat

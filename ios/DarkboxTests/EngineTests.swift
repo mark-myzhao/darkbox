@@ -117,6 +117,16 @@ final class EngineTests: XCTestCase {
         }
     }
 
+    func testScanOfReversalFilmIsNotChanged() throws {
+        let photo = try Self.image("photo", raw: false), pixels = try PixelBuffer(photo, width: photo.width, height: photo.height)
+        let frame = Frame(roll: UUID(), name: "", file: "", simulation: .scan(of: "fujifilm_provia_100f"))
+        let job = RenderJob(frame: frame, image: try renderer.texture(from: photo))
+        let drawn = try renderer.render(job, width: photo.width, height: photo.height)
+        for (got, want) in zip(drawn.bytes, pixels.bytes) where abs(Int(got) - Int(want)) > 1 {
+            return XCTFail("\(got) instead of \(want)")
+        }
+    }
+
     func testBorderMatchesWeb() throws {
         let w = Self.web, c = w.neg[0].crop
         let a = Geometry.cropAspect(crop: c, width: 900, height: 600)

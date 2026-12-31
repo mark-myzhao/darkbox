@@ -54,6 +54,8 @@ extension LinearGradient {
 
 enum Sleeve {
     static let yellow = Color(hex: 0xF2C134)
+    static func color(of roll: Roll) -> Color { roll.kind == .negative ? yellow : roll.film.map { color($0) } ?? .cream }
+
     /// Every film family has its own box colour, as printed ink on cardboard.
     static func color(_ film: String) -> Color {
         if film.contains("gold") || film.contains("ultramax") { return yellow }
