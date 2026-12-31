@@ -156,6 +156,26 @@ final class DarkroomTests: XCTestCase {
         XCTAssertEqual(Double(widths[1]), Double(widths[0]) / 2, accuracy: 1)
     }
 
+    func testAHalfShotRollCanBePutAside() async throws {
+        let room = openDarkroom()
+        room.loadCamera(film: "kodak_gold_200", format: .f135)
+        room.leaveCamera()
+        XCTAssertTrue(room.rolls.isEmpty)       // nothing was shot on it
+        let roll = try shoot(2, in: room)
+        room.leaveCamera()
+        XCTAssertNil(room.roll)
+        XCTAssertEqual(room.unfinishedRoll?.id, roll.id)
+
+        let later = openDarkroom()
+        XCTAssertNil(later.roll)
+        XCTAssertEqual(later.unfinishedRoll?.shots, roll.shots)
+        try await later.importPictures(incoming("photo"), as: .imported, onNewRollOf: nil)
+        later.open(later.unfinishedRoll)
+        XCTAssertTrue(later.isShooting)
+        later.leaveCamera()
+        XCTAssertEqual(later.roll?.kind, .imported)
+    }
+
     func testRollStopsAtItsCapacity() throws {
         let room = openDarkroom()
         XCTAssertEqual(try shoot(14, format: .f120, in: room).shots.count, 12)

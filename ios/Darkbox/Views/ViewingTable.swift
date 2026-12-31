@@ -7,7 +7,7 @@ struct ViewingTable: View {
     @Binding var isPure: Bool
     @State private var hasLoupe = false
     /// How many times the loupe enlarges. Not among the settings, whose lamp level would lay out the table with every change.
-    @AppStorage("loupeStrength") private var loupeStrength = 3
+    @AppStorage("loupeStrength") private var loupeStrength = 3.0
 
     var body: some View {
         let rolls = room.viewedRolls
@@ -33,7 +33,7 @@ struct ViewingTable: View {
               move: { room.lay($0) },
               tapTable: { withAnimation(.easeInOut(duration: 0.22)) { isPure.toggle() } },
               showLoupe: { hasLoupe = $0 },
-              changeLoupe: { loupeStrength = [2, 3, 5].first { $0 > loupeStrength } ?? 2 })
+              setLoupeStrength: { loupeStrength = $0 })
     }
 
     @ViewBuilder private func note(isEmpty: Bool) -> some View {
@@ -102,17 +102,17 @@ private struct Lamp: View {
         }
     }
 
-    /// A cold tube takes three tries before it burns: how dark it is, and for how many milliseconds. Never more than three
-    /// flashes in one second, which could harm people who are sensitive to light.
+    /// A cold tube takes three tries before it burns: how dark it is, and for how many milliseconds. It never gets
+    /// brighter than it will burn, and does not flash more than three times in one second, which could harm people who are
+    /// sensitive to light.
     private static let flicker = [(0.88, 100), (0.35, 75), (0.8, 275), (0.25, 100), (0.7, 300), (0.18, 110), (0.45, 290)]
 
     private func switchLamp(on: Bool) {
         lighting?.cancel()
         withAnimation(.easeOut(duration: 0.2)) { isLit = on }
         let level = 1 - room[keyPath: storedLevel]
-        guard on, scheme == .light, !reducesMotion else {
-            // In the dark theme it comes up slowly, because flashes would dazzle.
-            withAnimation(.easeInOut(duration: on && scheme == .dark ? 0.8 : 0.25)) { shade = on ? level : Self.darkness }
+        guard on, !reducesMotion else {
+            withAnimation(.easeInOut(duration: 0.25)) { shade = on ? level : Self.darkness }
             return
         }
         lighting = Task {

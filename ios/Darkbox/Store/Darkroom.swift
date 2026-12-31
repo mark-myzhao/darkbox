@@ -154,7 +154,7 @@ final class Darkroom {
             settings.border.filmWidth = BorderSettings().filmWidth
         }
         openRoll = library.lastOpenRoll
-        open(roll ?? rolls.last)
+        open(roll ?? latestRoll)
         // An import that was cut short leaves negatives without a solution.
         for id in Set(frames.filter { $0.simulation == nil && $0.solution == nil }.map(\.roll)) {
             Task { await solve(id) }
@@ -234,6 +234,20 @@ final class Darkroom {
 
     // MARK: Rolls
 
+    /// The latest roll with finished pictures.
+    private var latestRoll: Roll? { rolls.last { $0.isDeveloped && !frames(in: $0).isEmpty } }
+    /// The latest roll that is still in the camera.
+    var unfinishedRoll: Roll? { rolls.last { !$0.isDeveloped && !$0.isUnused } }
+
+    /// Puts the camera aside with the film in it. Without a finished roll to show, no roll is open then.
+    func leaveCamera() {
+        guard isShooting, !isBusy else { return }
+        openRoll = nil
+        rolls.removeAll(where: \.isUnused)
+        open(latestRoll)
+        save()
+    }
+
     func open(_ roll: Roll?) {
         guard !isBusy else { return }
         if let roll { openRoll = roll.id }
@@ -260,7 +274,7 @@ final class Darkroom {
         let gone = frames(in: roll)
         frames.removeAll { $0.roll == roll.id }
         rolls.removeAll { $0.id == roll.id }
-        open(self.roll ?? rolls.last)
+        open(self.roll ?? latestRoll)
         for frame in exposedFrames(on: roll) { previews.forget(frame.id) }
         guard save() else { return }        // keep the files as long as the saved library names them
         for frame in gone { discard(frame) }

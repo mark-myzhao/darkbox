@@ -51,6 +51,14 @@ struct ShootView: View {
 
     private func top(_ roll: Roll) -> some View {
         HStack {
+            Button { room.leaveCamera() } label: {
+                Image(systemName: "chevron.left").font(.system(size: 18, weight: .semibold)).foregroundStyle(Color.cream)
+                    .frame(width: 34, height: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(ShutterStyle())
+            .disabled(room.isBusy || camera.isTaking)
+            .padding(.vertical, -6).padding(.leading, -8)       // easy to hit without making the row higher
+            .accessibilityLabel("放下相机")
             Button { sheet = .rolls } label: {
                 HStack(spacing: 8) {
                     Text(roll.name).font(.box(16, .extraBold)).foregroundStyle(Color.filmBlack)
