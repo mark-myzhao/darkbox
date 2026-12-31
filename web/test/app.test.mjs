@@ -611,6 +611,18 @@ test('scanned slides keep their own colours, also after a relaunch', async t => 
   assert.deepEqual(page.errors, []);
 });
 
+test('the page and the manifest name icons that exist, in the stated size', async t => {
+  const page = await openApp(await newContext(t));
+  const wrong = await page.evaluate(async () => {
+    const { icons } = await (await fetch(document.querySelector('link[rel=manifest]').href)).json();
+    const links = [...document.querySelectorAll('link[rel=icon], link[rel=apple-touch-icon]')].map(link => ({ src: link.href }));
+    const sizeOf = async src => { const { width, height } = await createImageBitmap(await (await fetch(src)).blob()); return `${width}x${height}`; };
+    const found = await Promise.all([...icons, ...links].map(async ({ src, sizes }) => ({ src, sizes, size: await sizeOf(src).catch(() => 'missing') })));
+    return found.filter(({ sizes, size }) => size === 'missing' || (sizes && sizes !== size));
+  });
+  assert.deepEqual(wrong, []);
+});
+
 test('only input fields can be selected, on every screen', async t => {
   await onEveryScreen(await openApp(await newContext(t)), async (page, screen) => assert.deepEqual(await page.evaluate(() =>
     [...document.body.querySelectorAll('*')].filter(element => !element.matches('input, textarea') && getComputedStyle(element).userSelect !== 'none').map(element => element.outerHTML.slice(0, 80))), [], screen));

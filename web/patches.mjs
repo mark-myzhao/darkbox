@@ -9,8 +9,8 @@ export const patches = [
     find: '<title>暗盒 Darkbox</title>',
     replace: `<title>暗盒 Darkbox</title>
 <link rel="manifest" href="manifest.webmanifest">
-<link rel="icon" href="icon.svg" type="image/svg+xml">
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<link rel="icon" href="lens-tab.png" type="image/png">
+<link rel="apple-touch-icon" href="lens-touch.png">
 <link rel="stylesheet" href="darkbox.css">
 <meta name="theme-color" content="#FFC800">
 <meta name="mobile-web-app-capable" content="yes">
