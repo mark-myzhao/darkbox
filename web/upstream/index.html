@@ -2237,8 +2237,6 @@ html[lang="en"] .cam-r .btn { padding-left: 8px; padding-right: 8px; font-size: 
 #nrsc:focus-visible { outline: 2px solid var(--sheet-ink); outline-offset: 6px; border-radius: 4px; }
 .tb-card:focus-visible { outline: 3px solid #FFC800; outline-offset: 3px; }
 #cv:focus-visible { outline: 3px solid var(--ink, currentColor); outline-offset: 3px; }
-/* The tube's two ends glow while it warms up */
-.tb-glow { position: absolute; inset: 0; pointer-events: none; opacity: 0; mix-blend-mode: screen; background: linear-gradient(90deg, rgba(255, 138, 48, .6), rgba(255, 138, 48, .12) 9%, rgba(255, 138, 48, 0) 20%, rgba(255, 138, 48, 0) 80%, rgba(255, 138, 48, .12) 91%, rgba(255, 138, 48, .6)); }
 /* Nothing but text fields can be selected, also inside dialogs (the top layer does not always inherit from body) */
 dialog, dialog * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
 dialog input, dialog textarea { -webkit-user-select: text; user-select: text; }
@@ -2564,7 +2562,7 @@ dialog input, dialog textarea { -webkit-user-select: text; user-select: text; }
 <dialog id="big" aria-label="成片大图" tabindex="-1"><img id="bigi" alt="" draggable="false"><canvas id="bigc" width="2" height="2" aria-hidden="true"></canvas><button class="big-x" type="button" id="bigx" aria-label="返回"></button></dialog>
 <dialog id="tb" aria-label="观片台" tabindex="-1">
   <div class="tb-view" id="tbv"><div class="tb-world" id="tbw"></div><div class="tb-loupe" id="tblp" hidden><div class="tb-glass"><canvas id="tblc" width="2" height="2"></canvas></div><i class="tb-ring" id="tbring"></i><button class="tb-lk" type="button" id="tblx" aria-label="收起观片镜"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg></button><button class="tb-lk" type="button" id="tbmag"><b id="tbmagv">3×</b></button></div><p class="tb-none" id="tbn" hidden>还没有照片</p></div>
-  <i class="tb-dark" id="tbd" aria-hidden="true"></i><i class="tb-glow" id="tbg" aria-hidden="true"></i>
+  <i class="tb-dark" id="tbd" aria-hidden="true"></i>
   <div class="tb-keys"><div class="tb-bar"><button class="tb-key" type="button" id="tblamp" aria-label="灯" aria-pressed="true"><svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.1 1 1.8V16h5.2v-.4c0-.7.4-1.300 1-1.800A6 6 0 0 0 12 3Z"/><rect x="9.6" y="17.6" width="4.8" height="3.200" rx="1.200"/></svg></button><div class="tb-sl" id="tbsl" role="slider" tabindex="0" aria-label="灯光" aria-valuemin="15" aria-valuemax="100" aria-valuenow="100"><i></i><b></b></div><button class="tb-key" type="button" id="tbloupe" aria-label="观片镜" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"><circle cx="10.500" cy="10.500" r="6"/><path d="m15 15 5 5"/></svg></button><button class="tb-key tb-re" type="button" id="tbre" aria-label="摆回原位" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/></svg></button><button class="tb-key" type="button" id="tbx" aria-label="返回"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></div>
   <button class="tb-big" type="button" id="tbbig" aria-label="返回" hidden><canvas id="tbbigc" width="2" height="2"></canvas></button>
   <div class="tb-ask" id="tbq" hidden><p>全部摆回原位？</p><div class="pair"><button class="btn-line" type="button" id="tbqx">取消</button><button class="btn" type="button" id="tbqgo">摆回</button></div></div>
@@ -3056,15 +3054,13 @@ function tbView(){const S=tbS=tbNorm()*tbZ,w=tbVW=tbv.clientWidth,h=tbVH=tbv.cli
 // The light: one black layer over table and pictures, so both darken alike. Switching the lamp on flickers like a tube; the flashes stay below the level it settles at, so a dark page is not dazzled
 function tbLight(flick){const o=tbLamp?1-tbLevel:.93;$('tblamp').setAttribute('aria-pressed',String(tbLamp));$('tbsl').hidden=!tbLamp;$('tbsl').style.setProperty('--v',String((tbLevel-.15)/.85));$('tbsl').setAttribute('aria-valuenow',String(Math.round(tbLevel*100)));
   tbd.getAnimations().forEach(a=>a.cancel());const from=getComputedStyle(tbd).opacity;tbd.style.opacity=String(o);
-  const tbg=$('tbg');tbg.getAnimations().forEach(a=>a.cancel());
   if(!flick||!tbLamp)tbd.animate([{opacity:from},{opacity:o}],{duration:250,easing:'ease-out'});
   else if(calm()||!tbFlick)tbd.animate([{opacity:.93},{opacity:o}],{duration:calm()?250:900,easing:'cubic-bezier(.3,.5,.3,1)'});   // the lamp comes up softly
-  else{// A preheat tube with a glow starter: the ends glow orange while the electrodes warm, the starter strikes twice without catching
+  else{// A preheat tube with a glow starter: the table stays dark while the electrodes warm, the starter strikes twice without catching
     // (the second strike a little longer and brighter), then the tube catches below full light, wavers slightly and warms up to its level.
     // Two flashes, half a second apart, so never more than three in any second.
     const v=f=>o+(1-o)*f,D=.93,K=[[0,D],[.2,D],[.203,.5],[.232,.5],[.236,D],[.385,D],[.388,.36],[.43,.36],[.434,D],[.556,D],[.56,.4],[.6,.46],[.64,.39],[.69,.43],[.74,.36]];
-    tbd.animate([...K.map(([t,f])=>({opacity:v(f),offset:t})),{opacity:o,offset:1,easing:'ease-out'}],{duration:2600});
-    tbg.animate([{opacity:0,offset:0},{opacity:1,offset:.1},{opacity:1,offset:.556},{opacity:.5,offset:.6},{opacity:0,offset:.75},{opacity:0,offset:1}],{duration:2600})}}
+    tbd.animate([...K.map(([t,f])=>({opacity:v(f),offset:t})),{opacity:o,offset:1,easing:'ease-out'}],{duration:2600});}}
 function tableOpen(){if(busy||tb.open||rolls.some(r=>r.state==='developing'))return;tbBack={roll:roll(),moved:false};tb.showModal();tb.focus();tbZ=1;tbS=tbNorm();delete tb.dataset.bare;$('tblp').hidden=true;$('tbloupe').setAttribute('aria-pressed','false');tbMagUi();tbX=tbv.clientWidth/2-TB.W/2*tbS;tbY=0;tbDk=tbDim();tbLevel=tbDk?tbLevD:tbLevL;tbBuild();tbView();tbLight(true)}
 function tableClose(){if(!tb.open)return;tbSeq++;$('tbq').hidden=true;tbBigClose();tb.close();for(const it of tbI){if(it.cv)it.cv.width=0;if(it.hi)it.hi.width=0}tbI=[];tbw.innerHTML='';
   const b=tbBack;tbBack=null;if(b&&b.moved&&b.roll&&rolls.includes(b.roll)&&roll()!==b.roll)openRoll(b.roll);else draw();shWin()}
