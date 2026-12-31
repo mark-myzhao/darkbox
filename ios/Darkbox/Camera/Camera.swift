@@ -127,14 +127,27 @@ final class Camera: NSObject {
     /// Calls `receive` once, with nil if the picture failed.
     func take(_ receive: @escaping (Data?) -> Void) {
         guard state == .running, !isTaking else { return }
-        // Taking a picture while a phone call holds the camera would crash the app.
-        guard session.isRunning, output.connection(with: .video)?.isActive == true else { return receive(nil) }
         isTaking = true
-        if endSearch(), let ring { turnRing(to: ring) }     // the picture is taken where the ring stands
         // The photo output only holds its delegate weakly, so this keeps the camera alive until the picture is done.
         self.receive = { data in
             receive(data)
             self.finishTaking()
+        }
+        if hasFocusRing {
+            Task {
+                await bringLensToRing()
+                capture()
+            }
+        } else {
+            capture()
+        }
+    }
+
+    private func capture() {
+        // Taking a picture while a phone call holds the camera would crash the app.
+        guard session.isRunning, output.connection(with: .video)?.isActive == true else {
+            receive?(nil)
+            return
         }
         let settings = output.availablePhotoCodecTypes.contains(.jpeg)
             ? AVCapturePhotoSettings(format: [AVVideoCodecKey: AVVideoCodecType.jpeg]) : AVCapturePhotoSettings()
@@ -173,6 +186,8 @@ final class Camera: NSObject {
             sharp = nil
         }
         video.connection(with: .video)?.isEnabled = hasFocusRing
+        // This takes a picture from just before the shutter was pressed, when the lens may still have been elsewhere.
+        output.isZeroShutterLagEnabled = output.isZeroShutterLagSupported && !hasFocusRing
         if let device, (try? device.lockForConfiguration()) != nil {
             device.isSubjectAreaChangeMonitoringEnabled = hasFocusRing
             device.unlockForConfiguration()
@@ -182,9 +197,11 @@ final class Camera: NSObject {
 
     /// Lets autofocus find the sharp position for the middle of the finder, then puts the lens back.
     private func findSharp(with device: AVCaptureDevice) {
+        guard !isTaking else { return }
         endSearch()
         sharp = nil
         search = Task {
+            guard !Task.isCancelled else { return }
             guard (try? device.lockForConfiguration()) != nil else {
                 search = nil
                 return
@@ -196,18 +213,28 @@ final class Camera: NSObject {
             repeat {
                 guard (try? await Task.sleep(for: .milliseconds(30))) != nil else { return }
             } while device.focusMode == .autoFocus && start.timeIntervalSinceNow > -1.5
+            guard !Task.isCancelled else { return }
             let found = Double(device.lensPosition)
             search = nil
-            sharp = found
+            if device.focusMode != .autoFocus { sharp = found }
             turnRing(to: ring ?? found)
         }
     }
 
-    /// Returns whether autofocus was still looking.
-    @discardableResult private func endSearch() -> Bool {
-        defer { search = nil }
+    private func endSearch() {
         search?.cancel()
-        return search != nil
+        search = nil
+    }
+
+    /// The picture is taken where the ring stands, also if autofocus was still looking. Waits half a second at most.
+    private func bringLensToRing() async {
+        endSearch()
+        guard let ring, let device else { return }
+        turnRing(to: ring)
+        let start = Date.now
+        while abs(Double(device.lensPosition) - ring) > 0.01, start.timeIntervalSinceNow > -0.5 {
+            try? await Task.sleep(for: .milliseconds(10))
+        }
     }
 
     func turnRing(to position: Double) {
@@ -220,7 +247,8 @@ final class Camera: NSObject {
         lensMoved = .now
     }
 
-    /// Another subject needs another lens position. A moving lens also changes the picture, but not the subject.
+    /// Another subject needs another lens position. A moving lens also changes the picture, so what
+    /// comes just after it is ignored, or looking for the sharp position would never end. A tap on the finder always looks again.
     func subjectChanged() {
         if hasFocusRing, state == .running, !isTaking, search == nil, lensMoved.timeIntervalSinceNow < -0.7 { focus(at: Self.centre) }
     }
