@@ -2212,6 +2212,22 @@ html[lang="en"] .cam-r .btn { padding-left: 8px; padding-right: 8px; font-size: 
   body[data-state="shoot"] .cam-r .btn { flex: 1; width: auto; min-width: 0; padding-left: 6px; padding-right: 6px; }
   body[data-state="shoot"] .cam-r .btn::before { display: none; }
 }
+/* The chosen carton stands out: neighbours sit on the same ground line, smaller and behind */
+#nr .slide { position: relative; transform-origin: 50% 100%; transform: scale(.72); opacity: .6; }
+/* Push reads as three keys: every choice has its own ring, the chosen one is inked */
+.ct-push { height: 40px; padding: 0 4px 0 10px; gap: 6px; bottom: 41px; font-size: 12px; }
+.ct-pushset { gap: 3px; }
+.ct-pushset button { width: 32px; height: 32px; font-size: 13px; cursor: pointer; background: linear-gradient(#FFFDF6, #EBE5D4); box-shadow: 0 0 0 1px color-mix(in srgb, var(--k) 38%, transparent), 0 1px 1.5px rgba(0, 0, 0, .3); }
+.ct-pushset button[aria-checked="true"] { background: var(--k); color: #FBF8EF; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .5), 0 0 0 1px var(--k); }
+.ct-pushset button:active { translate: 0 1px; }
+.ctn.f120 .ct-push { height: 30px; bottom: auto; }
+.ctn.f120 .ct-pushset button { width: 24px; height: 24px; font-size: 11px; }
+/* An undeveloped negative opened large on the lit table */
+.tb-big { position: absolute; inset: 0; z-index: 6; margin: 0; padding: 12px; border: 0; display: grid; place-items: center; background: rgba(10, 9, 8, .9); cursor: zoom-out; -webkit-tap-highlight-color: transparent; animation: tb-big-in .18s ease-out both; }
+.tb-big[hidden] { display: none; }
+.tb-big canvas { max-width: 100%; max-height: 100%; min-width: 0; min-height: 0; width: auto; height: auto; object-fit: contain; background: #F6F3E8; box-shadow: 0 0 60px 6px rgba(246, 243, 232, .22); }
+@keyframes tb-big-in { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .tb-big { animation: none; } }
 /*CRAFT2-END*/
 </style>
 </head>
@@ -2532,6 +2548,7 @@ html[lang="en"] .cam-r .btn { padding-left: 8px; padding-right: 8px; font-size: 
   <div class="tb-view" id="tbv"><div class="tb-world" id="tbw"></div><div class="tb-loupe" id="tblp" hidden><div class="tb-glass"><canvas id="tblc" width="2" height="2"></canvas></div><i class="tb-ring" id="tbring"></i><button class="tb-lk" type="button" id="tblx" aria-label="收起观片镜"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg></button><button class="tb-lk" type="button" id="tbmag"><b id="tbmagv">3×</b></button></div><p class="tb-none" id="tbn" hidden>还没有照片</p></div>
   <i class="tb-dark" id="tbd" aria-hidden="true"></i>
   <div class="tb-keys"><div class="tb-bar"><button class="tb-key" type="button" id="tblamp" aria-label="灯" aria-pressed="true"><svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.1 1 1.8V16h5.2v-.4c0-.7.4-1.300 1-1.800A6 6 0 0 0 12 3Z"/><rect x="9.6" y="17.6" width="4.8" height="3.200" rx="1.200"/></svg></button><div class="tb-sl" id="tbsl" role="slider" tabindex="0" aria-label="灯光" aria-valuemin="15" aria-valuemax="100" aria-valuenow="100"><i></i><b></b></div><button class="tb-key" type="button" id="tbloupe" aria-label="观片镜" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"><circle cx="10.500" cy="10.500" r="6"/><path d="m15 15 5 5"/></svg></button><button class="tb-key tb-re" type="button" id="tbre" aria-label="摆回原位" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/></svg></button><button class="tb-key" type="button" id="tbx" aria-label="返回"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></div>
+  <button class="tb-big" type="button" id="tbbig" aria-label="返回" hidden><canvas id="tbbigc" width="2" height="2"></canvas></button>
   <div class="tb-ask" id="tbq" hidden><p>全部摆回原位？</p><div class="pair"><button class="btn-line" type="button" id="tbqx">取消</button><button class="btn" type="button" id="tbqgo">摆回</button></div></div>
 </dialog>
 <dialog id="delq" class="dlg dlg-s" aria-labelledby="delt" tabindex="-1"><div class="stack">
@@ -2765,7 +2782,7 @@ let delR=null;function askDel(r){delR=r;const n=nOf(r)+r.shots.length;$('delt').
 function delRoll(r){if(!r||!rolls.includes(r)||r.state==='developing'||loads||busy)return false;stop();if(roll()===r&&r.state==='shooting')stopCam();
   for(let i=F.length-1;i>=0;i--)if(F[i].roll===r.id){const x=F[i];if(x.ref)dropRef(x);E.free(x);frames()[i].remove();F.splice(i,1)}
   r.shots=[];rolls.splice(rolls.indexOf(r),1);for(const k in cr)if(cr[k]===r)cr[k]=null;cur=-1;pick='';full=false;T=1;solve();latent(0);ui();
-  const o=[...rolls].reverse().find(q=>q.state==='done'&&q.name!=='示例卷'&&nOf(q));if(o)openRoll(o);else{cr[mode]=null;openRoll(null)}return true}
+  const o=[...rolls].reverse().find(q=>q.state==='done'&&q.name!=='示例卷'&&nOf(q));if(o)openRoll(o);else{mode='digital';cr[mode]=null;openRoll(null)}return true}
 $('delx').onclick=()=>$('delq').close();$('delgo').onclick=()=>{$('delq').close();delRoll(delR);delR=null};
 {const b=$('rollbtn'),m=$('rollmenu'),shut=()=>{m.hidden=true;b.setAttribute('aria-expanded','false')};
   b.onclick=()=>{if(!m.hidden){shut();return}rollMenu();m.hidden=false;b.setAttribute('aria-expanded','true');const r=b.getBoundingClientRect();m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.min(r.bottom+6,innerHeight-m.offsetHeight-8)+'px';m.querySelector('[aria-checked=true]')?.focus()};
@@ -2834,7 +2851,8 @@ function nrGo(i,jump){i=Math.max(0,Math.min(NR.ids.length-1,i));const s=slides()
 // Each carton's size and light follow its distance from the middle continuously (p: 1 in the middle, 0 one carton away), so nothing jumps when the choice changes.
 // Transform and opacity are set directly, not through a custom property, so only the compositor has work to do
 function nrFx(){const c=car.scrollLeft+car.clientWidth/2,S=slides(),P=S.map(s=>{const p=Math.max(0,1-Math.abs(s.offsetLeft+s.offsetWidth/2-c)/(s.offsetWidth+26));return p>.99?1:+p.toFixed(3)});
-  S.forEach((s,q)=>{const v=P[q];if(s._p!==v){s._p=v;s.style.transform='scale('+(.94+.06*v).toFixed(4)+')';s.style.opacity=(.82+.18*v).toFixed(3)}})}
+  // the carton in the middle is full size and in front; its neighbours are clearly smaller, dimmer and tucked in behind it, all following the scroll position
+  S.forEach((s,q)=>{const v=P[q];if(s._p!==v||s._q!==q-NR.i){s._p=v;s._q=q-NR.i;const side=Math.sign(s.offsetLeft+s.offsetWidth/2-c);s.style.transform='translateX('+(-side*(1-v)*84).toFixed(1)+'px) scale('+(.72+.28*v).toFixed(4)+')';s.style.opacity=(.6+.4*v).toFixed(3);s.style.zIndex=String(Math.round(v*10))}})}
 {let raf=0;car.addEventListener('scroll',()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;nrFx();const c=car.scrollLeft+car.clientWidth/2;let b=0,d=1e9;slides().forEach((s,q)=>{const v=Math.abs(s.offsetLeft+s.offsetWidth/2-c);if(v<d){d=v;b=q}});if(b!==NR.i)nrSet(b)})},{passive:true});
   $('nr').addEventListener('keydown',e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(!d||NR.kind!=='shoot'||e.target.closest('[role=radiogroup]'))return;e.preventDefault();nrGo(NR.i+d)});
   car.addEventListener('click',e=>{const fl=e.target.closest('.ct-end'),pb=e.target.closest('.ct-push [role=radio]');
@@ -3014,10 +3032,16 @@ function tbLight(flick){const o=tbLamp?1-tbLevel:.93;$('tblamp').setAttribute('a
     const v=f=>o+(1-o)*f,K=[[0,.88],[.0625,.88],[.064,.35],[.11,.35],[.113,.8],[.281,.8],[.283,.25],[.344,.25],[.346,.7],[.531,.7],[.533,.18],[.6,.18],[.602,.45],[.781,.45]];
     tbd.animate([...K.map(([t,f])=>({opacity:v(f),offset:t})),{opacity:o,offset:1,easing:'ease-out'}],{duration:1600})}}
 function tableOpen(){if(busy||tb.open||rolls.some(r=>r.state==='developing'))return;tbBack={roll:roll(),moved:false};tb.showModal();tb.focus();tbZ=1;tbS=tbNorm();delete tb.dataset.bare;$('tblp').hidden=true;$('tbloupe').setAttribute('aria-pressed','false');tbMagUi();tbX=tbv.clientWidth/2-TB.W/2*tbS;tbY=0;tbDk=tbDim();tbLevel=tbDk?tbLevD:tbLevL;tbBuild();tbView();tbLight(true)}
-function tableClose(){if(!tb.open)return;tbSeq++;$('tbq').hidden=true;tb.close();for(const it of tbI){if(it.cv)it.cv.width=0;if(it.hi)it.hi.width=0}tbI=[];tbw.innerHTML='';
+function tableClose(){if(!tb.open)return;tbSeq++;$('tbq').hidden=true;tbBigClose();tb.close();for(const it of tbI){if(it.cv)it.cv.width=0;if(it.hi)it.hi.width=0}tbI=[];tbw.innerHTML='';
   const b=tbBack;tbBack=null;if(b&&b.moved&&b.roll&&rolls.includes(b.roll)&&roll()!==b.roll)openRoll(b.roll);else draw();shWin()}
 // A picture opens large; a shot that is still a negative gets the loupe
-function tbOpen(it){if(it.x){const i=F.indexOf(it.x);if(i<0)return;if(tbBack)tbBack.moved=true;sel(i);bigOpen()}else{tbLoupe(true);tbLx=Math.max(0,Math.min(tbv.clientWidth,(it.px+TB.CELL/2)*tbS+tbX));tbLy=Math.max(0,Math.min(tbv.clientHeight-64,(it.py+TB.CELL/2)*tbS+tbY));tbLens()}}
+function tbOpen(it){if(it.x){const i=F.indexOf(it.x);if(i<0)return;if(tbBack)tbBack.moved=true;sel(i);bigOpen()}else tbBig(it)}
+// An undeveloped shot opens large on the table, still as a negative: first the small picture stretched, then a sharp one
+let tbBigQ=0;
+async function tbBig(it){const o=$('tbbig'),c=$('tbbigc'),q=++tbBigQ,put=s=>{c.width=s.width;c.height=s.height;c.getContext('2d').drawImage(s,0,0)};if(it.cv&&it.cv.width>2)put(it.cv);else c.width=c.height=2;o.hidden=false;
+  try{const s=await tableShot(it.s,it.r,it.i,Math.min(2000,Math.round(Math.max(tbv.clientWidth,tbv.clientHeight)*Math.min(devicePixelRatio||1,2))));if(q===tbBigQ&&!o.hidden&&tb.open)put(s);s.width=0}catch(e){console.error(e)}}
+function tbBigClose(){tbBigQ++;$('tbbig').hidden=true;$('tbbigc').width=2}
+$('tbbig').onclick=tbBigClose;
 const tbNear=(sx,sy)=>{const wx=(sx-tbX)/tbS,wy=(sy-tbY)/tbS;let b=null,d=TB.CELL;for(const it of tbI){const v=Math.hypot(it.px+TB.CELL/2-wx,it.py+TB.CELL/2-wy);if(v<d){d=v;b=it}}return b};
 // Loupe: 2 to 5 times, set by turning the ring of its barrel (the key on it steps 2, 3, 5), where a second key puts it away; the picture under it is drawn again large once the loupe rests
 let tbLx=0,tbLy=0,tbLt=0,tbHi=null,tbMag=3;const TBM=[2,3,5];

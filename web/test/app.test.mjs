@@ -337,6 +337,13 @@ test('the viewing table shows every roll, and pictures stay where they were laid
   await isPainted();
   isAt(await card(0), shot);
   isAt(await card(3), photo);
+
+  const isNegativeOpen = () => page.locator('#tbbig').isVisible();
+  await page.touchscreen.tap(shot.x, shot.y);
+  await page.waitForFunction(() => document.getElementById('tbbigc').width > 500);   // the sharp one
+  assert.ok(await isNegativeOpen());
+  await page.locator('#tbbig').tap();
+  assert.equal(await isNegativeOpen(), false);
   await page.locator('#tbx').tap();
   await page.waitForFunction(() => document.body.dataset.state === 'shoot');
 
