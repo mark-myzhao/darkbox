@@ -182,16 +182,16 @@ final class DarkroomTests: XCTestCase {
     func testShotsLieOnTheViewingTableAsNegativesUntilTheyAreDeveloped() async throws {
         let room = openDarkroom()
         let roll = try shoot(2, format: .f120, in: room)
-        let negatives = room.viewingDays.flatMap(\.frames)
-        XCTAssertEqual(negatives.map(\.file), roll.shots.reversed())
-        XCTAssertEqual(negatives.map(room.number(of:)), [2, 1])
+        let negatives = room.viewedRolls.flatMap(\.frames)
+        XCTAssertEqual(negatives.map(\.file), roll.shots)
+        XCTAssertEqual(negatives.map(room.number(of:)), [1, 2])
         XCTAssertTrue(negatives.allSatisfy { $0.finalTime == Timeline.negative })
         let picture = try Lab.image(of: negatives[0], disk: disk)
         XCTAssertEqual(picture.width, picture.height)
 
         await room.develop()
         room.playback.stop()
-        let developed = room.viewingDays.flatMap(\.frames)
+        let developed = room.viewedRolls.flatMap(\.frames)
         XCTAssertEqual(developed.map(\.date), negatives.map(\.date))
         XCTAssertTrue(developed.allSatisfy { $0.finalTime == 1 })
     }
@@ -211,8 +211,8 @@ final class DarkroomTests: XCTestCase {
         let imported = try XCTUnwrap(room.frame)
         let roll = try shoot(1, in: room)
         room.startViewing()
-        let all = room.viewingDays.flatMap(\.frames)
-        XCTAssertEqual(all.count, 2)
+        let all = room.viewedRolls.flatMap(\.frames)
+        XCTAssertEqual(all.map(\.roll), [roll.id, imported.roll])       // the latest roll comes first
         room.view(all[0])
         XCTAssertTrue(room.step(1))         // from one roll to the next
         XCTAssertFalse(room.step(1))
@@ -232,7 +232,7 @@ final class DarkroomTests: XCTestCase {
     func testMovedPicturesKeepTheirPlace() async throws {
         let room = openDarkroom()
         _ = try shoot(3, in: room)
-        let before = TableLayout(days: room.viewingDays, places: [])
+        let before = TableLayout(rolls: room.viewedRolls, places: [])
         let moved = before.slides[1], target = CGPoint(x: 120, y: 500)
         XCTAssertEqual(before.slide(at: moved.center), moved)
         room.lay(try XCTUnwrap(before.place(of: moved.frame, at: target)))
@@ -240,14 +240,14 @@ final class DarkroomTests: XCTestCase {
         await room.develop()        // the picture is the same one afterwards
         room.playback.stop()
         let again = openDarkroom()
-        let after = TableLayout(days: again.viewingDays, places: again.slidePlaces)
+        let after = TableLayout(rolls: again.viewedRolls, places: again.slidePlaces)
         XCTAssertEqual(after.slides.last?.frame.id, moved.frame.id)
         XCTAssertEqual(after.slides.last?.center, target)
         XCTAssertEqual(after.slides[0].center, before.slides[0].center)     // the others stay in line
         XCTAssertEqual(after.slides[1].center, before.slides[2].center)
 
         again.tidyTable()
-        XCTAssertEqual(TableLayout(days: again.viewingDays, places: again.slidePlaces).slides.map(\.center), before.slides.map(\.center))
+        XCTAssertEqual(TableLayout(rolls: again.viewedRolls, places: again.slidePlaces).slides.map(\.center), before.slides.map(\.center))
     }
 
     // MARK: Importing
