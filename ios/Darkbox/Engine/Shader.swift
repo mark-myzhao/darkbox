@@ -13,10 +13,10 @@ enum Shader {
         float4 tone;            // saturation, contrast, window width px, window height px
         float4 emulsion;        // grain tiles across and down the picture at the film's grain size, strength of the halation
         float time;
-        float lightGain;        // for film simulation: exposure, in the scale the tables were made for
+        float lightGain;        // for film simulation: exposure, in the scale the tables were made for, or plain for a scan
         float lutSize;
         // Switches, 0 or 1.
-        float showsWholeScan, hasBorder, runsAcross, dissolves, isSimulation, isReversal, showsOriginal;
+        float showsWholeScan, hasBorder, runsAcross, dissolves, isSimulation, isScan, isReversal, showsOriginal;
     };
     struct V { float4 pos [[position]]; float2 q; };
 
@@ -116,7 +116,10 @@ enum Shader {
         if (U.showsWholeScan > .5) pos *= smoothstep(.12, .3, c.r);       // the holder stays black
         float3 src = c;
         float simulatedLight = 0.;
-        if (U.isSimulation > .5) {
+        if (U.isScan > .5) {        // colour, grain and halation are those of the real film
+            pos = c = senc(min(sdec(c) * U.lightGain, 1.));
+            simulatedLight = dot(c, float3(.3, .55, .15));
+        } else if (U.isSimulation > .5) {
             // Halation: light scattered back from the film base, mostly into the red layer. Only what exceeds the light
             // already here counts, so even areas keep their colour.
             float3 scattered = glow.sample(smp, uv, level(0)).rgb;

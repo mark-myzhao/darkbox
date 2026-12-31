@@ -8,8 +8,8 @@ enum DebugScene {
         let arguments = UserDefaults.standard
         guard let scene = arguments.string(forKey: "scene"), let folder = arguments.string(forKey: "fixtures") else { return nil }
         func picture(_ name: String) -> Data? { try? Data(contentsOf: URL(filePath: folder).appending(path: name + ".png")) }
-        func importPictures(_ names: [String], as kind: Roll.Kind) async {
-            await room.importPictures(names.map { name in IncomingPicture(name: name) { picture(name) } }, as: kind, intoNewRoll: true)
+        func importPictures(_ names: [String], as kind: Roll.Kind, film: String = "kodak_portra_400") async {
+            await room.importPictures(names.map { name in IncomingPicture(name: name) { picture(name) } }, as: kind, onNewRollOf: FilmChoice(film: film))
             while room.image == nil { try? await Task.sleep(for: .milliseconds(100)) }      // the animation starts by itself then
             room.playback.scrub(to: 1)
         }
@@ -40,6 +40,7 @@ enum DebugScene {
         case "large":
             await importPictures(["photo"], as: .imported)
             room.enlarge()
+        case "reversal": await importPictures(["photo"], as: .reversal, film: "fujifilm_provia_100f")
         case "film": await importPictures(["photo"], as: .imported)
         case "rolls":
             await importPictures(["neg1", "neg2"], as: .negative)

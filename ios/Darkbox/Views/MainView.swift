@@ -15,15 +15,16 @@ struct MainView: View {
     @State private var afterSheet: (() -> Void)?
     @State private var isPicking = false
     @State private var picks: [PhotosPickerItem] = []
-    @State private var importsNegatives = false
-    @State private var importsIntoNewRoll = false
+    /// What the photo picker was opened for, and what the new roll is, if there is to be one.
+    @State private var importKind = Roll.Kind.imported
+    @State private var importChoice: FilmChoice?
     @State private var isShortScreen = false
     /// Whether the viewing table shows nothing but pictures.
     @State private var isPureViewing = false
 
     private var sleeve: Color {
-        if let film = room.frame?.simulation?.film ?? room.roll?.film { return Sleeve.color(film) }
-        return room.hasNegatives ? Sleeve.yellow : Sleeve.color(room.settings.lastFilm)
+        if room.hasNegatives { return Sleeve.yellow }
+        return Sleeve.color(room.frame?.simulation?.film ?? room.roll?.film ?? room.settings.lastFilm)
     }
 
     var body: some View {
@@ -62,8 +63,8 @@ struct MainView: View {
             switch shown {
             case .rolls:
                 RollsSheet(open: { next in closeSheet { sheet = next } })
-            case .loadFilm: LoadFilmSheet(last: room.settings.lastFilm, importPictures: { negatives in
-                closeSheet { startImport(negatives: negatives, intoNewRoll: true) }
+            case .loadFilm: LoadFilmSheet(last: room.settings.lastFilm, importPictures: { kind, choice in
+                closeSheet { startImport(kind, on: choice) }
             })
             case .about: AboutView()
             }
@@ -76,7 +77,7 @@ struct MainView: View {
             if room.isShooting {
                 ShootView(sheet: $sheet)        // needs the room of the strip; its film label opens the rolls
             } else {
-                StripView(sheet: $sheet, importMore: { startImport(negatives: room.hasNegatives, intoNewRoll: false) })
+                StripView(sheet: $sheet, importMore: { startImport(room.roll?.kind ?? .imported, on: nil) })
                 table
             }
         }
@@ -97,9 +98,9 @@ struct MainView: View {
         sheet = nil
     }
 
-    private func startImport(negatives: Bool, intoNewRoll: Bool) {
-        importsNegatives = negatives
-        importsIntoNewRoll = intoNewRoll
+    private func startImport(_ kind: Roll.Kind, on choice: FilmChoice?) {
+        importKind = kind
+        importChoice = choice
         isPicking = true
     }
 
@@ -108,6 +109,6 @@ struct MainView: View {
         let pictures = items.enumerated().map { i, item in
             IncomingPicture(name: "Darkbox_\(date)_\(i + 1)") { try? await item.loadTransferable(type: Data.self) }
         }
-        Task { await room.importPictures(pictures, as: importsNegatives ? .negative : .imported, intoNewRoll: importsIntoNewRoll) }
+        Task { await room.importPictures(pictures, as: importKind, onNewRollOf: importChoice) }
     }
 }

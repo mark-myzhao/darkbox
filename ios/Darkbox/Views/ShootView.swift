@@ -232,7 +232,8 @@ struct ShutterStyle: ButtonStyle {
     }
 }
 
-/// A knurled wheel for exposure compensation, with a window that shows its setting. A tap on the window sets it back.
+/// A knurled wheel for exposure compensation, with a window that shows its setting. A drag turns it, a tap on either
+/// half moves it by one setting. A tap on the window sets it back.
 private struct ExposureWheel: View {
     @Binding var stops: Double
     /// How far the wheel is turned, in points.
@@ -254,8 +255,14 @@ private struct ExposureWheel: View {
             .buttonStyle(.plain)
             Ridges(turn: turn).frame(height: 30).frame(maxWidth: 74)
                 .machined(RoundedRectangle(cornerRadius: 4))
-                .padding(.vertical, 7).contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 2)
+                .padding(.vertical, 7)
+                .overlay {
+                    HStack(spacing: 0) {
+                        Color.clear.contentShape(Rectangle()).onTapGesture { step(-1) }
+                        Color.clear.contentShape(Rectangle()).onTapGesture { step(1) }
+                    }
+                }
+                .gesture(DragGesture(minimumDistance: 6)        // a tap may slip a little
                     .onChanged { drag in
                         let most = Self.turn(for: 1)
                         turn = min(most, max(-most, start + drag.translation.width))
@@ -270,10 +277,12 @@ private struct ExposureWheel: View {
         .accessibilityElement(children: .ignore)
         .accessibilityLabel("曝光补偿")
         .accessibilityValue(text)
-        .accessibilityAdjustableAction { direction in
-            let next = Self.index(of: stops) + (direction == .increment ? 1 : -1)
-            if Self.settings.indices.contains(next) { stops = Self.settings[next] }
-        }
+        .accessibilityAdjustableAction { step($0 == .increment ? 1 : -1) }
+    }
+
+    private func step(_ offset: Int) {
+        let next = Self.index(of: stops) + offset
+        if Self.settings.indices.contains(next) { stops = Self.settings[next] }
     }
 
     private func settle() {

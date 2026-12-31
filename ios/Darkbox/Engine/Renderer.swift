@@ -42,7 +42,7 @@ final class Renderer: @unchecked Sendable {
     private struct Uniforms {
         var row0, row1, d0, slope, offset, base, levels, crop, window, tone, emulsion: SIMD4<Float>
         var time, lightGain, lutSize: Float
-        var showsWholeScan, hasBorder, runsAcross, dissolves, isSimulation, isReversal, showsOriginal: Float
+        var showsWholeScan, hasBorder, runsAcross, dissolves, isSimulation, isScan, isReversal, showsOriginal: Float
     }
 
     init() throws {
@@ -106,7 +106,7 @@ final class Renderer: @unchecked Sendable {
     func encode(_ job: RenderJob, into target: MTLTexture, commands: MTLCommandBuffer) throws {
         let uniforms = uniforms(for: job, width: Double(target.width), height: Double(target.height))
         var print: MTLTexture = blank, negative: MTLTexture = blank, glow: MTLTexture = blank
-        if let simulation = job.frame.simulation {
+        if let simulation = job.frame.simulation, !simulation.isScan {
             glow = try halation(of: job.image, commands: commands)
             if FilmCatalog.shared.film(simulation.film).isNegative {
                 print = try lut("\(simulation.film)__\(simulation.paper)")
@@ -154,6 +154,8 @@ final class Renderer: @unchecked Sendable {
         let frame = job.frame, geometry = job.geometry, adjustments = frame.adjustments
         let solution = frame.solution ?? NegativeMath.Solution()
         let film = frame.simulation.map { FilmCatalog.shared.film($0.film) }
+        let isScan = frame.simulation?.isScan ?? false
+        let light = pow(2, frame.simulation?.exposure ?? 0) / (film == nil || isScan ? 1 : FilmCatalog.shared.gain)
 
         let range = solution.high - solution.low
         let warm = (adjustments.warmth + 12) / 100 * 0.16 * range, tint = adjustments.tint / 100 * 0.12 * range
@@ -177,11 +179,12 @@ final class Renderer: @unchecked Sendable {
             base: vector(baseColour(of: frame, film: film)), levels: vector(levels),
             crop: vector(geometry.crop), window: vector(window), tone: vector(tone), emulsion: vector(emulsion),
             time: Float(job.time),
-            lightGain: Float(frame.simulation.map { pow(2, $0.exposure) / FilmCatalog.shared.gain } ?? 1),
+            lightGain: Float(light),
             lutSize: Float(FilmCatalog.shared.n),
             showsWholeScan: flag(job.wholeScan), hasBorder: flag(job.border != nil && !job.wholeScan),
             runsAcross: flag(job.border.map { !$0.shape.alongX } ?? false), dissolves: flag(job.dissolve),
-            isSimulation: flag(film != nil), isReversal: flag(film.map { !$0.isNegative } ?? false),
+            isSimulation: flag(film != nil), isScan: flag(isScan),
+            isReversal: flag(film.map { !$0.isNegative } ?? false),
             showsOriginal: flag(job.showOriginal)
         )
     }

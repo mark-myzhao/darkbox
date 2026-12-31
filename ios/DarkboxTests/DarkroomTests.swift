@@ -115,7 +115,7 @@ final class DarkroomTests: XCTestCase {
 
     func testDeletingARollRemovesItsFilesAndNoOthers() async throws {
         let room = openDarkroom()
-        try await room.importPictures(incoming("photo"), as: .imported, intoNewRoll: false)
+        try await room.importPictures(incoming("photo"), as: .imported, onNewRollOf: nil)
         let kept = try XCTUnwrap(room.frame)
         _ = try shoot(2, in: room)
         await room.develop()
@@ -190,7 +190,7 @@ final class DarkroomTests: XCTestCase {
 
     func testFramesOfOldLibrariesGetTheDateOfTheirFile() async throws {
         let room = openDarkroom()
-        try await room.importPictures(incoming("photo"), as: .imported, intoNewRoll: true)
+        try await room.importPictures(incoming("photo"), as: .imported, onNewRollOf: FilmChoice(film: "kodak_portra_400"))
         let frame = try XCTUnwrap(room.frame)
         room.edit { $0.date = nil }
         room.save()
@@ -199,7 +199,7 @@ final class DarkroomTests: XCTestCase {
 
     func testLookingAtPicturesLeavesTheOpenRollAlone() async throws {
         let room = openDarkroom()
-        try await room.importPictures(incoming("photo"), as: .imported, intoNewRoll: true)
+        try await room.importPictures(incoming("photo"), as: .imported, onNewRollOf: FilmChoice(film: "kodak_portra_400"))
         let imported = try XCTUnwrap(room.frame)
         let roll = try shoot(1, in: room)
         room.startViewing()
@@ -246,15 +246,36 @@ final class DarkroomTests: XCTestCase {
 
     func testNegativesAndPhotosLieInOneListOfRolls() async throws {
         let room = openDarkroom()
-        try await room.importPictures(incoming("neg1", "neg2"), as: .negative, intoNewRoll: true)
+        try await room.importPictures(incoming("neg1", "neg2"), as: .negative, onNewRollOf: FilmChoice(film: "kodak_portra_400"))
         XCTAssertTrue(room.hasNegatives)
-        XCTAssertEqual(room.roll?.name, "负片 1")
+        XCTAssertEqual(room.roll?.name, "PORTRA 400")
+        XCTAssertEqual(room.frame.map(room.label(of:)), "PORTRA 400")
         XCTAssertTrue(room.strip.allSatisfy { $0.solution != nil })
-        try await room.importPictures(incoming("photo"), as: .imported, intoNewRoll: true)
+        try await room.importPictures(incoming("photo"), as: .imported, onNewRollOf: FilmChoice(film: "kodak_portra_400"))
         room.playback.stop()
         XCTAssertFalse(room.hasNegatives)
         XCTAssertEqual(room.rolls.map(\.kind), [.negative, .imported])
         XCTAssertEqual(openDarkroom().roll?.kind, .imported)
+    }
+
+    func testScannedReversalFilmIsShownAsItIs() async throws {
+        let room = openDarkroom()
+        try await room.importPictures(incoming("photo"), as: .reversal, onNewRollOf: FilmChoice(film: "fujifilm_provia_100f", format: .f120))
+        room.playback.stop()
+        XCTAssertEqual(room.roll?.film, "fujifilm_provia_100f")
+        XCTAssertEqual(room.roll?.format, .f120)
+        XCTAssertNotEqual(room.settings.lastFilm, "fujifilm_provia_100f")
+        XCTAssertTrue(room.isLocked)
+        let simulation = Simulation.scan(of: "fujifilm_provia_100f")
+        XCTAssertEqual(room.frame?.simulation, simulation)
+        room.edit { $0.simulation?.exposure = 1 }
+        room.reset()
+        XCTAssertEqual(room.frame?.simulation, simulation)
+
+        try await room.importPictures(incoming("photo"), as: .reversal, onNewRollOf: nil)
+        room.playback.stop()
+        XCTAssertEqual(room.rolls.count, 1)
+        XCTAssertEqual(openDarkroom().frames.map(\.simulation), [simulation, simulation])
     }
 
     func testCompensationStaysWithEachShot() async throws {
@@ -271,7 +292,7 @@ final class DarkroomTests: XCTestCase {
         let room = openDarkroom()
         let broken = IncomingPicture(name: "broken") { Data("nonsense".utf8) }
         let missing = IncomingPicture(name: "missing") { nil }
-        try await room.importPictures([broken, missing] + incoming("photo"), as: .imported, intoNewRoll: false)
+        try await room.importPictures([broken, missing] + incoming("photo"), as: .imported, onNewRollOf: nil)
         room.playback.stop()
         XCTAssertEqual(room.strip.map(\.name), ["photo"])
         XCTAssertEqual(room.problem, "有 2 张打不开")
@@ -280,7 +301,7 @@ final class DarkroomTests: XCTestCase {
 
     func testSwitchingKindMovesThePictureAcross() async throws {
         let room = openDarkroom()
-        try await room.importPictures(incoming("neg1"), as: .imported, intoNewRoll: false)
+        try await room.importPictures(incoming("neg1"), as: .imported, onNewRollOf: nil)
         XCTAssertFalse(room.hasNegatives)
         await room.switchKind()
         XCTAssertTrue(room.hasNegatives)
@@ -293,7 +314,7 @@ final class DarkroomTests: XCTestCase {
 
     func testThumbnailFollowsAnEdit() async throws {
         let room = openDarkroom()
-        try await room.importPictures(incoming("photo"), as: .imported, intoNewRoll: false)
+        try await room.importPictures(incoming("photo"), as: .imported, onNewRollOf: nil)
         let id = try XCTUnwrap(room.frameID)
         room.previews.refreshThumbnail(of: try XCTUnwrap(room.frame))
         try await wait { room.previews.thumbnails[id]?.width ?? 0 > room.previews.thumbnails[id]?.height ?? 0 }
@@ -327,7 +348,7 @@ final class DarkroomTests: XCTestCase {
 
     func testNoPictureIsLostWithTheLibrary() async throws {
         let first = openDarkroom()
-        await first.importPictures(try incoming("photo"), as: .imported, intoNewRoll: true)
+        await first.importPictures(try incoming("photo"), as: .imported, onNewRollOf: FilmChoice(film: "kodak_portra_400"))
         let file = try XCTUnwrap(first.frame?.file)
         let shots = try shoot(2, in: first).shots
         try Data("{broken".utf8).write(to: disk.index)
@@ -342,7 +363,7 @@ final class DarkroomTests: XCTestCase {
     /// If the recovered library cannot be saved either, the next start has to find everything again.
     func testRecoveryIsRepeatedIfItCouldNotBeSaved() async throws {
         let first = openDarkroom()
-        await first.importPictures(try incoming("photo"), as: .imported, intoNewRoll: true)
+        await first.importPictures(try incoming("photo"), as: .imported, onNewRollOf: FilmChoice(film: "kodak_portra_400"))
         let roll = try shoot(1, format: .f120, in: first)
         try FileManager.default.removeItem(at: disk.index)
         for _ in 0..<2 {
@@ -356,9 +377,9 @@ final class DarkroomTests: XCTestCase {
 
     func testImportMissingFromTheLibraryIsFoundAgain() async throws {
         let room = openDarkroom()
-        await room.importPictures(try incoming("photo"), as: .imported, intoNewRoll: true)
+        await room.importPictures(try incoming("photo"), as: .imported, onNewRollOf: FilmChoice(film: "kodak_portra_400"))
         let before = try Data(contentsOf: disk.index)
-        await room.importPictures(try incoming("photo"), as: .imported, intoNewRoll: true)
+        await room.importPictures(try incoming("photo"), as: .imported, onNewRollOf: FilmChoice(film: "kodak_portra_400"))
         let files = Set(room.frames.map(\.file))
         try before.write(to: disk.index)
         XCTAssertEqual(Set(openDarkroom().frames.map(\.file)), files)

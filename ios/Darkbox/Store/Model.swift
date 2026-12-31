@@ -88,6 +88,18 @@ struct Simulation: Codable, Equatable {
     var film: String
     var paper: String
     var exposure = defaultExposure
+    /// Nil in older libraries.
+    private var scan: Bool?
+    /// The picture is a scan of this very film, so apart from its exposure it is shown as it is.
+    var isScan: Bool { scan ?? false }
+    var neutralExposure: Double { isScan ? 0 : Self.defaultExposure }
+
+    /// Real reversal film that was scanned.
+    static func scan(of film: String) -> Simulation {
+        var simulation = Simulation(film: film, exposure: 0)
+        simulation.scan = true
+        return simulation
+    }
 
     init(film: String, paper: String? = nil, exposure: Double = defaultExposure) {
         self.film = film
@@ -96,18 +108,26 @@ struct Simulation: Codable, Equatable {
     }
 }
 
+/// The film for a new roll, as chosen from its box.
+struct FilmChoice {
+    var film: String
+    var format = FilmFormat.f135
+}
+
 struct Roll: Codable, Identifiable, Equatable {
-    enum Kind: String, Codable { case negative, imported, shot }
+    /// Scans of real film are `negative` or `reversal`, by the kind of film.
+    enum Kind: String, Codable { case negative, reversal, imported, shot }
     var id = UUID()
     var kind: Kind
     var name: String
     /// Negative rolls from older versions could be set to Gold 200, which has a measured profile. All others are worked
     /// out from the whole roll.
     var isGold = false
-    // Shot rolls: fixed when the film is loaded.
+    /// Fixed for good. Nil for photos, which each have their own, and for negatives of an unknown film.
     var film: String?
-    var paper: String?
     var format: FilmFormat = .f135
+    // Only for shot rolls.
+    var paper: String?
     /// Exposed but undeveloped pictures, as file names. Empty once the roll is developed.
     var shots: [String] = []
     /// How much of the camera's picture belongs to each shot, by file name. Shots that are not listed use all of it.
@@ -129,6 +149,7 @@ struct Roll: Codable, Identifiable, Equatable {
         return Simulation(film: film, paper: paper, exposure: min(Simulation.exposures.upperBound, max(Simulation.exposures.lowerBound, exposure)))
     }
     var isFull: Bool { shots.count >= format.capacity }
+    var isScanned: Bool { kind == .negative || kind == .reversal }
     /// Loaded, but nothing was ever shot on it.
     var isUnused: Bool { kind == .shot && !isDeveloped && shots.isEmpty }
 }
