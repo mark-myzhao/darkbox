@@ -2,7 +2,7 @@ import AVFoundation
 import PhotosUI
 import SwiftUI
 
-/// The back of a camera. What is taken is only seen as a negative until the whole roll is developed.
+/// The back of a camera. What is taken is not seen until the roll is full or developed.
 struct ShootView: View {
     @Environment(Darkroom.self) private var room
     @Environment(\.sleeve) private var sleeve
@@ -175,7 +175,7 @@ struct ShootView: View {
             .disabled(camera.state != .running || camera.isTaking || roll.isFull || room.isBusy)
             .accessibilityLabel(tr("快门"))
             HStack(spacing: 6) {
-                LastShot(frame: roll.shots.last.flatMap { room.exposedFrame($0, on: roll) }) { room.startViewing() }
+                LastShot(frame: roll.isFull ? room.exposedFrames(on: roll).last : nil) { room.startViewing() }
                     .disabled(room.isBusy || camera.isTaking)
                 developKey(roll)
             }
@@ -324,7 +324,7 @@ private struct Ridges: View, Animatable {
     }
 }
 
-/// A small lit window with the latest negative. It leads to the viewing table.
+/// A small lit window with the last negative, once the roll is full. It leads to the viewing table.
 private struct LastShot: View {
     @Environment(Darkroom.self) private var room
     var frame: Frame?

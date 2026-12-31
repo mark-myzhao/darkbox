@@ -94,7 +94,7 @@ final class Darkroom {
     func exposedFrames(on roll: Roll) -> [Frame] { roll.shots.compactMap { exposedFrame($0, on: roll) } }
 
     /// An undeveloped picture. Nil for one from the first versions, whose names hold no id.
-    func exposedFrame(_ shot: String, on roll: Roll) -> Frame? {
+    private func exposedFrame(_ shot: String, on roll: Roll) -> Frame? {
         guard let id = ShotName(file: shot)?.id, let simulation = roll.simulation(of: shot) else { return nil }
         return Frame(id: id, roll: roll.id, name: roll.name, file: shot, date: disk.date(of: disk.shot(shot)),
                      exposure: roll.exposure(of: shot), simulation: simulation)
@@ -490,9 +490,10 @@ final class Darkroom {
         var frames: [Frame]
     }
 
-    /// Every roll with pictures, the latest first. Those that are still in the camera lie there as negatives.
+    /// Every roll with pictures, the latest first. A full one lies there as negatives until it is developed.
+    /// One that is still being shot stays in the camera, so its pictures are not shown at all.
     var viewedRolls: [ViewedRoll] {
-        rolls.reversed()
+        rolls.reversed().filter { $0.isDeveloped || $0.isFull }
             .map { ViewedRoll(roll: $0, frames: $0.isDeveloped ? frames(in: $0) : exposedFrames(on: $0)) }
             .filter { !$0.frames.isEmpty }
     }

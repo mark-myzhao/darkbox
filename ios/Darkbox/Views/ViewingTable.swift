@@ -38,7 +38,7 @@ struct ViewingTable: View {
     }
 
     @ViewBuilder private func note(isEmpty: Bool) -> some View {
-        if let text = room.problem ?? (isEmpty ? tr("还没有照片") : nil) {
+        if let text = room.problem ?? (isEmpty ? (room.unfinishedRoll == nil ? tr("还没有照片") : tr("照片还在相机里")) : nil) {
             Text(text).scaledFont(15) { .system(size: $0, weight: .medium) }.foregroundStyle(Color.filmBlack.opacity(0.7))
                 .padding(.horizontal, 12).padding(.vertical, 7)
                 .background(LinearGradient.ivory, in: RoundedRectangle(cornerRadius: 7))

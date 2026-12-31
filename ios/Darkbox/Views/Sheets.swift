@@ -50,19 +50,19 @@ struct RollsSheet: View {
         return HStack(spacing: 0) {
             Button { room.open(r); dismiss() } label: {
                 RowOrColumn(spacing: 12) {
-                    Text(r.title).scaledFont(16) { .system(size: $0, weight: .bold) }.lineLimit(2)
+                    Text(r.title).scaledFont(16) { .system(size: $0, weight: .bold) }.lineLimit(2).layoutPriority(1)
                     HStack(spacing: 12) {
                         switch r.kind {
                         case .shot:
-                            Text(r.format.rawValue).scaledFont(11) { .latin($0, heavy: true) }.padding(.horizontal, 6).padding(.vertical, 2)
+                            Text(r.format.rawValue).scaledFont(11) { .latin($0, heavy: true) }.fixedSize().padding(.horizontal, 6).padding(.vertical, 2)
                                 .foregroundStyle(Color.card).background(Color.ink, in: RoundedRectangle(cornerRadius: 3))
                         case .negative, .reversal:
-                            Text(tr("底片")).scaledFont(11) { .system(size: $0, weight: .bold) }.lineLimit(1).padding(.horizontal, 6).padding(.vertical, 2)
+                            Text(tr("底片")).scaledFont(11) { .system(size: $0, weight: .bold) }.fixedSize().padding(.horizontal, 6).padding(.vertical, 2)
                                 .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color.ink, lineWidth: 1))
                         case .imported: EmptyView()
                         }
                         Spacer()
-                        Text(state(r)).scaledFont(14) { .latin($0, heavy: !r.isDeveloped) }.lineLimit(1).foregroundStyle(r.isDeveloped ? Color.mute : Color.ink)
+                        Text(state(r)).scaledFont(14) { .latin($0, heavy: !r.isDeveloped) }.fixedSize().foregroundStyle(r.isDeveloped ? Color.mute : Color.ink)
                         if on { Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)).accessibilityHidden(true) }
                     }
                 }

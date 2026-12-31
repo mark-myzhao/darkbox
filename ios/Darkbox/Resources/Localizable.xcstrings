@@ -1486,6 +1486,17 @@
         }
       }
     },
+    "照片还在相机里" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Still in the camera"
+          }
+        }
+      }
+    },
     "片基" : {
       "extractionState" : "manual",
       "localizations" : {
