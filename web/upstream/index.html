@@ -2032,9 +2032,29 @@ body:not([data-dtray="paper"]) .dtray #spaper, body:not([data-dtray="ev"]) .dtra
   .band { padding-left: 10px; padding-right: 10px; }
   .band-left { gap: 8px; }
   .band-actions { gap: 5px; }
-  .band .theme, .band #sj-top { width: 38px; height: 38px; min-width: 0; }
+  .band .theme { width: 38px; height: 38px; min-width: 0; }
   .band .seg-kind { width: 88px; }
 }
+/* Paper choices as sheets of photographic paper lying in the tray: warm white stock with a soft gloss and the edges of the pack under it.
+   The two print films are strips of film base with perforations. Paper keeps its own colour in both themes. */
+.dtray #spaper { gap: 9px 8px; padding: 4px 3px 7px; }
+.dtray #spaper button { position: relative; display: grid; align-content: center; justify-items: start; gap: 1px; height: 50px; padding: 0 4px 0 9px; border: 0; border-radius: 2.5px; overflow: hidden; text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  color: #221E17; background: linear-gradient(118deg, rgba(255, 255, 255, .55) 0 14%, rgba(255, 255, 255, 0) 38%), var(--grain-soft), linear-gradient(180deg, #F7F2E6, #E9E2D0); background-size: auto, 180px 180px, auto;
+  box-shadow: inset 0 0 0 .5px rgba(60, 48, 24, .28), 0 1px 0 #DCD4C0, 0 1.5px 0 rgba(60, 48, 24, .35), 0 2.5px 0 #D2C9B3, 0 3px 0 rgba(60, 48, 24, .35), 0 5px 7px rgba(0, 0, 0, .28);
+  transition: transform .18s ease, box-shadow .18s ease, filter .18s ease; }
+.dtray #spaper button b { font: 700 13px/16px var(--f-text); font-stretch: 85%; letter-spacing: .01em; white-space: nowrap; }
+.dtray #spaper button i { font: 500 9px/11px var(--f-text); font-style: normal; letter-spacing: .06em; opacity: .58; white-space: nowrap; }
+.dtray #spaper button.film { padding-left: 9px; color: #F1E9D6; border-radius: 2px;
+  background: linear-gradient(90deg, rgba(0, 0, 0, .72) 0 3px, rgba(0, 0, 0, 0) 3px 7px) 2px 4px / 7px 3.5px repeat-x, linear-gradient(90deg, rgba(0, 0, 0, .72) 0 3px, rgba(0, 0, 0, 0) 3px 7px) 2px calc(100% - 4px) / 7px 3.5px repeat-x, linear-gradient(180deg, rgba(255, 255, 255, .14), rgba(255, 255, 255, 0) 45%), linear-gradient(180deg, #4A3323, #2C1D14);
+  box-shadow: inset 0 0 0 .5px rgba(255, 220, 170, .22), 0 1px 0 #1A110B, 0 4px 6px rgba(0, 0, 0, .3); }
+.dtray #spaper button:active { transform: translateY(1px); }
+.dtray #spaper button[aria-checked="true"] { transform: translateY(-2px);
+  box-shadow: inset 0 0 0 .5px rgba(60, 48, 24, .28), 0 0 0 2px var(--well), 0 0 0 3.5px var(--ink), 0 8px 10px rgba(0, 0, 0, .3); }
+:root[data-theme="dark"] .dtray #spaper button:not([aria-checked="true"]) { filter: brightness(.8); }
+@media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .dtray #spaper button:not([aria-checked="true"]) { filter: brightness(.8); } }
+.dtray #spaper button:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
+@media (max-width: 340px) { .dtray #spaper button { padding-left: 6px; } .dtray #spaper button b { font-size: 12px; font-stretch: 75%; } }
+@media (prefers-reduced-motion: reduce) { .dtray #spaper button { transition: none; } }
 /*CRAFT2-END*/
 </style>
 </head>
@@ -2492,6 +2512,7 @@ const simSet=async(film,paper)=>{const x=f();if(!x||!x.sim)return;if(film)x.sim.
 const dTray=k=>{k&&k!==body.dataset.dtray?body.dataset.dtray=k:delete body.dataset.dtray;for(const q of $$('.key',$('dkeys')))q.setAttribute('aria-expanded',String(q.dataset.k===body.dataset.dtray))};
 const dKeys=()=>{const x=f();if(!x||!x.sim)return;$('kpv').textContent=PSHORT[x.sim.paper]||PNAME(x.sim.paper);$('kevv').textContent=$('sev').closest('.slider').querySelector('output').textContent;if(body.dataset.reversal&&body.dataset.dtray==='paper')dTray()};
 for(const q of $$('.key',$('dkeys')))q.onclick=()=>dTray(q.dataset.k);
+new MutationObserver(()=>{if(body.dataset.state!=='work'&&body.dataset.dtray)dTray()}).observe(body,{attributes:true,attributeFilter:['data-state']});
 seg('films',v=>simSet(v));seg('spaper',v=>{const r=roll();r&&r.kind==='shoot'&&r.state==='done'?rollPaper(r,v):simSet(null,v)});
 async function rollPaper(r,paper){const xs=F.filter(x=>x.roll===r.id&&x.sim);r.paper=paper;for(const x of xs)x.sim.paper=paper;stop();T=1;ui();try{await Promise.all(xs.map(simLoad))}catch(_){msg('这款相纸的数据没有载入，请再选一次','warn');return}for(const x of xs)thumb(F.indexOf(x));ui();draw()}
 // Film wall tiles: the current photo rendered once per film. Drawn on the main canvas and copied off, so the main picture is redrawn after each
@@ -2751,7 +2772,7 @@ async function boot(keep){if(keep?.b){B.fmt=keep.b.fmt||'auto';B.label=keep.b.la
   fetch('luts/luts.json').then(r=>r.json()).then(m=>{LM=m;doorCarton();   // empty table: the door shows the carton of the film used last
   
     $('films').innerHTML=[['neg','负片'],['pos','反转片']].map(([t,l])=>'<p class="group">'+l+'</p><div class="wall">'+m.films.filter(x=>x.type===t).map(x=>'<button class="tile" type="button" role="radio" aria-checked="false" title="'+x.name+'" data-v="'+x.id+'" style="--tile:'+SLEEVE(x.id)+'"><span class="tile-pic"><canvas width="3" height="2"></canvas></span><span class="tile-name">'+x.name.replace(/^\S+ /,'').replace('Vision3 ','')+'</span></button>').join('')+'</div>').join('');
-    $('spaper').innerHTML=m.papers.map(p=>'<button type="button" role="radio" aria-checked="false" data-v="'+p.id+'" title="'+p.name+'">'+(PSHORT[p.id]||p.name)+'</button>').join('');if(f())ui()}).catch(()=>{});
+    $('spaper').innerHTML=m.papers.map(p=>'<button type="button" role="radio" aria-checked="false" data-v="'+p.id+'" title="'+p.name+'"'+(/^kodak_23/.test(p.id)?' class="film"':'')+'><b>'+(PSHORT[p.id]||p.name)+'</b><i>'+(/^kodak_23/.test(p.id)?'拷贝片':/^fuji/.test(p.id)?'Fujifilm':'Kodak')+'</i></button>').join('');if(f())ui()}).catch(()=>{});
   Promise.all([document.fonts?.load('40px Michroma'),document.fonts?.load('700 40px Silkscreen')]).then(()=>{E.refont();draw()}).catch(()=>{});newRoll('neg',{name:'示例卷',stock:'gold'});const D=[[4,'DSC3588',0],[5,'DSC3591',3]];
   for(const[i,n,r]of D){msg('正在载入示例 '+i+'/'+D.length,'busy');const b=await(await fetch('f'+i+'.jpg')).blob();const k=await add(b,n,true,r);const o=keep?.d?.[n];if(o)Object.assign(F[k],o);solve();thumb(k);if(k===0&&keep){ui();draw()}}
   cur=keep?.c<F.length?keep.c:0;T=1;all();if(!keep){msg('');setMode('digital')}}
