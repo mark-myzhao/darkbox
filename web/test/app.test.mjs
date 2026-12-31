@@ -399,7 +399,7 @@ for (const reducedMotion of ['no-preference', 'reduce']) test(`a tapped film box
   }
 });
 
-test('the loupe comes out by a tap, follows the finger, and goes back at the edge', async t => {
+test('the loupe comes out by a tap, moves by its glass, turns by its ring, and goes back at the edge', async t => {
   const page = await openApp(await newContext(t));
   await addPhotos(page, 2);
   await page.locator('#tbb').tap();
@@ -409,8 +409,8 @@ test('the loupe comes out by a tap, follows the finger, and goes back at the edg
     const { x, y, width } = document.getElementById('tblp').getBoundingClientRect();
     return { x: x + width / 2, y: y + width / 2, isOut: document.getElementById('tblp').getAttribute('aria-expanded') === 'true' };
   });
-  const dragTo = async (x, y) => {
-    const from = await loupe();
+  const dragTo = async (x, y, from) => {
+    from ??= await loupe();
     await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
     for (const step of [.5, 1]) await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from.x + (x - from.x) * step, y: from.y + (y - from.y) * step }] });
     await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
@@ -421,6 +421,11 @@ test('the loupe comes out by a tap, follows the finger, and goes back at the edg
   await dragTo(150, 200);
   const { x, y, isOut } = await loupe();
   assert.deepEqual([Math.round(x), Math.round(y), isOut], [150, 200, true]);
+  const strength = () => page.locator('#tblp').getAttribute('aria-description');
+  const before = await strength();
+  await dragTo(x, y + 110, { x: x + 110, y });   // from the right of the ring to its bottom
+  assert.notEqual(await strength(), before);
+  assert.deepEqual(await loupe(), { x, y, isOut });
   await dragTo(width - 5, 200);
   assert.deepEqual(await loupe(), rest);
 

@@ -2261,6 +2261,20 @@ dialog input, dialog textarea { -webkit-user-select: text; user-select: text; }
 .tb-loupe:focus-visible { outline: 2px solid #FFC800; outline-offset: 3px; }
 #tb[data-bare] .tb-loupe:not(.out) { opacity: 0; pointer-events: none; }
 @media (prefers-reduced-motion: reduce) { .tb-loupe.ease { transition: none; } }
+/* Loupe, third pass: a thick ring that is easy to take hold of, with the strength engraved on it */
+.tb-loupe { width: 240px; height: 240px; }
+.tb-loupe.out::before { content: ""; position: absolute; inset: -14px; border-radius: 50%; }   /* the grip reaches outwards beyond the barrel */
+.tb-glass { inset: 26px; }
+.tb-loupe .tb-glass canvas { left: -26px; top: -26px; width: 240px; height: 240px; }
+.tb-ring { background: repeating-conic-gradient(#3A3731 0 1.5deg, #100F0D 1.5deg 3deg); -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 26px), #000 calc(100% - 25px)); mask: radial-gradient(closest-side, transparent calc(100% - 26px), #000 calc(100% - 25px)); }
+.tb-loupe::after { -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 26px), #000 calc(100% - 25px)); mask: radial-gradient(closest-side, transparent calc(100% - 26px), #000 calc(100% - 25px)); }
+.tb-ring b, .tb-ring s { position: absolute; left: 50%; top: 0; height: 120px; transform-origin: 50% 100%; transform: translateX(-50%) rotate(var(--a)); text-decoration: none; }
+.tb-ring b { top: 4px; height: 116px; padding: 0; width: 22px; text-align: center; font: 800 13px/18px var(--f-text); font-variant-numeric: tabular-nums; color: #F1EEE6; }
+.tb-ring b::before { content: ""; position: absolute; left: 0; right: 0; top: 0; height: 18px; border-radius: 4px; background: #14120F; box-shadow: inset 0 1px 1px rgba(0, 0, 0, .8), 0 .5px 0 rgba(255, 255, 255, .12); z-index: -1; }
+.tb-ring s { top: 9px; height: 111px; width: 3px; }
+.tb-ring s::before { content: ""; position: absolute; left: 0; top: 0; width: 3px; height: 8px; border-radius: 1.5px; background: #F1EEE6; opacity: .7; }
+.tb-ring { isolation: isolate; }
+.tb-idx { position: absolute; left: calc(50% - 6px); top: -7px; width: 0; height: 0; border-left: 6px solid transparent; border-right: 6px solid transparent; border-top: 9px solid #FFC800; filter: drop-shadow(0 1px 1px rgba(0, 0, 0, .6)); pointer-events: none; z-index: 1; }
 /*CRAFT2-END*/
 </style>
 </head>
@@ -2579,7 +2593,7 @@ dialog input, dialog textarea { -webkit-user-select: text; user-select: text; }
 </dialog>
 <dialog id="big" aria-label="成片大图" tabindex="-1"><img id="bigi" alt="" draggable="false"><canvas id="bigc" width="2" height="2" aria-hidden="true"></canvas><button class="big-x" type="button" id="bigx" aria-label="返回"></button></dialog>
 <dialog id="tb" aria-label="观片台" tabindex="-1">
-  <div class="tb-view" id="tbv"><div class="tb-world" id="tbw"></div><div class="tb-loupe" id="tblp" role="button" tabindex="0" aria-label="观片镜" aria-expanded="false"><div class="tb-glass"><canvas id="tblc" width="2" height="2"></canvas></div><i class="tb-ring" id="tbring"></i><button class="tb-lk" type="button" id="tbmag"><b id="tbmagv">3×</b></button></div><p class="tb-none" id="tbn" hidden>还没有照片</p></div>
+  <div class="tb-view" id="tbv"><div class="tb-world" id="tbw"></div><div class="tb-loupe" id="tblp" role="button" tabindex="0" aria-label="观片镜" aria-expanded="false"><div class="tb-glass"><canvas id="tblc" width="2" height="2"></canvas></div><i class="tb-ring" id="tbring" aria-hidden="true"><b style="--a:62.0deg">2</b><b style="--a:20.7deg">3</b><b style="--a:-20.7deg">4</b><b style="--a:-62.0deg">5</b><s style="--a:41.3deg"></s><s style="--a:-0.0deg"></s><s style="--a:-41.3deg"></s></i><i class="tb-idx" aria-hidden="true"></i></div><p class="tb-none" id="tbn" hidden>还没有照片</p></div>
   <i class="tb-dark" id="tbd" aria-hidden="true"></i>
   <div class="tb-keys"><div class="tb-bar"><button class="tb-key" type="button" id="tblamp" aria-label="灯" aria-pressed="true"><svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.1 1 1.8V16h5.2v-.4c0-.7.4-1.300 1-1.800A6 6 0 0 0 12 3Z"/><rect x="9.6" y="17.6" width="4.8" height="3.200" rx="1.200"/></svg></button><div class="tb-sl" id="tbsl" role="slider" tabindex="0" aria-label="灯光" aria-valuemin="15" aria-valuemax="100" aria-valuenow="100"><i></i><b></b></div><button class="tb-key tb-re" type="button" id="tbre" aria-label="摆回原位" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/></svg></button><button class="tb-key" type="button" id="tbx" aria-label="返回"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></div>
   <button class="tb-big" type="button" id="tbbig" aria-label="返回" hidden><canvas id="tbbigc" width="2" height="2"></canvas></button>
@@ -3098,10 +3112,14 @@ function tbBigClose(){tbBigQ++;if(tbBigFrom){if(tbBigFrom.isConnected)tbBigFrom.
 {const o=$('tbbig');let own=false;o.addEventListener('pointerdown',()=>{own=true});o.addEventListener('click',e=>{if(own||e.detail===0)tbBigClose();own=false})}
 const tbNear=(sx,sy)=>{const wx=(sx-tbX)/tbS,wy=(sy-tbY)/tbS;let b=null,d=TB.CELL;for(const it of tbI){const v=Math.hypot(it.px+TB.CELL/2-wx,it.py+TB.CELL/2-wy);if(v<d){d=v;b=it}}return b};
 // Loupe: 2 to 5 times, set by turning the ring of its barrel (the key on it steps 2, 3, 5), where a second key puts it away; the picture under it is drawn again large once the loupe rests
+const TBG=94;   // radius of the loupe's glass: inside it a drag moves the loupe, on the ring around it a drag turns the ring
 let tbLx=0,tbLy=0,tbLt=0,tbHi=null,tbMag=3,tbOut=false,tbLraf=0;const TBM=[2,3,5];
-const tbMagUi=()=>{const v=Math.round(tbMag*10)/10;$('tbmagv').textContent=v+'×';$('tbmag').setAttribute('aria-label','放大 '+v+' 倍');$('tbring').style.rotate=((tbMag-2)/3*124-62)+'deg'};
+// The strength is engraved on the ring and read at the fixed index mark on top: the ring turns 124 degrees from 2 to 5 times
+const tbMagUi=()=>{const v=Math.round(tbMag*10)/10;$('tblp').setAttribute('aria-description','放大 '+v+' 倍');$('tbring').style.rotate=((tbMag-2)/3*124-62)+'deg'};
 // The loupe rests tucked into the lower right corner (tbOut false) and is pulled out onto the pictures.
 // tbLpos() places it; tbLens() also draws what it magnifies, at most once per frame.
+// The loupe goes home when its centre is let go at the very edge (12px) or under the toolbar's line, so the outer parts of pictures stay within reach
+const tbLhome=()=>tbLx<12||tbLx>tbv.clientWidth-12||tbLy<12||tbLy>tbv.clientHeight-64-24;
 const tbDock=()=>{const R=$('tblp').offsetWidth/2;return[tbv.clientWidth+R*.3,tbv.clientHeight-64-R*.6]};
 function tbLpos(ease){const lp=$('tblp'),R=lp.offsetWidth/2;if(!tbOut)[tbLx,tbLy]=tbDock();lp.classList.toggle('ease',!!ease&&!calm());lp.classList.toggle('out',tbOut);lp.setAttribute('aria-expanded',String(tbOut));
   lp.style.transform='translate('+(tbLx-R)+'px,'+(tbLy-R)+'px)';lp.classList.toggle('flip',tbLx>tbv.clientWidth-R)}
@@ -3120,9 +3138,8 @@ function tbLoupe(on,x,y){tbOut=!!on;tbMagUi();if(on){// with no place given it l
 {const P=new Map();let g=null,hold=0,fly=0;const glide=v=>{let last=performance.now();const step=n=>{const dt=Math.min(40,n-last);last=n;const y=tbY;tbY+=v*dt;v*=Math.pow(.997,dt);tbView();if(Math.abs(v)<.03||tbY===y||!tb.open){fly=0;tbPaint();return}fly=requestAnimationFrame(step)};fly=requestAnimationFrame(step)};const loc=e=>{const r=tbv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
   tbv.addEventListener('pointerdown',e=>{if(e.button)return;const p=loc(e);P.set(e.pointerId,p);try{tbv.setPointerCapture(e.pointerId)}catch(_){}clearTimeout(hold);const was=!!fly;if(fly){cancelAnimationFrame(fly);fly=0}
     if(P.size>1){if(g&&g.k==='lift')tbDrop(g,false);if(g&&(g.k==='pan'||g.stopped))tbPaint();g=null;return}
-    {const lk=e.target.closest('.tb-lk');if(lk){g={k:'lk',el:lk};if(was)tbPaint();return}}
-    if(e.target.closest('#tblp')){const rx=p.x-tbLx,ry=p.y-tbLy;   // only the knurled ring turns; the glass and a resting loupe are for moving it
-      g=tbOut&&Math.hypot(rx,ry)>(e.pointerType==='mouse'?91:86)?{k:'ring',a:Math.atan2(ry,rx)}:{k:'loupe',dx:tbLx-p.x,dy:tbLy-p.y,x:p.x,y:p.y,moved:false};$('tblp').classList.remove('ease');if(was)tbPaint();return}
+        if(e.target.closest('#tblp')){const rx=p.x-tbLx,ry=p.y-tbLy;   // only the knurled ring turns; the glass and a resting loupe are for moving it
+      g=tbOut&&Math.hypot(rx,ry)>TBG?{k:'ring',a:Math.atan2(ry,rx)}:{k:'loupe',dx:tbLx-p.x,dy:tbLy-p.y,x:p.x,y:p.y,moved:false};$('tblp').classList.remove('ease');if(was)tbPaint();return}
     const card=e.target.closest('.tb-card');g={k:'pend',x:p.x,y:p.y,cx:p.x,cy:p.y,X:tbX,Y:tbY,it:card&&card._it,t:performance.now(),stopped:was};
     if(g.it){const me=g;hold=setTimeout(()=>{if(g!==me||me.k!=='pend')return;me.k='lift';me.x=me.cx;me.y=me.cy;me.ox=me.it.px;me.oy=me.it.py;me.it.el.style.transformOrigin=((me.cx-tbX)/tbS-me.it.px)+'px '+((me.cy-tbY)/tbS-me.it.py)+'px';me.it.el.classList.add('up');me.it.el.style.zIndex=String(++tbTop+1e3);try{navigator.vibrate&&navigator.vibrate(8)}catch(_){}},e.pointerType==='mouse'?160:300)}});
   tbv.addEventListener('pointermove',e=>{if(!P.has(e.pointerId)||!g)return;const p=loc(e);P.set(e.pointerId,p);
@@ -3135,8 +3152,8 @@ function tbLoupe(on,x,y){tbOut=!!on;tbMagUi();if(on){// with no place given it l
   const end=e=>{if(!P.has(e.pointerId))return;P.delete(e.pointerId);clearTimeout(hold);const q=g;if(!q)return;
     g=null;if(q.k==='ring'){tbKeep();return}
     if(q.k==='loupe'){// a tap brings a resting loupe out; let go near an edge and it slides back into its corner
-      if(!q.moved){if(!tbOut&&e.type==='pointerup')tbLoupe(true)}else if(tbLx<44||tbLx>tbv.clientWidth-44||tbLy<44||tbLy>tbv.clientHeight-64-24)tbLoupe(false);return}
-    if(q.k==='lk'){const t=e.type==='pointerup'&&document.elementFromPoint(e.clientX,e.clientY);if(t&&t.closest('.tb-lk')===q.el)tbLk();return}if(q.stopped&&q.k!=='pan')tbPaint();if(q.k==='lift')tbDrop(q,true);else if(q.k==='pend'&&e.type==='pointerup'&&!q.stopped){if(q.it)tbOpen(q.it);else tb.dataset.bare?delete tb.dataset.bare:tb.dataset.bare='1'}else if(q.k==='pan'){if(e.type==='pointerup'&&performance.now()-q.lt<80&&Math.abs(q.vy)>.15)glide(q.vy);else tbPaint()}};
+      if(!q.moved){if(!tbOut&&e.type==='pointerup')tbLoupe(true)}else if(tbLhome())tbLoupe(false);return}
+    if(q.stopped&&q.k!=='pan')tbPaint();if(q.k==='lift')tbDrop(q,true);else if(q.k==='pend'&&e.type==='pointerup'&&!q.stopped){if(q.it)tbOpen(q.it);else tb.dataset.bare?delete tb.dataset.bare:tb.dataset.bare='1'}else if(q.k==='pan'){if(e.type==='pointerup'&&performance.now()-q.lt<80&&Math.abs(q.vy)>.15)glide(q.vy);else tbPaint()}};
   tbv.addEventListener('pointerup',end);tbv.addEventListener('pointercancel',end);
   let wt=0;tbv.addEventListener('wheel',e=>{e.preventDefault();if(e.ctrlKey||e.metaKey)return;tbY-=e.deltaY;tbView();clearTimeout(wt);wt=setTimeout(tbPaint,150)},{passive:false});
   // Brightness: a capsule with one knob, 0.15 to 1
@@ -3144,14 +3161,14 @@ function tbLoupe(on,x,y){tbOut=!!on;tbMagUi();if(on){// with no place given it l
   sl.addEventListener('pointerdown',e=>{sd=true;try{sl.setPointerCapture(e.pointerId)}catch(_){}setL(e)});sl.addEventListener('pointermove',e=>{if(sd)setL(e)});for(const t of['pointerup','pointercancel'])sl.addEventListener(t,()=>{if(sd){sd=false;tbKeep()}});
   sl.addEventListener('keydown',e=>{const s=e.key==='ArrowRight'||e.key==='ArrowUp'?.05:e.key==='ArrowLeft'||e.key==='ArrowDown'?-.05:0;if(!s)return;e.preventDefault();tbLevel=+Math.max(.15,Math.min(1,tbLevel+s)).toFixed(3);tbLight(false);tbKeep()})}
 $('tbb').onclick=tableOpen;$('tbx').onclick=tableClose;tb.addEventListener('cancel',e=>{e.preventDefault();if(!$('tbbig').hidden)tbBigClose();else tableClose()});
-$('tblamp').onclick=()=>{tbLamp=!tbLamp;tbLight(tbLamp);tbKeep()};tbMag=tbMagSaved;const tbLk=()=>{tbMag=TBM.find(v=>v>tbMag+.05)||TBM[0];tbMagUi();tbKeep();tbLens()};$('tbmag').addEventListener('click',e=>{if(e.detail===0)tbLk()});
+$('tblamp').onclick=()=>{tbLamp=!tbLamp;tbLight(tbLamp);tbKeep()};tbMag=tbMagSaved;
 // Loupe without dragging: Enter or Space takes it out or puts it back, arrows move it, + and - or the wheel change its strength, Escape puts it back
 {const lp=$('tblp'),zoom=d=>{tbMag=Math.max(2,Math.min(5,+(tbMag+d).toFixed(2)));tbMagUi();tbKeep();tbLens()};
   lp.addEventListener('keydown',e=>{if(e.target!==lp)return;const k=e.key,mv={ArrowLeft:[-24,0],ArrowRight:[24,0],ArrowUp:[0,-24],ArrowDown:[0,24]}[k];
     if(k==='Enter'||k===' ')tbLoupe(!tbOut);else if(k==='Escape'&&tbOut)tbLoupe(false);else if(mv&&tbOut){tbLx=Math.max(0,Math.min(tbv.clientWidth,tbLx+mv[0]));tbLy=Math.max(0,Math.min(tbv.clientHeight-64,tbLy+mv[1]));tbLens()}else if((k==='+'||k==='=')&&tbOut)zoom(.5);else if(k==='-'&&tbOut)zoom(-.5);else return;e.preventDefault();e.stopPropagation()});
   lp.addEventListener('wheel',e=>{if(!tbOut)return;e.preventDefault();e.stopPropagation();zoom(-Math.sign(e.deltaY)*Math.min(.5,Math.abs(e.deltaY)/200))},{passive:false});
-  lp.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||e.buttons)return;const r=lp.getBoundingClientRect();lp.style.cursor=tbOut&&Math.hypot(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)>91?'ew-resize':'grab'});
-  addEventListener('resize',()=>{if(tb.open&&!tbOut)tbLpos()})}
+  lp.addEventListener('pointermove',e=>{if(e.pointerType!=='mouse'||e.buttons)return;const r=lp.getBoundingClientRect();lp.style.cursor=tbOut&&Math.hypot(e.clientX-r.left-r.width/2,e.clientY-r.top-r.height/2)>TBG?'ew-resize':'grab'});
+  addEventListener('resize',()=>{if(!tb.open)return;if(tbOut&&(tbLhome()))tbLoupe(false);else if(!tbOut)tbLpos()})}   // a loupe left outside the view after turning the screen goes back to its corner
 // Laying everything back asks first: places cannot be brought back
 $('tbre').onclick=()=>{$('tbq').hidden=false};$('tbqx').onclick=()=>{$('tbq').hidden=true};$('tbqgo').onclick=()=>{$('tbq').hidden=true;for(const it of tbI)if(it.tb)it.tb=null;for(const r of rolls)delete r.tbs;tbBuild();tbView()};
 // Turning the screen keeps the same height of the table in the middle
@@ -3181,7 +3198,7 @@ const tr1=k=>{if(k in EN)return EN[k];for(const[re,fn]of ENR){const m=k.match(re
 const ENR=[[/^冲扫 (\d+)\/(\d+)$/,m=>'Developing '+m[1]+'/'+m[2]],[/^继续拍 (.+)$/,m=>'Continue '+m[1]],[/^(.+)，第 (\d+) 张(，还没冲扫)?$/,m=>(tr1(m[1])??m[1])+', frame '+m[2]+(m[3]?', not developed':'')],[/^增感 (\d) 档$/,m=>'Push '+m[1]+(m[1]==='1'?' stop':' stops')],[/^已保存 (.+?)(?:（(.+)）)?$/,m=>'Saved '+m[1]+(m[2]?' ('+(trText(m[2])??m[2])+')':'')],[/^这台设备录不了所选尺寸，已改用长边 (.+)$/,m=>'this device cannot record that size, long edge '+m[1]+' used'],[/^正在分析 (.+)$/,m=>'Reading '+m[1]],[/^正在载入示例 (.+)$/,m=>'Loading samples '+m[1]],[/^正在载入 (.+)$/,m=>'Loading '+m[1]],[/^打不开 (.+)$/,m=>'Cannot open '+m[1]],
   [/^这台设备录不了所选尺寸，已改用长边 (\d+)$/,m=>'This device cannot record the chosen size. Using '+m[1]+' on the long side'],[/^删除「(.+)」和里面的 (\d+) 张？$/,m=>'Delete \u201c'+trs(m[1])+'\u201d and its '+m[2]+(m[2]==='1'?' picture?':' pictures?')],[/^(\d+) 张$/,m=>m[1]],[/^画幅 (\d+)，(\d+) 张$/,m=>'Format '+m[1]+', '+m[2]+' frames'],
   [/^放大 ([\d.]+) 倍$/,m=>'Magnify '+m[1]+' times'],[/^导入 (\d+)$/,m=>'Import '+m[1]],[/^底片 (\d+)$/,m=>'Scans '+m[1]],[/^数码照片 (.+)$/,m=>'Photo '+m[1]],[/^负片 (.+)$/,m=>'Negative '+m[1]],[/^旋转 90°?$/,()=>'Rotate 90°'],[/^(\d+) 秒$/,m=>m[1]+' s'],[/^(.+)（电影拷贝片）$/,m=>m[1]+' (cinema print film)'],[/^(.+) 相纸$/,m=>m[1]+' paper'],[/^(.+) 拷贝片$/,m=>m[1]+' print film'],[/^复原(.+)$/,m=>'Reset '+trs(m[1]).toLowerCase()]];
-let lang='zh';const I18T=new WeakMap(),I18A=new WeakMap(),I18N=['aria-label','title','placeholder','alt','data-tip'];
+let lang='zh';const I18T=new WeakMap(),I18A=new WeakMap(),I18N=['aria-label','aria-description','title','placeholder','alt','data-tip'];
 const trText=s=>{const k=s.trim();if(!k||!/[\u3000-\u303f\uff00-\uffef\u4e00-\u9fff]/.test(k))return null;const v=tr1(k);return v===null?null:s.replace(k,v)};
 function trNode(n){const cur=n.nodeValue,o=I18T.get(n);if(o&&cur===o.en){if(lang==='zh')n.nodeValue=o.zh;return}if(lang!=='en'){I18T.delete(n);return}const v=trText(cur);if(v!==null){I18T.set(n,{zh:cur,en:v});n.nodeValue=v}else I18T.delete(n)}
 function trAttr(el,k){const cur=el.getAttribute(k);if(cur==null)return;let m=I18A.get(el);const o=m&&m[k];if(o&&cur===o.en){if(lang==='zh')el.setAttribute(k,o.zh);return}if(lang!=='en')return;const v=trText(cur);if(v!==null){if(!m)I18A.set(el,m={});m[k]={zh:cur,en:v};el.setAttribute(k,v)}}
