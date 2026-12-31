@@ -199,6 +199,17 @@
         }
       }
     },
+    "关" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off"
+          }
+        }
+      }
+    },
     "关于" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -672,6 +683,17 @@
         }
       }
     },
+    "开" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On"
+          }
+        }
+      }
+    },
     "开场" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -690,6 +712,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Switch the lamp on"
+          }
+        }
+      }
+    },
+    "开灯闪烁" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lamp flicker"
           }
         }
       }

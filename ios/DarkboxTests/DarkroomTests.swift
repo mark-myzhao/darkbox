@@ -226,6 +226,17 @@ final class DarkroomTests: XCTestCase {
 
     // MARK: The viewing table
 
+    func testTheLampDoesNotFlashTooOften() {
+        // More than three flashes in one second could harm people who are sensitive to light.
+        var time = 0, flashes: [Int] = [], last = 0.0
+        for step in LampStart.steps {
+            XCTAssertLessThanOrEqual(step.light, 1)
+            if step.light > last + 0.1 { flashes.append(time) }
+            (time, last) = (time + step.pause, step.light)
+        }
+        for start in flashes { XCTAssertLessThanOrEqual(flashes.filter { (start..<start + 1000).contains($0) }.count, 3) }
+    }
+
     func testShotsLieOnTheViewingTableAsNegativesUntilTheyAreDeveloped() async throws {
         let room = openDarkroom()
         let roll = try shoot(2, format: .f120, in: room)

@@ -51,8 +51,8 @@ struct PanelView: View {
 /// A setting: its name, and what it is set with.
 struct LabeledRow<Content: View>: View {
     var title: String?
-    /// How wide the longest name of the rows that stand together is in English.
-    var englishWidth = 64.0
+    /// How wide the longest name of the rows that stand together is.
+    var titleWidth = (chinese: 44.0, english: 64.0)
     @ViewBuilder var content: Content
     @ScaledMetric private var textSize = 14.0
 
@@ -60,7 +60,7 @@ struct LabeledRow<Content: View>: View {
         RowOrColumn(spacing: 12) {
             if let title {
                 Text(title).font(.system(size: textSize, weight: .medium)).foregroundStyle(Color.mute).lineLimit(1).fixedSize()
-                    .frame(width: (Localization.shared.language == .chinese ? 44 : englishWidth) * textSize / 14, alignment: .leading)
+                    .frame(width: (Localization.shared.language == .chinese ? titleWidth.chinese : titleWidth.english) * textSize / 14, alignment: .leading)
                     .accessibilityHidden(true)      // the name of the group below
             }
             HStack(spacing: 12) { content }

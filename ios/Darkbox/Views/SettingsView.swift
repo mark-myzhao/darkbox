@@ -4,6 +4,8 @@ import SwiftUI
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
     @AppStorage(Appearance.key) private var appearance = Appearance.system
+    @AppStorage(LampStart.key) private var lampFlickers = false
+    private static let titleWidth = (chinese: 58.0, english: 86.0)
 
     var body: some View {
         @Bindable var localization = Localization.shared
@@ -11,13 +13,16 @@ struct SettingsView: View {
             VStack(alignment: .leading, spacing: 14) {
                 Text(tr("设置")).scaledFont(20) { .system(size: $0, weight: .bold) }.accessibilityAddTraits(.isHeader)
                     .padding(.bottom, 6)
-                LabeledRow(title: tr("语言"), englishWidth: 84) {
+                LabeledRow(title: tr("语言"), titleWidth: Self.titleWidth) {
                     Segments(options: [(.chinese, "中文"), (.english, "English")], selection: $localization.language)     // not translated
                 }
-                LabeledRow(title: tr("外观"), englishWidth: 84) {
+                LabeledRow(title: tr("外观"), titleWidth: Self.titleWidth) {
                     Segments(options: [(.system, tr("跟随系统")), (.light, tr("浅色")), (.dark, tr("深色"))], selection: $appearance)
                 }
-                LabeledRow(title: tr("图标"), englishWidth: 84) { IconChoice() }
+                LabeledRow(title: tr("开灯闪烁"), titleWidth: Self.titleWidth) {
+                    Segments(options: [(false, tr("关")), (true, tr("开"))], selection: $lampFlickers)
+                }
+                LabeledRow(title: tr("图标"), titleWidth: Self.titleWidth) { IconChoice() }
                 About().padding(.top, 14)
             }
             .padding(EdgeInsets(top: 22, leading: 22, bottom: 26, trailing: 22))
