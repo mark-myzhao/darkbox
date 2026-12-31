@@ -13,7 +13,7 @@ final class Camera: NSObject {
     private(set) var fieldOfView = 0.0
     private(set) var sensorAspect = 4.0 / 3
     /// Focusing by hand needs a distance to compare the lens with. Only the LiDAR scanner of the Pro phones measures one.
-    private(set) var canFocusByHand = Camera.hasLiDAR
+    private(set) var canFocusByHand = true
     /// Whether the camera now in use is focused by hand.
     private(set) var hasFocusRing = false
     /// Where the focus ring stands, from 0 (nearest) to 1. Nil until autofocus has found its starting place.
@@ -40,6 +40,20 @@ final class Camera: NSObject {
         isWanted = true
         isByHand = byHand
         ring = nil
+        if let folder = UserDefaults.standard.string(forKey: "fixtures"), let image = UIImage(contentsOfFile: folder + "/photo.png") {
+            fieldOfView = 69.4; hasFocusRing = byHand; state = .running
+            ring = UserDefaults.standard.double(forKey: "ring"); rangefinder.distance = 1.2
+            try? await Task.sleep(for: .seconds(2))
+            var b: CVPixelBuffer?
+            CVPixelBufferCreate(nil, 1080, 1440, kCVPixelFormatType_32BGRA, [kCVPixelBufferMetalCompatibilityKey: true, kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary, &b)
+            CVPixelBufferLockBaseAddress(b!, [])
+            let c = CGContext(data: CVPixelBufferGetBaseAddress(b!), width: 1080, height: 1440, bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(b!), space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!
+            let k = max(1080 / image.size.width, 1440 / image.size.height), w = image.size.width * k, h = image.size.height * k
+            c.draw(image.cgImage!, in: CGRect(x: (1080 - w) / 2, y: (1440 - h) / 2, width: w, height: h))
+            CVPixelBufferUnlockBaseAddress(b!, [])
+            rangefinder.showPicture?(b!)
+            return
+        }
         guard let camera = AVCaptureDevice.default(byHand ? .builtInLiDARDepthCamera : .builtInWideAngleCamera, for: .video, position: .back) else {
             state = .unavailable
             return

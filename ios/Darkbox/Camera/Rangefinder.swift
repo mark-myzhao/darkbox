@@ -6,7 +6,7 @@ import AVFoundation
 final class Rangefinder: NSObject {
     var scale = FocusScale()
     /// In metres. Nil where nothing can be measured, for example behind glass.
-    private(set) var distance: Double?
+    var distance: Double?
     var showPicture: ((CVPixelBuffer) -> Void)?
 
     private let video = AVCaptureVideoDataOutput()
