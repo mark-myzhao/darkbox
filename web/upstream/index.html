@@ -2081,7 +2081,7 @@ body:not([data-shot="on"]) .ec { opacity: .45; pointer-events: none; }
 #tb::backdrop { background: #EFEEEA; }
 #tb:focus { outline: none; }
 html:has(#tb[open]) { overflow: hidden; }
-.tb-view { position: absolute; inset: 0; overflow: hidden; touch-action: none; cursor: grab; }
+.tb-view { position: absolute; inset: 0; overflow: hidden; overflow: clip; touch-action: none; cursor: grab; }
 .tb-world { position: absolute; left: 0; top: 0; width: 1000px; transform-origin: 0 0; will-change: transform; padding-top: env(safe-area-inset-top, 0px); }
 .tb-world.ease { transition: transform .3s cubic-bezier(.2, .7, .2, 1); }
 .tb-day { position: absolute; left: 314px; margin: 0; padding-top: 12px; display: flex; align-items: baseline; gap: 6px; font: 700 24px/28px var(--f-text); font-variant-numeric: tabular-nums; pointer-events: none; }
@@ -3091,6 +3091,7 @@ function tbOpen(it){if(it.x){const i=F.indexOf(it.x);if(i<0)return;if(tbBack)tbB
 let tbBigQ=0,tbBigFrom=null;
 async function tbBig(it){const o=$('tbbig'),c=$('tbbigc'),q=++tbBigQ,put=s=>{c.width=s.width;c.height=s.height;c.getContext('2d').drawImage(s,0,0)};if(it.cv&&it.cv.width>2)put(it.cv);else c.width=c.height=2;o.hidden=false;
   try{const s=await tableShot(it.s,it.r,it.i,Math.min(2000,Math.round(Math.max(tbv.clientWidth,tbv.clientHeight)*Math.min(devicePixelRatio||1,2))));if(q===tbBigQ&&!o.hidden&&tb.open)put(s);s.width=0}catch(e){console.error(e)}finally{if(!tb.open)draw()}}   // tableShot drew on the shared canvas: put the stage's own picture back
+tbv.addEventListener('focusin',e=>{const c=e.target.closest&&e.target.closest('.tb-card'),it=c&&c._it;if(!it||!c.matches(':focus-visible'))return;const t=it.py*tbS+tbY,H=tbv.clientHeight-64;if(t<8)tbY+=8-t;else if(t+TB.CELL*tbS>H-8)tbY-=t+TB.CELL*tbS-(H-8);else return;tbView();tbPaint()});
 tbv.addEventListener('keydown',e=>{const c=e.target.closest&&e.target.closest('.tb-card');if(c&&c._it&&(e.key==='Enter'||e.key===' ')){e.preventDefault();e.stopPropagation();tbOpen(c._it);if(!$('tbbig').hidden){tbBigFrom=c;$('tbbig').focus()}}});
 function tbBigClose(){tbBigQ++;if(tbBigFrom){if(tbBigFrom.isConnected)tbBigFrom.focus();tbBigFrom=null}$('tbbig').hidden=true;$('tbbigc').width=2}
 // the tap that opened it must not close it: only a press that began on it, or the keyboard, closes
@@ -3112,7 +3113,9 @@ function tbLdraw(){const lp=$('tblp'),c=$('tblc'),D=lp.offsetWidth,R=D/2,M=tbMag
   clearTimeout(tbLt);tbLt=setTimeout(async()=>{const it=tbNear(tbLx,tbLy);if(!it||it===tbHi||!it.cv||!tbOut)return;const q=tbSeq;try{const c2=it.x?await tablePic(it.x,TB.HI):await tableShot(it.s,it.r,it.i,TB.HI);if(q!==tbSeq||!tb.open){c2.width=0;draw();return}
       if(tbHi&&tbHi.hi){tbHi.hi.width=0;tbHi.hi=null}it.hi=c2;tbHi=it;draw();tbLens()}catch(err){console.error('table loupe',err);draw()}},120)}
 // out: onto the table (to x, y or the middle); in: back into its corner. Both glide.
-function tbLoupe(on,x,y){tbOut=!!on;tbMagUi();if(on){tbLx=x??tbv.clientWidth/2;tbLy=y??Math.min(tbv.clientHeight-64,tbv.clientHeight*.42);tbLens(true)}else{clearTimeout(tbLt);if(tbHi&&tbHi.hi){tbHi.hi.width=0;tbHi.hi=null}tbHi=null;tbLens(true)}}
+function tbLoupe(on,x,y){tbOut=!!on;tbMagUi();if(on){// with no place given it lands on the picture nearest the middle of the view, so it shows something at once
+    if(x==null){const W=tbv.clientWidth,H=tbv.clientHeight;let b=null,bd=1e9;for(const it of tbI){const cx=(it.px+TB.CELL/2)*tbS+tbX,cy=(it.py+TB.CELL/2)*tbS+tbY;if(cy<40||cy>H-64-40)continue;const d=Math.hypot(cx-W/2,cy-H*.42);if(d<bd){bd=d;b=[cx,cy]}}[x,y]=b||[W/2,Math.min(H-64,H*.42)]}
+    tbLx=x;tbLy=y;tbLens(true)}else{clearTimeout(tbLt);if(tbHi&&tbHi.hi){tbHi.hi.width=0;tbHi.hi=null}tbHi=null;tbLens(true)}}
 // Gestures. The table scrolls up and down and glides on; holding a picture lifts it so it can be laid elsewhere. It does not move sideways or zoom
 {const P=new Map();let g=null,hold=0,fly=0;const glide=v=>{let last=performance.now();const step=n=>{const dt=Math.min(40,n-last);last=n;const y=tbY;tbY+=v*dt;v*=Math.pow(.997,dt);tbView();if(Math.abs(v)<.03||tbY===y||!tb.open){fly=0;tbPaint();return}fly=requestAnimationFrame(step)};fly=requestAnimationFrame(step)};const loc=e=>{const r=tbv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
   tbv.addEventListener('pointerdown',e=>{if(e.button)return;const p=loc(e);P.set(e.pointerId,p);try{tbv.setPointerCapture(e.pointerId)}catch(_){}clearTimeout(hold);const was=!!fly;if(fly){cancelAnimationFrame(fly);fly=0}

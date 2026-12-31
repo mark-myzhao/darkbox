@@ -58,6 +58,3 @@ body .band { position: sticky; top: calc(-1 * var(--band-h) - 20px); }
   background-color: color-mix(in srgb, color-mix(in oklab, var(--sleeve) 86%, #A3977C) 74%, #000) !important;
 }
 :root[data-theme="dark"] .band > * { filter: brightness(.74) saturate(.88); }
-
-/* Focusing the loupe, which rests partly outside, must not scroll the viewing table: touches would miss by that much. */
-#tbv { overflow: clip; }

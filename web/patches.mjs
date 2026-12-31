@@ -173,6 +173,12 @@ async function bigShow(){const x=f(),q=++bseq,wanted=()=>q===bseq;
     find: 'await camStart();   //',
     replace: 'camOff=false;await camStart();   //'
   },
+  // Otherwise it can end up off the screen, where no touch reaches it.
+  {
+    name: 'put the loupe back when turning the phone leaves it outside',
+    find: 'if(tb.open&&!tbOut)tbLpos()',
+    replace: 'if(tb.open)tbOut&&(tbLx>tbv.clientWidth-44||tbLy>tbv.clientHeight-88)?tbLoupe(false):tbLens()'
+  },
   // An export draws on the visible canvas, so nothing else may change the picture meanwhile.
   {
     name: 'lock the page while exporting',

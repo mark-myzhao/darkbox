@@ -403,7 +403,7 @@ test('the loupe comes out by a tap, follows the finger, and goes back at the edg
   const page = await openApp(await newContext(t));
   await addPhotos(page, 2);
   await page.locator('#tbb').tap();
-  await page.locator('#tblp').focus();
+  await page.locator('#tblp').focus();   // must not scroll the table, or the touches below miss
   const touch = await page.context().newCDPSession(page);
   const loupe = () => page.evaluate(() => {
     const { x, y, width } = document.getElementById('tblp').getBoundingClientRect();
@@ -423,6 +423,11 @@ test('the loupe comes out by a tap, follows the finger, and goes back at the edg
   assert.deepEqual([Math.round(x), Math.round(y), isOut], [150, 200, true]);
   await dragTo(width - 5, 200);
   assert.deepEqual(await loupe(), rest);
+
+  await page.touchscreen.tap(width - 20, rest.y);
+  await dragTo(150, 450);
+  await page.setViewportSize({ width: 740, height: 343 });
+  await page.waitForFunction(() => document.getElementById('tblp').getAttribute('aria-expanded') === 'false');
   assert.deepEqual(page.errors, []);
 });
 
