@@ -217,6 +217,24 @@ async function bigShow(){const x=f(),q=++bseq,wanted=()=>q===bseq;
     find: 'openLast();return}}all()};',
     replace: "openLast();return}}solve();F.forEach((_,i)=>thumb(i));if(cur<0){ui();draw()}else sel(cur)};"
   },
+  // The viewing table shows frames of every roll, so most of them are not prepared, and preparing
+  // them may drop the texture of the frame behind the table.
+  {
+    name: 'prepare a frame for the viewing table',
+    find: 'async function tablePic(x,W){',
+    replace: 'async function tablePic(x,W){await Darkbox.prepare(x);'
+  },
+  {
+    // sel() alone would wait for a frame only while its own roll is open.
+    name: 'prepare a frame before opening it from the viewing table',
+    find: 'if(tbBack)tbBack.moved=true;sel(i);bigOpen()}',
+    replace: 'Darkbox.prepareToSelect(it.x).then(()=>{if(!tbBack||big.open)return;tbBack.moved=true;sel(F.indexOf(it.x));bigOpen()}).catch(console.error)}'
+  },
+  {
+    name: 'prepare the open frame again after the viewing table',
+    find: 'openRoll(b.roll);else draw();shWin()}',
+    replace: 'openRoll(b.roll);else sel(cur);shWin()}'
+  },
   // Upstream drops shots that fail to develop. Keep them undeveloped: in the same roll if
   // nothing came out, otherwise in a roll of their own next to the developed one.
   {
@@ -231,10 +249,11 @@ async function bigShow(){const x=f(),q=++bseq,wanted=()=>q===bseq;
   },
   {
     name: 'finish developing',
-    find: "r.shots=[];r.state='done';loads--;$('shmsg').textContent='';if(!ids.length){",
+    find: "r.shots=[];delete r.tbs;r.state='done';loads--;$('shmsg').textContent='';if(!ids.length){",
     through: 'return}',
-    replace: `r.shots=ids.length?[]:failed;r.state=ids.length?'done':'shooting';loads--;
-  if(ids.length&&failed.length)rolls.push({...r,id:++rid,state:'shooting',shots:failed});
+    replace: `if(ids.length&&failed.length)rolls.push({...r,id:++rid,state:'shooting',shots:failed,tbs:failed.map(s=>r.tbs?.[r.shots.indexOf(s)])});
+  if(ids.length){r.shots=[];delete r.tbs}
+  r.state=ids.length?'done':'shooting';loads--;
   $('shmsg').textContent='';if(failed.length)Darkbox.showNotice(failed.length+' 张没有冲出来，留在待冲扫的卷里','dismiss');
   if(!ids.length){openRoll(r);return}`
   }

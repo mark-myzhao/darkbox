@@ -234,6 +234,11 @@
     page.solve();
   }
 
+  async function prepareToSelect(frame) {
+    if (!hasStats(frame)) await loadStats(frame.roll);
+    await prepare(frame);
+  }
+
   // Gate in front of upstream's sel(): true when the frame can be shown now, otherwise
   // prepares it and calls `retry`, unless another frame was selected meanwhile.
   let selection = 0;
@@ -244,11 +249,9 @@
     if (unreadable.delete(frame)) return true;   // select it anyway, so it can be removed
     if (isReady(frame) && hasStats(frame)) { paintThumbnails(); return true; }
     page.setStatus('正在载入', 'loading');
-    (async () => {
-      if (!hasStats(frame)) await loadStats(frame.roll);
-      await prepare(frame);
+    prepareToSelect(frame).then(() => {
       if (turn === selection && page.isInOpenRoll(frame)) retry();
-    })().catch(error => {
+    }).catch(error => {
       console.error(error);
       if (turn !== selection || !page.isInOpenRoll(frame)) return;
       unreadable.add(frame);
@@ -309,5 +312,5 @@
     return drop;
   }
 
-  Object.assign(Darkbox, { IOS, isReady, frameFields, paintLater, useFullSize, usePage: bridge => { page = bridge; } });
+  Object.assign(Darkbox, { IOS, isReady, frameFields, prepare, prepareToSelect, paintLater, useFullSize, usePage: bridge => { page = bridge; } });
 }

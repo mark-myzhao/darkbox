@@ -274,6 +274,46 @@ test('an undeveloped roll survives and can be developed later', async t => {
   assert.deepEqual(page.errors, []);
 });
 
+test('the viewing table shows every roll, and pictures stay where they were laid', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 16);                      // more than fit in the texture budget
+  await startRoll(page, 2);
+  const openTable = async () => {
+    await page.locator('#shtb').tap();
+    await page.waitForFunction(() => __app.tbI.length === 18 && __app.tbI.every(item => item.cv));
+  };
+  const card = n => page.evaluate(n => { const { x, y, width } = __app.tbI[n].el.getBoundingClientRect(); return { x: x + width / 2, y: y + width / 2 }; }, n);
+  const lay = async (n, dx, dy) => {
+    const { x, y } = await card(n);
+    await page.mouse.move(x, y);
+    await page.mouse.down();
+    await page.waitForFunction(n => __app.tbI[n].el.classList.contains('up'), n);
+    await page.mouse.move(x + dx, y + dy);
+    await page.mouse.up();
+    return { x: x + dx, y: y + dy };
+  };
+  const isAt = (actual, expected) => assert.ok(Math.hypot(actual.x - expected.x, actual.y - expected.y) < 2, JSON.stringify([actual, expected]));
+
+  await openTable();
+  const shot = await lay(0, 40, 90), photo = await lay(3, -50, 60);
+  await relaunch(page);
+  await openTable();
+  isAt(await card(0), shot);
+  isAt(await card(3), photo);
+
+  // The last photo was painted first, so its texture is gone again by now.
+  const { x, y } = await card(2);
+  await page.touchscreen.tap(x, y);
+  await page.waitForFunction(() => document.getElementById('big').open && document.getElementById('bigi').naturalWidth > 0);
+  await page.evaluate(() => __app.bigClose());
+  await page.locator('#tbx').tap();
+  await page.waitForFunction(() => document.body.dataset.state === 'shoot');
+
+  await develop(page);
+  assert.equal(await page.evaluate(() => __app.F.at(-1).tb !== undefined), true, 'the developed picture keeps its place');
+  assert.deepEqual(page.errors, []);
+});
+
 // Replaces the camera with a still picture: red grows from left to right, green downwards.
 const useGradientCamera = (page, width, height) => page.evaluate(([width, height]) => {
   const canvas = Object.assign(document.createElement('canvas'), { width, height }), context = canvas.getContext('2d');
@@ -757,12 +797,15 @@ test('shots that fail to develop can always be developed later', async t => {
   await relaunch(page);
   assert.deepEqual((await summary(page)).shots, [3]);
 
+  const place = { x: 320, y: 70, s: 1, r: 0, z: 2 };          // on the viewing table
+  await page.evaluate(place => { __app.rolls[0].tbs = [null, place]; }, place);
   await failOn(2);
   await page.evaluate(() => __app.develop());
   await flush(page);
   assert.match((await summary(page)).notice, /1 张没有冲出来/);
   await relaunch(page);
   assert.deepEqual({ ...await summary(page) }, { frames: 2, readable: 2, shots: [0, 1], state: 'work', notice: '' });
+  assert.deepEqual(await page.evaluate(() => __app.rolls[1].tbs), [place]);
 
   await click(page, '#rollmenu .live');
   await develop(page);
