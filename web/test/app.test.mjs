@@ -342,6 +342,30 @@ test('the viewing table shows every roll, and pictures stay where they were laid
   assert.deepEqual(page.errors, []);
 });
 
+test('a touch that stops the gliding viewing table opens nothing', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 16, { width: 600, height: 400 });
+  await page.locator('#tbb').tap();
+  await page.waitForFunction(() => __app.tbI.every(item => item.cv));
+  const touch = await page.context().newCDPSession(page);
+  const send = (type, ...touchPoints) => touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+  const position = () => page.evaluate(() => document.getElementById('tbw').style.transform);
+
+  await send('touchStart', { x: 100, y: 500 });
+  for (let y = 480; y >= 380; y -= 20) await send('touchMove', { x: 100, y });
+  await send('touchEnd');
+  const released = await position();
+  await page.waitForFunction(released => document.getElementById('tbw').style.transform !== released, released);
+  await page.touchscreen.tap(100, 300);
+  const stopped = await position();
+  await page.waitForTimeout(300);
+  assert.equal(await position(), stopped);
+  assert.equal(await page.evaluate(() => document.getElementById('big').open), false);
+
+  await page.touchscreen.tap(100, 300);
+  await page.waitForFunction(() => document.getElementById('big').open);
+});
+
 test('closing the viewing table while it paints leaves the open photo on screen', async t => {
   const page = await openApp(await newContext(t));
   await addPhotos(page, 6, { negative: true });

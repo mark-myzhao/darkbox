@@ -2908,10 +2908,10 @@ big.addEventListener('pointerup',bup);big.addEventListener('pointercancel',bup);
 // ---------- Viewing table: every picture of every roll on a light table, by day, with its film edges ----------
 // The table has its own coordinates: 1000 wide, the middle 400 hold two columns of 179 cells with 14 between; at normal zoom those 400 fill the screen.
 // Pictures come only through tablePic and tableShot, one at a time, so a host page can load a frame before it is drawn.
-const TB={W:1000,X0:300,GAP:14,CELL:179,HEAD:52,ZMIN:.4,ZMAX:2.2,PIC:320,HI:1800};
+const TB={W:1000,X0:300,GAP:14,CELL:179,HEAD:52,PIC:320,HI:1800};
 // On the table the film edge lets the lamp through: the sprocket holes are open and the base passes a little light.
 // The engine paints holes as black (print) or paper white (negative); outside the picture window those become clear.
-function tbThru(c,b,neg){if(!b)return c;const w=c.width,h=c.height,g=c.getContext('2d'),a=w/h,sw=Math.abs(a-b.af)>Math.abs(a-1/b.af),W=b.win;
+function tbThru(c,b,neg,rot){if(!b)return c;const w=c.width,h=c.height,g=c.getContext('2d'),sw=((rot||0)%2===1)!==!b.alongX,W=b.win;
   const x0=Math.floor((sw?W[1]:W[0])*w)-1,x1=Math.ceil((sw?W[3]:W[2])*w)+1,y0=Math.floor((sw?W[0]:W[1])*h)-1,y1=Math.ceil((sw?W[2]:W[3])*h)+1,im=g.getImageData(0,0,w,h),p=im.data;
   for(let y=0;y<h;y++){const row=y>=y0&&y<y1;for(let x=0;x<w;x++){if(row&&x>=x0&&x<x1){x=x1-1;continue}const i=(y*w+x)*4;let k;
       if(neg){const m=Math.max(247-p[i],242-p[i+1],232-p[i+2]);k=.84*Math.max(0,Math.min(1,(m-6)/30))}
@@ -2919,10 +2919,10 @@ function tbThru(c,b,neg){if(!b)return c;const w=c.width,h=c.height,g=c.getContex
       p[i+3]=Math.round(255*k)}}
   g.putImageData(im,0,0);return c}
 async function tablePic(x,W){if(x.sim&&!x.sim.lp)await simLoad(x);const n=F.filter(y=>y.roll===x.roll).indexOf(x)+1,b=x.ref?null:E.border(x,B.fmt,dlabel(x).toUpperCase(),n,B.font,B.w.full),[w,h]=E.outSize(x,b,W);
-  E.setOrig(0);E.draw(x,1,w,h,false,b);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(cv,0,0);return tbThru(c,b,false)}
+  E.setOrig(0);E.draw(x,1,w,h,false,b);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(cv,0,0);return tbThru(c,b,false,x.rot)}
 // An undeveloped shot lies on the table as a negative: the same engine, stopped where the negative is finished
 async function tableShot(s,r,i,W){const b=await cropTo(s,r.fmt),im=await E.loadPhoto(b),x={...im,blob:b,ref:null,name:'',demo:false,rot:0,rot0:0,flip:false,adj:zero(),stock:'sim',roll:r.id,base:null,gray:null,sim:{film:r.film,paper:r.paper,ev:+Math.max(-2,Math.min(1.5,EV0+(s.ec||0))).toFixed(1)}};
-  try{await simLoad(x);const bo=E.border(x,B.fmt,(r.name||'').toUpperCase(),i+1,B.font,B.w.full),[w,h]=E.outSize(x,bo,W);E.setOrig(0);E.draw(x,.51,w,h,false,bo);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(cv,0,0);return tbThru(c,bo,true)}finally{E.free(x)}}
+  try{await simLoad(x);const bo=E.border(x,B.fmt,(r.name||'').toUpperCase(),i+1,B.font,B.w.full),[w,h]=E.outSize(x,bo,W);E.setOrig(0);E.draw(x,.51,w,h,false,bo);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(cv,0,0);return tbThru(c,bo,true,0)}finally{E.free(x)}}
 const tb=$('tb'),tbv=$('tbv'),tbw=$('tbw'),tbd=$('tbd');let tbMagSaved=3,tbI=[],tbS=1,tbZ=1,tbX=0,tbY=0,tbH=0,tbOn=false,tbSeq=0,tbBack=null,tbLamp=true,tbLevel=1,tbTop=1;
 try{const o=JSON.parse(localStorage.getItem('darkbox-table')||'{}');if(o.level>=.15&&o.level<=1)tbLevel=o.level;if(o.lamp===false)tbLamp=false;if(o.mag===2||o.mag===3||o.mag===5)tbMagSaved=o.mag}catch(_){}
 const tbKeep=()=>{try{localStorage.setItem('darkbox-table',JSON.stringify({level:tbLevel,lamp:tbLamp,mag:tbMag}))}catch(_){}};
@@ -2943,7 +2943,7 @@ function tbPlace(it){const p=it.tb;it.px=p?tbClampX(p.x):it.hx;it.py=p?it.dy+p.y
 // Paint one picture at a time, the ones in view first
 async function tbPaint(){const q=++tbSeq,vis=it=>{const t=it.py*tbS+tbY;return t<tbv.clientHeight&&t+TB.CELL*tbS>0};
   for(const pass of[1,0])for(const it of tbI){if(q!==tbSeq||!tb.open){draw();return}if(it.cv||vis(it)!==!!pass)continue;
-    try{const c=it.x?await tablePic(it.x,TB.PIC):await tableShot(it.s,it.r,it.i,TB.PIC);if(q!==tbSeq){c.width=0;draw();return}it.cv=c;const k=Math.min(TB.CELL/c.width,TB.CELL/c.height);c.style.width=c.width*k+'px';c.style.height=c.height*k+'px';it.el.append(c)}catch(err){console.error('table picture',err);draw()}
+    try{const c=it.x?await tablePic(it.x,TB.PIC):await tableShot(it.s,it.r,it.i,TB.PIC);if(q!==tbSeq){c.width=0;draw();return}it.cv=c;const k=Math.min(TB.CELL/c.width,TB.CELL/c.height);c.style.width=c.width*k+'px';c.style.height=c.height*k+'px';it.el.append(c);if(!$('tblp').hidden)tbLens()}catch(err){console.error('table picture',err);draw()}
     await new Promise(r=>setTimeout(r,0))}
   if(q===tbSeq)draw()}
 function tbView(){const S=tbS=tbNorm()*tbZ,w=tbVW=tbv.clientWidth,h=tbVH=tbv.clientHeight;tbX=(w-TB.W*S)/2;const hh=Math.max(tbH,1)*S+96;tbY=hh<=h?0:Math.max(h-hh,Math.min(0,tbY));
@@ -2960,7 +2960,6 @@ function tableClose(){if(!tb.open)return;tbSeq++;$('tbq').hidden=true;tb.close()
   const b=tbBack;tbBack=null;if(b&&b.moved&&b.roll&&rolls.includes(b.roll)&&roll()!==b.roll)openRoll(b.roll);else draw();shWin()}
 // A picture opens large; a shot that is still a negative gets the loupe
 function tbOpen(it){if(it.x){const i=F.indexOf(it.x);if(i<0)return;if(tbBack)tbBack.moved=true;sel(i);bigOpen()}else{tbLoupe(true);tbLx=Math.max(0,Math.min(tbv.clientWidth,(it.px+TB.CELL/2)*tbS+tbX));tbLy=Math.max(0,Math.min(tbv.clientHeight-96,(it.py+TB.CELL/2)*tbS+tbY));tbLens()}}
-function tbZoomTo(it,z){tbZ=z;const S=tbNorm()*z;tbX=tbv.clientWidth/2-(it.px+TB.CELL/2)*S;tbY=tbv.clientHeight/2-(it.py+TB.CELL/2)*S;tbw.classList.add('ease');tbView();setTimeout(()=>tbw.classList.remove('ease'),320)}
 const tbNear=(sx,sy)=>{const wx=(sx-tbX)/tbS,wy=(sy-tbY)/tbS;let b=null,d=TB.CELL;for(const it of tbI){const v=Math.hypot(it.px+TB.CELL/2-wx,it.py+TB.CELL/2-wy);if(v<d){d=v;b=it}}return b};
 // Loupe: 2, 3 or 5 times, chosen with the key above the loupe key; the picture under it is drawn again large once the loupe rests
 let tbLx=0,tbLy=0,tbLt=0,tbHi=null,tbMag=3;const TBM=[2,3,5];
@@ -2973,11 +2972,11 @@ function tbLens(){const lp=$('tblp'),c=$('tblc'),D=lp.offsetWidth,R=D/2,M=tbMag,
       if(tbHi&&tbHi.hi){tbHi.hi.width=0;tbHi.hi=null}it.hi=c2;tbHi=it;draw();tbLens()}catch(err){console.error('table loupe',err);draw()}},120)}
 function tbLoupe(on){const lp=$('tblp');lp.hidden=!on;$('tbloupe').setAttribute('aria-pressed',String(on));tbMagUi();if(on){tbLx=tbv.clientWidth/2;tbLy=tbv.clientHeight/2;tbLens()}else{clearTimeout(tbLt);if(tbHi&&tbHi.hi){tbHi.hi.width=0;tbHi.hi=null}tbHi=null}}
 // Gestures. The table scrolls up and down and glides on; holding a picture lifts it so it can be laid elsewhere. It does not move sideways or zoom
-{const P=new Map();let g=null,hold=0,fly=0;const glide=v=>{let last=performance.now();const step=n=>{const dt=Math.min(40,n-last);last=n;const y=tbY;tbY+=v*dt;v*=Math.pow(.997,dt);tbView();if(Math.abs(v)<.03||tbY===y||!tb.open){fly=0;tbPaint();return}fly=requestAnimationFrame(step)};fly=requestAnimationFrame(step)};const mid=()=>{const[a,b]=[...P.values()];return{x:(a.x+b.x)/2,y:(a.y+b.y)/2,d:Math.hypot(a.x-b.x,a.y-b.y)||1}},loc=e=>{const r=tbv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
-  tbv.addEventListener('pointerdown',e=>{if(e.button)return;const p=loc(e);P.set(e.pointerId,p);try{tbv.setPointerCapture(e.pointerId)}catch(_){}clearTimeout(hold);if(fly){cancelAnimationFrame(fly);fly=0}
-    if(P.size>1){if(g&&g.k==='lift')tbDrop(g,false);g=null;return}
-    if(e.target.closest('#tblp')){g={k:'loupe',dx:tbLx-p.x,dy:tbLy-p.y};return}
-    const card=e.target.closest('.tb-card');g={k:'pend',x:p.x,y:p.y,X:tbX,Y:tbY,it:card&&card._it,t:performance.now()};
+{const P=new Map();let g=null,hold=0,fly=0;const glide=v=>{let last=performance.now();const step=n=>{const dt=Math.min(40,n-last);last=n;const y=tbY;tbY+=v*dt;v*=Math.pow(.997,dt);tbView();if(Math.abs(v)<.03||tbY===y||!tb.open){fly=0;tbPaint();return}fly=requestAnimationFrame(step)};fly=requestAnimationFrame(step)};const loc=e=>{const r=tbv.getBoundingClientRect();return{x:e.clientX-r.left,y:e.clientY-r.top}};
+  tbv.addEventListener('pointerdown',e=>{if(e.button)return;const p=loc(e);P.set(e.pointerId,p);try{tbv.setPointerCapture(e.pointerId)}catch(_){}clearTimeout(hold);const was=!!fly;if(fly){cancelAnimationFrame(fly);fly=0}
+    if(P.size>1){if(g&&g.k==='lift')tbDrop(g,false);if(g&&(g.k==='pan'||g.stopped))tbPaint();g=null;return}
+    if(e.target.closest('#tblp')){g={k:'loupe',dx:tbLx-p.x,dy:tbLy-p.y};if(was)tbPaint();return}
+    const card=e.target.closest('.tb-card');g={k:'pend',x:p.x,y:p.y,X:tbX,Y:tbY,it:card&&card._it,t:performance.now(),stopped:was};
     if(g.it){const me=g;hold=setTimeout(()=>{if(g!==me||me.k!=='pend')return;me.k='lift';me.ox=me.it.px;me.oy=me.it.py;me.it.el.classList.add('up');me.it.el.style.zIndex=String(++tbTop+1e3);try{navigator.vibrate&&navigator.vibrate(8)}catch(_){}},e.pointerType==='mouse'?160:300)}});
   tbv.addEventListener('pointermove',e=>{if(!P.has(e.pointerId)||!g)return;const p=loc(e);P.set(e.pointerId,p);
     if(g.k==='loupe'){tbLx=Math.max(0,Math.min(tbv.clientWidth,p.x+g.dx));tbLy=Math.max(0,Math.min(tbv.clientHeight-96,p.y+g.dy));tbLens();return}
@@ -2986,7 +2985,7 @@ function tbLoupe(on){const lp=$('tblp');lp.hidden=!on;$('tbloupe').setAttribute(
     if(g.k==='lift'){const it=g.it;it.px=tbClampX(g.ox+dx/tbS);it.py=Math.max(0,g.oy+dy/tbS);it.el.style.transform='translate('+it.px+'px,'+it.py+'px)'}});
   const tbDrop=(q,keep)=>{const it=q.it;it.el.classList.remove('up');if(keep&&(it.px!==q.ox||it.py!==q.oy)){it.tb={x:Math.round(it.px),y:Math.round(it.py-it.dy),s:1,r:0,z:++tbTop};it.el.style.zIndex=String(tbTop);tbH=Math.max(tbH,it.py+TB.CELL+TB.GAP);tbw.style.height=tbH+'px';$('tbre').hidden=false}else tbPlace(it)};
   const end=e=>{if(!P.has(e.pointerId))return;P.delete(e.pointerId);clearTimeout(hold);const q=g;if(!q)return;
-    g=null;if(q.k==='lift')tbDrop(q,e.type==='pointerup');else if(q.k==='pend'&&e.type==='pointerup'){if(q.it)tbOpen(q.it);else tb.dataset.bare?delete tb.dataset.bare:tb.dataset.bare='1'}else if(q.k==='pan'){if(e.type==='pointerup'&&performance.now()-q.lt<80&&Math.abs(q.vy)>.15)glide(q.vy);else tbPaint()}};
+    g=null;if(q.stopped&&q.k!=='pan')tbPaint();if(q.k==='lift')tbDrop(q,e.type==='pointerup');else if(q.k==='pend'&&e.type==='pointerup'&&!q.stopped){if(q.it)tbOpen(q.it);else tb.dataset.bare?delete tb.dataset.bare:tb.dataset.bare='1'}else if(q.k==='pan'){if(e.type==='pointerup'&&performance.now()-q.lt<80&&Math.abs(q.vy)>.15)glide(q.vy);else tbPaint()}};
   tbv.addEventListener('pointerup',end);tbv.addEventListener('pointercancel',end);
   let wt=0;tbv.addEventListener('wheel',e=>{e.preventDefault();if(e.ctrlKey||e.metaKey)return;tbY-=e.deltaY;tbView();clearTimeout(wt);wt=setTimeout(tbPaint,150)},{passive:false});
   // Brightness: a capsule with one knob, 0.15 to 1
