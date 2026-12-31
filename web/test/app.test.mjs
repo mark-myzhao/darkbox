@@ -693,6 +693,16 @@ test('deleting a roll removes its photos and shots from storage', async t => {
   assert.deepEqual(page.errors, []);
 });
 
+test('after deleting the last scans a new roll can be loaded', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 1, { negative: true });
+  await click(page, '#rollbtn');
+  await click(page, '#rollmenu .del');
+  await click(page, '#delgo');
+  await page.waitForFunction(() => document.body.dataset.state === 'empty');
+  assert.ok(await page.locator('#shootb').isVisible());
+});
+
 test('a paired positive survives and can be swapped', async t => {
   const page = await openApp(await newContext(t));
   await addPhotos(page, 1, { negative: true });

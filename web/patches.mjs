@@ -173,6 +173,11 @@ async function bigShow(){const x=f(),q=++bseq,wanted=()=>q===bseq;
     find: 'await camStart();   //',
     replace: 'camOff=false;await camStart();   //'
   },
+  {
+    name: 'show the door for a new roll after deleting the last scans',
+    find: 'cr[mode]=null;openRoll(null)}return true}',
+    replace: "mode='digital';cr[mode]=null;openRoll(null)}return true}"
+  },
   // An export draws on the visible canvas, so nothing else may change the picture meanwhile.
   {
     name: 'lock the page while exporting',
