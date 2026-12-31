@@ -31,7 +31,7 @@ struct PanelView: View {
 
     private func title(_ tab: PanelTab) -> String {
         switch tab {
-        case .look: room.workspace == .negative ? "调色" : "胶片"
+        case .look: room.hasNegatives ? "调色" : "胶片"
         case .border: "片边"
         case .export: "导出"
         }

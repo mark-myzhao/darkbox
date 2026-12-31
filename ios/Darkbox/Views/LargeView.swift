@@ -5,12 +5,14 @@ import SwiftUI
 struct LargeView: View {
     @Environment(Darkroom.self) private var room
     @State private var drag = CGSize.zero
+    @State private var isZoomed = false
 
     var body: some View {
         ZStack {
             Color(hex: 0x0B0A09)
             if let renderer = room.renderer {
-                ZoomPicture(job: room.enlargedJob(), renderer: renderer, onSwipe: { drag = $0 }, onSwipeEnd: finish, onHold: hold)
+                ZoomPicture(job: room.enlargedJob(), renderer: renderer, onSwipe: { drag = $0 }, onSwipeEnd: finish, onHold: hold,
+                            onZoom: { isZoomed = $0 }, onPinchOut: close)
                     .offset(drag)
                     .opacity(max(0.35, 1 - drag.height / 400))
                     .accessibilityElement()
@@ -21,12 +23,10 @@ struct LargeView: View {
             }
         }
         .ignoresSafeArea()
-        .overlay(alignment: .topTrailing) { key("xmark", label: "返回", action: close) }
-        .overlay(alignment: .topLeading) {
-            if room.isViewing, room.frame?.exposure == nil {
-                key("slider.horizontal.3", label: "调整这一张") { room.workOnViewedFrame() }
-            }
-        }
+        .overlay(alignment: .bottomTrailing) { if !isZoomed { keys.transition(.opacity) } }
+        .animation(.easeInOut(duration: 0.18), value: isZoomed)
+        .accessibilityElement(children: .contain)
+        .accessibilityAddTraits(.isModal)
         .statusBarHidden()
         .accessibilityAction(.escape, close)
         // The swiped picture stays where it was let go until the next one is there.
@@ -34,15 +34,14 @@ struct LargeView: View {
         .onChange(of: room.problem, initial: true) { if room.problem != nil, room.image == nil { close() } }      // it cannot be opened
     }
 
-    private func key(_ icon: String, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: icon).font(.system(size: 17, weight: .medium)).foregroundStyle(Color.cream)
-                .frame(width: 44, height: 44)
-                .background(.black.opacity(0.5), in: Circle())
+    private var keys: some View {
+        HStack(spacing: 10) {
+            if room.isViewing, room.frame?.exposure == nil {
+                RoundKey(icon: "slider.horizontal.3", label: "调整这一张") { room.workOnViewedFrame() }
+            }
+            RoundKey(icon: "xmark", label: "返回", action: close)
         }
-        .buttonStyle(.plain)
-        .padding(10)
-        .accessibilityLabel(label)
+        .padding(EdgeInsets(top: 0, leading: 0, bottom: 10, trailing: 14))
     }
 
     private func close() { room.isEnlarged = false }
@@ -67,6 +66,9 @@ private struct ZoomPicture: UIViewRepresentable {
     var onSwipe: (CGSize) -> Void
     var onSwipeEnd: () -> Void
     var onHold: (Bool) -> Void
+    var onZoom: (Bool) -> Void
+    /// The picture was made smaller than the screen.
+    var onPinchOut: () -> Void
 
     func makeUIView(context: Context) -> ZoomView { ZoomView(renderer: renderer) }
 
@@ -74,6 +76,8 @@ private struct ZoomPicture: UIViewRepresentable {
         v.onSwipe = onSwipe
         v.onSwipeEnd = onSwipeEnd
         v.onHold = onHold
+        v.onZoom = onZoom
+        v.onPinchOut = onPinchOut
         if let job { v.show(job) }
     }
 }
@@ -82,9 +86,13 @@ private final class ZoomView: UIScrollView, UIScrollViewDelegate {
     var onSwipe: (CGSize) -> Void = { _ in }
     var onSwipeEnd: () -> Void = {}
     var onHold: (Bool) -> Void = { _ in }
+    var onZoom: (Bool) -> Void = { _ in }
+    var onPinchOut: () -> Void = {}
     private let picture: RenderView
     private let swipe = UIPanGestureRecognizer()
     private var isSideways = false
+    private var wasZoomed = false
+    private var pinchedScale: CGFloat = 1
     private var fittedSize = CGSize.zero
 
     init(renderer: Renderer) {
@@ -100,6 +108,7 @@ private final class ZoomView: UIScrollView, UIScrollViewDelegate {
         swipe.addTarget(self, action: #selector(swiped))
         addGestureRecognizer(swipe)
         addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
+        pinchGestureRecognizer?.addTarget(self, action: #selector(pinched))
         let hold = UILongPressGestureRecognizer(target: self, action: #selector(held))
         hold.minimumPressDuration = 0.38
         hold.allowableMovement = 8
@@ -142,6 +151,20 @@ private final class ZoomView: UIScrollView, UIScrollViewDelegate {
     }
 
     func viewForZooming(in scrollView: UIScrollView) -> UIView? { picture }
+
+    func scrollViewDidZoom(_ scrollView: UIScrollView) {
+        let isZoomed = zoomScale > 1.01
+        if isZoomed != wasZoomed { onZoom(isZoomed) }
+        wasZoomed = isZoomed
+    }
+
+    @objc private func pinched(_ pinch: UIPinchGestureRecognizer) {
+        switch pinch.state {
+        case .changed: pinchedScale = zoomScale        // at the end it may be on its way back already
+        case .ended: if pinchedScale < 0.9 { onPinchOut() }
+        default: break
+        }
+    }
 
     func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) { sharpen() }
 

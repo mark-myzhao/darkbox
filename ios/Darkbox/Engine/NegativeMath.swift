@@ -67,6 +67,7 @@ enum NegativeMath {
         var crop: [Double]
         var d0: [Double]
         var base: [Double]          // film base colour, 0...1
+        /// Not used by the app any more, but a required field of saved libraries.
         var negativeScore: Int
         var hasOrangeMask: Bool
         var clippedRed: Double      // share of the picture where the red channel is blown out

@@ -42,6 +42,27 @@ struct PrimaryStyle: ButtonStyle {
     }
 }
 
+/// A large dark key that floats over pictures.
+struct RoundKey: View {
+    var icon: String
+    var label: String
+    var isOn = false
+    var action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.system(size: 22, weight: .medium))
+                .foregroundStyle(isOn ? Color.filmBlack : .cream)
+                .frame(width: 56, height: 56)
+                .background(isOn ? AnyShapeStyle(LinearGradient.ivory) : AnyShapeStyle(Color.keyBlack), in: Circle())
+                .shadow(color: .black.opacity(0.35), radius: 6, y: 4)
+        }
+        .buttonStyle(ShutterStyle())
+        .accessibilityLabel(label)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
+    }
+}
+
 /// Picks one of a few values: a shallow well with one raised key.
 struct Segments<Value: Hashable>: View {
     var options: [(value: Value, title: String)]

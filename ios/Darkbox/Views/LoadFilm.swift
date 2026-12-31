@@ -4,7 +4,8 @@ import SwiftUI
 struct LoadFilmSheet: View {
     @Environment(Darkroom.self) private var room
     @Environment(\.dismiss) private var dismiss
-    var importPictures: () -> Void
+    /// Real negatives, or photos that are put on the chosen film.
+    var importPictures: (_ areNegatives: Bool) -> Void
     /// The box in the middle. Set once the shelf is there, because it does not scroll before that.
     @State private var box: String?
     private let firstBox: String
@@ -14,7 +15,7 @@ struct LoadFilmSheet: View {
     private let boxes = FilmCatalog.shared.boxes
     private nonisolated static let spacing = 26.0
 
-    init(last: String, importPictures: @escaping () -> Void) {
+    init(last: String, importPictures: @escaping (_ areNegatives: Bool) -> Void) {
         let film = FilmCatalog.shared.film(last)
         firstBox = film.box.id
         _push = State(initialValue: film.push ?? 0)
@@ -57,10 +58,11 @@ struct LoadFilmSheet: View {
             .padding(.horizontal, 7)
             shelf
             ticks.padding(.bottom, 22)
-            HStack(spacing: 12) {
+            HStack(spacing: 8) {
+                Button("导入负片") { importPictures(true) }.buttonStyle(PrimaryStyle(isFilled: false))
                 Button("导入照片") {
                     room.settings.lastFilm = film.id
-                    importPictures()
+                    importPictures(false)
                 }
                 .buttonStyle(PrimaryStyle(isFilled: false))
                 Button("去拍") {

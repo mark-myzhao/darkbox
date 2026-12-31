@@ -1,82 +1,138 @@
 import SwiftUI
 
-/// A lit table with every picture on this side as a piece of film, day by day.
+/// The viewing table with its lamp, loupe and keys.
 struct ViewingTable: View {
     @Environment(Darkroom.self) private var room
-    private let columns = [GridItem(.flexible(), spacing: 14), GridItem(.flexible())]
+    /// Whether everything but the pictures is hidden.
+    @Binding var isPure: Bool
+    @State private var hasLoupe = false
 
     var body: some View {
         let days = room.viewingDays
-        ScrollView {
-            LazyVGrid(columns: columns, spacing: 14) {
-                ForEach(days) { day in
-                    Section {
-                        ForEach(day.frames) { Slide(frame: $0) }
-                    } header: {
-                        DayMark(date: day.id)
-                    }
-                }
-            }
-            .padding(EdgeInsets(top: 4, leading: 14, bottom: 30, trailing: 14))
+        GeometryReader { screen in
+            LightTable(layout: TableLayout(days: days, places: room.slidePlaces), hasLoupe: hasLoupe,
+                       insets: UIEdgeInsets(top: screen.safeAreaInsets.top + Band.height, left: 0,
+                                            bottom: screen.safeAreaInsets.bottom + 84, right: 0),
+                       actions: actions)
+                .background(LinearGradient.lamp)
+                .ignoresSafeArea()
         }
-        .overlay {
-            if let note = room.problem ?? (days.isEmpty ? "还没有照片" : nil) {
-                Text(note).font(.system(size: 15, weight: .medium)).foregroundStyle(Color.filmBlack.opacity(0.7))
-                    .padding(.horizontal, 12).padding(.vertical, 7)
-                    .background(LinearGradient.ivory, in: RoundedRectangle(cornerRadius: 7))
-                    .allowsHitTesting(false)
-            }
-        }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background { LinearGradient.lamp.ignoresSafeArea() }
+        .overlay { Lamp(isPure: isPure, hasLoupe: $hasLoupe) }
+        .overlay { note(isEmpty: days.isEmpty) }
+        .statusBarHidden(isPure)
         .accessibilityAction(.escape) { room.stopViewing() }
     }
-}
 
-private struct DayMark: View {
-    var date: Date
+    private var actions: LightTable.Actions {
+        .init(picture: { await room.slide(of: $0, isSharp: $1) },
+              describe: { "\(room.label(of: $0))，第 \(room.number(of: $0)) 张" + ($0.exposure == nil ? "" : "，还没冲扫") },
+              open: { room.view($0) },
+              move: { room.lay($0) },
+              tapTable: { withAnimation(.easeInOut(duration: 0.22)) { isPure.toggle() } })
+    }
 
-    var body: some View {
-        HStack(alignment: .firstTextBaseline, spacing: 7) {
-            Text(date.formatted(.verbatim("\(month: .twoDigits).\(day: .twoDigits)", timeZone: .current, calendar: .current)))
-                .font(.latin(24, heavy: true))
-            Text(date.formatted(.verbatim("\(year: .defaultDigits)", timeZone: .current, calendar: .current)))
-                .font(.latin(13, heavy: true)).opacity(0.5)
+    @ViewBuilder private func note(isEmpty: Bool) -> some View {
+        if let text = room.problem ?? (isEmpty ? "还没有照片" : nil) {
+            Text(text).font(.system(size: 15, weight: .medium)).foregroundStyle(Color.filmBlack.opacity(0.7))
+                .padding(.horizontal, 12).padding(.vertical, 7)
+                .background(LinearGradient.ivory, in: RoundedRectangle(cornerRadius: 7))
+                .allowsHitTesting(false)
         }
-        .foregroundStyle(Color.filmBlack)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(.top, 16)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(date.formatted(date: .long, time: .omitted))
-        .accessibilityAddTraits(.isHeader)
     }
 }
 
-/// One piece of film.
-private struct Slide: View {
+/// The light of the table and the keys over it. A view of its own, so that a change of light does not lay out the table again.
+private struct Lamp: View {
     @Environment(Darkroom.self) private var room
-    var frame: Frame
-    @State private var picture: CGImage?
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    var isPure: Bool
+    @Binding var hasLoupe: Bool
+    @State private var isLit = false
+    /// How dark the table is, 0...1. It darkens the film as well, because all its light comes from the lamp.
+    @State private var shade = Self.darkness
+    @State private var isTidying = false
+    @State private var lighting: Task<Void, Never>?
+
+    private static let darkness = 0.93
 
     var body: some View {
-        let number = room.number(of: frame)
-        Button { room.view(frame) } label: {
-            // Square whatever the film's shape, so that nothing moves when a picture comes.
-            Color.clear.aspectRatio(1, contentMode: .fit).overlay {
-                if let picture {
-                    Image(decorative: picture, scale: 3).resizable().scaledToFit()
-                        .shadow(color: .black.opacity(0.28), radius: 3, y: 2)
-                        .transition(.opacity)
-                }
+        Color.black.opacity(shade).allowsHitTesting(false).ignoresSafeArea()
+            .overlay(alignment: .bottom) { if !isPure { keys.transition(.move(edge: .bottom).combined(with: .opacity)) } }
+            .onAppear { switchLamp(on: true) }
+    }
+
+    /// Large, and at the bottom right where the thumb is.
+    private var keys: some View {
+        VStack(alignment: .trailing, spacing: 10) {
+            if room.hasMovedSlides {
+                RoundKey(icon: "square.grid.2x2", label: "摆回原位") { isTidying = true }
+                    .confirmationDialog("把挪动过的照片都摆回原位？", isPresented: $isTidying, titleVisibility: .visible) {
+                        Button("摆回原位") { room.tidyTable() }
+                    }
             }
-            .contentShape(Rectangle())
+            HStack(spacing: 10) {
+                if isLit { LampSlider(level: level) } else { Spacer() }
+                RoundKey(icon: isLit ? "lightbulb.fill" : "lightbulb", label: isLit ? "关灯" : "开灯") { switchLamp(on: !isLit) }
+                RoundKey(icon: "magnifyingglass", label: "放大镜", isOn: hasLoupe) { hasLoupe.toggle() }
+                    .accessibilityHidden(true)      // it only enlarges what can be seen
+                RoundKey(icon: "xmark", label: "离开观片台") { room.stopViewing() }
+            }
         }
-        .buttonStyle(.plain)
-        .accessibilityLabel("\(room.label(of: frame))，第 \(number) 张" + (frame.exposure == nil ? "" : "，还没冲扫"))
-        .task(id: frame) {
-            let new = await room.slides.picture(of: frame, label: room.label(of: frame), number: number)
-            if let new, !Task.isCancelled { withAnimation(.easeOut(duration: 0.15)) { picture = new } }
+        .padding(EdgeInsets(top: 0, leading: 14, bottom: 10, trailing: 14))
+    }
+
+    private var level: Binding<Double> {
+        Binding { room.lampLevel } set: {
+            lighting?.cancel()
+            room.lampLevel = $0
+            shade = 1 - $0
         }
-        .onDisappear { picture = nil }      // a long table must not keep them all in memory
+    }
+
+    /// A cold tube flickers before it burns.
+    private func switchLamp(on: Bool) {
+        lighting?.cancel()
+        withAnimation(.easeOut(duration: 0.2)) { isLit = on }
+        let level = 1 - room.lampLevel
+        guard on, !reducesMotion else {
+            withAnimation(.easeOut(duration: 0.25)) { shade = on ? level : Self.darkness }
+            return
+        }
+        lighting = Task {
+            for (dark, pause) in [(0.45, 70), (0.85, 90), (0.3, 60), (0.6, 60)] {
+                shade = dark
+                try? await Task.sleep(for: .milliseconds(pause))
+                if Task.isCancelled { return }
+            }
+            withAnimation(.easeOut(duration: 0.4)) { shade = level }
+        }
+    }
+}
+
+/// How bright the lamp burns.
+private struct LampSlider: View {
+    @Binding var level: Double
+    private let range = 0.15...1.0
+
+    var body: some View {
+        GeometryReader { g in
+            let w = g.size.width - 44, x = (level - range.lowerBound) / (range.upperBound - range.lowerBound)
+            ZStack(alignment: .leading) {
+                Capsule().fill(Color.keyBlack)
+                Capsule().fill(LinearGradient(colors: [.white.opacity(0.12), .white.opacity(0.75)], startPoint: .leading, endPoint: .trailing))
+                    .frame(height: 4).padding(.horizontal, 22)
+                Circle().fill(LinearGradient.ivory).frame(width: 32, height: 32).offset(x: 6 + w * x)
+            }
+            .contentShape(Capsule())
+            .gesture(DragGesture(minimumDistance: 0).onChanged {
+                level = range.lowerBound + min(1, max(0, ($0.location.x - 22) / w)) * (range.upperBound - range.lowerBound)
+            })
+        }
+        .frame(height: 56)
+        .shadow(color: .black.opacity(0.35), radius: 6, y: 4)
+        .accessibilityElement()
+        .accessibilityLabel("灯箱亮度")
+        .accessibilityValue("\(Int((level * 100).rounded()))%")
+        .accessibilityAdjustableAction { level = min(range.upperBound, max(range.lowerBound, level + ($0 == .increment ? 0.1 : -0.1))) }
     }
 }

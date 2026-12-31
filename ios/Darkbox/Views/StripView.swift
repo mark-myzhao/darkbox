@@ -16,7 +16,7 @@ struct StripView: View {
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: 6) {
                         ForEach(room.strip) { f in FrameThumb(frame: f).id(f.id) }
-                        if room.frame != nil, !room.isLocked { addButton }
+                        if room.roll != nil, !room.isLocked { addButton }
                     }
                     .padding(.horizontal, 10)
                 }
