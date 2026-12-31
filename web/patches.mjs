@@ -140,7 +140,7 @@ async function bigShow(){const x=f(),q=++bseq,wanted=()=>q===bseq;
   {
     name: 'leave the screen alone when another roll is open by then',
     find: 'r.shots.push(b);const fd=',
-    replace: 'r.shots.push(b);if(roll()!==r){rollMenu();return}const fd='
+    replace: 'r.shots.push(b);if(roll()!==r){rollMenu();if(!roll())ui();return}const fd='
   },
   {
     name: 'encode a shot',

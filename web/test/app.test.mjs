@@ -749,7 +749,7 @@ test('in English no Chinese text is left', async t => {
     const found = [], walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
       if (node.nodeType === Node.TEXT_NODE) { if (!node.parentElement.closest('script, style') && isChinese(node.data)) found.push(node.data); }
-      else for (const name of ['aria-label', 'title', 'placeholder', 'alt']) if (isChinese(node.getAttribute(name) || '')) found.push(`${name}: ${node.getAttribute(name)}`);
+      else for (const name of ['aria-label', 'title', 'placeholder', 'alt', 'data-tip']) if (isChinese(node.getAttribute(name) || '')) found.push(`${name}: ${node.getAttribute(name)}`);
     }
     return found;
   }), [], place);

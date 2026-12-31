@@ -2195,6 +2195,23 @@ html:has(#tb[open]) { overflow: hidden; }
 .tb-ring { background: radial-gradient(circle at 50% 5.5px, #F1EEE6 0 2.3px, rgba(241, 238, 230, 0) 3px), repeating-conic-gradient(#33302B 0 1.25deg, #100F0D 1.25deg 2.5deg); }
 .tb-loupe::after { content: ""; position: absolute; inset: 0; border-radius: 50%; pointer-events: none; background: linear-gradient(155deg, rgba(255, 255, 255, .2), rgba(255, 255, 255, 0) 38%, rgba(0, 0, 0, .35)); -webkit-mask: radial-gradient(closest-side, transparent calc(100% - 12px), #000 calc(100% - 11px)); mask: radial-gradient(closest-side, transparent calc(100% - 12px), #000 calc(100% - 11px)); }
 .tb-lk { z-index: 1; }
+/* English labels are longer: keep the develop key clear of the shutter */
+html[lang="en"] .cam-r .btn { padding-left: 8px; padding-right: 8px; font-size: 13px; letter-spacing: 0; }
+@media (max-width: 350px) { html[lang="en"] .cam-r .btn { padding-left: 5px; padding-right: 5px; font-size: 12px; } html[lang="en"] .cam-r { gap: 4px; } html[lang="en"] .lwin { width: 36px; } }
+/* Sideways camera: back key and counter share a row, the bottom keys stay inside the column */
+@media (orientation: landscape) and (max-height: 520px) {
+  body[data-state="shoot"] .cam, body[data-state="shoot"][data-fmt="120"] .cam { grid-template-columns: minmax(0, 1fr) 148px; }
+  body[data-state="shoot"] .cam-top { display: grid; grid-template-columns: 28px minmax(0, 1fr); align-items: center; }
+  body[data-state="shoot"] .cam-top > * { grid-column: 1 / 3; min-width: 0; }
+  body[data-state="shoot"] .cam-top > .shback { grid-column: 1; width: 28px; height: 30px; margin: 0; }
+  body[data-state="shoot"] .cam-top > .shback { grid-row: 2; }
+  body[data-state="shoot"] .cam-top > .memo { grid-row: 1; margin: 0; padding: 0 4px 0 8px; gap: 4px; font-size: 13px; letter-spacing: 0; }
+  body[data-state="shoot"] .cam-top > .memo b { letter-spacing: 0; }
+  body[data-state="shoot"] .cam-top > .counter { grid-row: 2; grid-column: 2; }
+  body[data-state="shoot"] .cam-r { width: 100%; justify-self: stretch; }
+  body[data-state="shoot"] .cam-r .btn { flex: 1; width: auto; min-width: 0; padding-left: 6px; padding-right: 6px; }
+  body[data-state="shoot"] .cam-r .btn::before { display: none; }
+}
 /*CRAFT2-END*/
 </style>
 </head>
@@ -2748,7 +2765,7 @@ let delR=null;function askDel(r){delR=r;const n=nOf(r)+r.shots.length;$('delt').
 function delRoll(r){if(!r||!rolls.includes(r)||r.state==='developing'||loads||busy)return false;stop();if(roll()===r&&r.state==='shooting')stopCam();
   for(let i=F.length-1;i>=0;i--)if(F[i].roll===r.id){const x=F[i];if(x.ref)dropRef(x);E.free(x);frames()[i].remove();F.splice(i,1)}
   r.shots=[];rolls.splice(rolls.indexOf(r),1);for(const k in cr)if(cr[k]===r)cr[k]=null;cur=-1;pick='';full=false;T=1;solve();latent(0);ui();
-  openLast();return true}
+  const o=[...rolls].reverse().find(q=>q.state==='done'&&q.name!=='示例卷'&&nOf(q));if(o)openRoll(o);else{cr[mode]=null;openRoll(null)}return true}
 $('delx').onclick=()=>$('delq').close();$('delgo').onclick=()=>{$('delq').close();delRoll(delR);delR=null};
 {const b=$('rollbtn'),m=$('rollmenu'),shut=()=>{m.hidden=true;b.setAttribute('aria-expanded','false')};
   b.onclick=()=>{if(!m.hidden){shut();return}rollMenu();m.hidden=false;b.setAttribute('aria-expanded','true');const r=b.getBoundingClientRect();m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.min(r.bottom+6,innerHeight-m.offsetHeight-8)+'px';m.querySelector('[aria-checked=true]')?.focus()};
@@ -2861,10 +2878,13 @@ function frameOf(r,w,h){if(!w||!h){const up=innerHeight>innerWidth;w=up?9:16;h=u
 function frameUi(){const r=roll();if(!r||r.kind!=='shoot')return;const v=$('vf'),fd=$('finder');let g=frameOf(r,v.videoWidth,v.videoHeight);body.dataset.vert=g.up&&!camOff?'1':'0';g=frameOf(r,v.videoWidth,v.videoHeight);fd.style.setProperty('--kx',camOff?1:g.kx);fd.style.setProperty('--ky',camOff?1:g.ky);fd.style.setProperty('--kz',camOff?1:Math.max(g.kx,g.ky))}
 $('vf').addEventListener('resize',frameUi);$('vf').addEventListener('loadedmetadata',frameUi);addEventListener('resize',frameUi);
 $('fl').onclick=()=>{const r=roll();if(!r||r.state!=='shooting')return;r.fl=FLS[(FLS.indexOf(r.fl||35)+1)%FLS.length];shootUi()};
-async function camStart(){if(cam||camOff)return;try{cam=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:3840},height:{ideal:2160}},audio:false});$('vf').srcObject=cam;await $('vf').play().catch(()=>{})}catch(_){cam=null;camOff=true}}
+// A start made inside a shooting roll is dropped when the camera was left meanwhile (camGen moved);
+// the loading sheet starts the camera before its roll exists, and that start is always kept. A second stream is never kept.
+let camGen=0;
+async function camStart(){if(cam||camOff)return;const pre=roll()?.state!=='shooting',g=camGen;try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment',width:{ideal:3840},height:{ideal:2160}},audio:false});if(cam||(!pre&&g!==camGen)){for(const t of s.getTracks())t.stop();return}cam=s;$('vf').srcObject=cam;await $('vf').play().catch(()=>{})}catch(_){cam=null;camOff=true}}
 // A shot frame is just an undeveloped frame on the strip
 function latent(n){const L=$$('.latent',$('thumbs'));while(L.length>n)$('thumbs').removeChild(L.pop());for(let i=L.length;i<n;i++){const d=document.createElement('div');d.className='latent';d.setAttribute('aria-hidden','true');d.innerHTML='<span>▸'+(i+1)+'</span><i></i>';$('rollbtn').after(d)}}
-function stopCam(){if(cam){for(const t of cam.getTracks())t.stop();cam=null;$('vf').srcObject=null}}
+function stopCam(){camGen++;if(cam){for(const t of cam.getTracks())t.stop();cam=null;$('vf').srcObject=null}}
 function shootUi(){const r=roll(),on=r.state==='shooting';body.dataset.fmt=r.fmt;body.dataset.shot=!on?'dev':r.shots.length>=r.cap?'ready':'on';$('shfmt').textContent=r.fmt;body.style.setProperty('--sleeve',SLEEVE(r.film));$('shn').textContent=String(r.shots.length).padStart(2,'0');$('shc').textContent=r.cap;$('shfilm').textContent=r.name;latent(r.shots.length);frameUi();ecUi();shWin();$('fl').textContent=(r.fl||35)+'mm';
   $('shut').disabled=!on||r.shots.length>=r.cap;$('dev').disabled=!on||!r.shots.length;body.dataset.cam=camOff?'off':'on';if(on&&!cam&&!camOff)camStart().then(()=>{if(camOff)body.dataset.cam='off'})}
 // Shots go into the roll without being shown; nothing is visible before developing
@@ -2894,7 +2914,7 @@ let dl=null;if(self.claude?.use)claude.use('downloads').then(d=>dl=d);
 const done=t=>{body.dataset.export='done';$('xmsg').textContent=t;$('xmsg').closest('.pane').scrollTop=0};   // the result shows at the head of the pane on phones
 // A fold opened inside a fixed-height pane brings its rows into view
 for(const d of $$('.pane .fold'))d.addEventListener('toggle',()=>{if(d.open){const pn=d.closest('.pane');if(pn.scrollHeight>pn.clientHeight)pn.scrollTo({top:pn.scrollHeight,behavior:'smooth'})}});
-async function save(filename,data){if(!dl){done('这个环境不能保存，请在 Claude 里打开本页');return false}try{await dl.save({filename,data});done('已保存 '+filename);return true}catch(_){done('没有保存成功，可以再试一次');return false}}
+async function save(filename,data,note){if(!dl){done('这个环境不能保存，请在 Claude 里打开本页');return false}try{await dl.save({filename,data});done('已保存 '+filename+(note?'（'+note+'）':''));return true}catch(_){done('没有保存成功，可以再试一次');return false}}
 const nm=x=>x.name.replace(/[^\p{L}\p{N}._-]/gu,'')||'negative';
 const lock=b=>{busy=b;$('sj').disabled=$('sv').disabled=b};
 const prog=p=>{const n=Math.round(p*100);$('bar').style.width=n+'%';$('pct').textContent=n+'%';$('prog').setAttribute('aria-valuenow',n)};
@@ -2910,7 +2930,7 @@ async function rec1(VL){const x=f(),b=bord(),[w,h]=E.outSize(x,b,VL),d=DUR*1000;
 let vnote='';async function video(){const want=VRES;vnote='';for(const L of[...new Set([want,2160,1440])].filter(v=>v<=want)){if(cancelled)return null;try{const b=await rec1(L);if(b&&b.size>2000){if(L<want)vnote='这台设备录不了所选尺寸，已改用长边 '+L;return b}}catch(_){}}return null}
 const saveJpg=async()=>{if(!f()||busy)return;stop();lock(true);try{const ok=await save(nm(f())+'.jpg',await jpg());lock(false);draw();if(tab!=='export')msg($('xmsg').textContent,ok?'info':'warn')}finally{lock(false)}};
 $('sj').onclick=saveJpg;
-$('sv').onclick=async()=>{if(!f()||busy)return;stop();cancelled=false;lock(true);prog(0);body.dataset.export='running';try{const b=await video();if(cancelled)done('已取消');else if(!b)done('这个浏览器不能录制视频');else{await save(nm(f())+'_develop'+(b.type.includes('mp4')?'.mp4':'.webm'),b);if(vnote)$('xmsg').textContent+='（'+vnote+'）'}}finally{lock(false);T=1;draw()}};
+$('sv').onclick=async()=>{if(!f()||busy)return;stop();cancelled=false;lock(true);prog(0);body.dataset.export='running';try{const b=await video();if(cancelled)done('已取消');else if(!b)done('这个浏览器不能录制视频');else{await save(nm(f())+'_develop'+(b.type.includes('mp4')?'.mp4':'.webm'),b,vnote)}}finally{lock(false);T=1;draw()}};
 $('cancel').onclick=()=>{cancelled=true};
 new ResizeObserver(()=>draw()).observe($('stage'));
 // Large view: the finished picture full screen, rendered as it would be saved. Tap the picture to open it.
@@ -3053,16 +3073,16 @@ const EN={'设置':'Settings','语言':'Language','外观':'Appearance','跟随�
 '无边':'None','时长':'Length','显影':'Develop','显影进度':'Developing progress','显示整张翻拍':'Show the whole scan','曝光':'Exposure','曝光补偿':'Exposure compensation','更多':'More','松手':'Drop here','正在保存':'Saving','正在载入示例':'Loading samples','添加图片':'Add pictures','溶解':'Dissolve','漂定':'Fix','潜影':'Latent','灯':'Lamp','灯光':'Brightness','点阵字':'Dot matrix','焦距':'Focal length','照片':'Photos',
 '照片只在这台设备上处理，不会上传。':'Photos are processed on this device only and are never uploaded.','片基':'Film base','片边':'Border','片边字':'Edge text','用了自己的成片，这张不加片边':'This one uses your own print, so it gets no border','用我的成片':'Use my print','由 Darkbox 改自 Andrea Volpato 的':'Adapted by Darkbox from Andrea Volpato\u2019s','，以':', under','授权，':'licence, ',
 'Michroma、Silkscreen、ZCOOL QingKe HuangYou、Bricolage Grotesque、Noto Sans SC，SIL OFL 1.1':'Michroma, Silkscreen, ZCOOL QingKe HuangYou, Bricolage Grotesque, Noto Sans SC; SIL OFL 1.1',
-'画幅':'Format','相纸':'Paper','秒':'s','移到数码':'Move to photos','移到负片':'Move to negatives','移除':'Remove','移除这张':'Remove this one','类型':'Type','细黑边':'Thin black','胶卷':'Film','胶片':'Film','胶片数据':'Film data','胶片片边':'Film border','自动':'Auto','装一卷':'Load a roll','装卷':'Load a roll','观片台':'Light table','观片镜':'Loupe','视频':'Video','许可':'Licences','调整项':'Adjustments','调色':'Colour','负片':'Negative','返回':'Back','还没有照片':'No pictures yet','这张单独校色':'Balance this one alone','这张图片':'This picture','镜像':'Mirror',
+'画幅':'Format','相纸':'Paper','秒':'s','移到数码':'Move to photos','移到负片':'Move to negatives','移除':'Remove','移除这张':'Remove this one','类型':'Type','细黑边':'Thin','胶卷':'Film','胶片':'Film','胶片数据':'Film data','胶片片边':'Film','自动':'Auto','装一卷':'Load a roll','装卷':'Load a roll','观片台':'Light table','观片镜':'Loupe','视频':'Video','许可':'Licences','调整项':'Adjustments','调色':'Colour','负片':'Negative','返回':'Back','还没有照片':'No pictures yet','这张单独校色':'Balance this one alone','这张图片':'This picture','镜像':'Mirror',
 '人像':'Portrait','日常':'Everyday','风景':'Landscape','电影':'Cinema','冲扫中':'Developing','冷暖':'Warmth','绿品':'Tint','饱和':'Saturation','反差':'Contrast','校色':'Balance','删除这一卷':'Delete this roll','去拍':'Shoot','反转片':'Slide','增感':'Push','对调失败':'Swap failed','已取消':'Cancelled','已锁定':'Locked','彩色反转片':'Colour slide','彩色负片':'Colour negative','电影负片':'Cinema negative','待冲扫':'To develop',
 '成片和底片对不上':'The print and the negative do not match','打不开这张成片':'This print cannot be opened','拷贝片':'Print film','换不过来，请重新添加这一张':'Could not switch. Add this one again','暂停':'Pause','正在对调':'Swapping','正在对齐成片':'Aligning the print','正在重新载入':'Loading again','没有保存成功，可以再试一次':'Not saved. Try again','灯光型':'Tungsten','日光型':'Daylight',
 '点一下应该是灰色的地方':'Tap something that should be grey','点一下片基':'Tap the film base','示例卷':'Sample roll','示例载入失败，可以直接添加自己的图片':'The samples did not load. Add your own pictures','胶片数据没有载入':'The film data did not load','胶片数据没有载入，暂时不能添加照片':'The film data did not load, so photos cannot be added yet','新卷':'New roll',
 '这个浏览器不支持 WebGL，无法显影':'This browser has no WebGL, so nothing can be developed','这个浏览器不能录制视频':'This browser cannot record video','这个环境不能保存，请在 Claude 里打开本页':'Saving does not work here. Open this page in Claude','这款相纸的数据没有载入，请再选一次':'This paper\u2019s data did not load. Choose it again','这款胶卷的数据没有载入，请再选一次':'This film\u2019s data did not load. Choose it again','这里是黑边，请点橙色的地方':'That is the black edge. Tap the orange part'};
 const tr1=k=>{if(k in EN)return EN[k];for(const[re,fn]of ENR){const m=k.match(re);if(m)return fn(m)}return null},trs=k=>{const v=tr1(k);return v===null?k:v};
-const ENR=[[/^冲扫 (\d+)\/(\d+)$/,m=>'Developing '+m[1]+'/'+m[2]],[/^继续拍 (.+)$/,m=>'Continue '+m[1]],[/^已保存 (.+)$/,m=>'Saved '+m[1]],[/^正在分析 (.+)$/,m=>'Reading '+m[1]],[/^正在载入示例 (.+)$/,m=>'Loading samples '+m[1]],[/^正在载入 (.+)$/,m=>'Loading '+m[1]],[/^打不开 (.+)$/,m=>'Cannot open '+m[1]],
+const ENR=[[/^冲扫 (\d+)\/(\d+)$/,m=>'Developing '+m[1]+'/'+m[2]],[/^继续拍 (.+)$/,m=>'Continue '+m[1]],[/^已保存 (.+?)(?:（(.+)）)?$/,m=>'Saved '+m[1]+(m[2]?' ('+(trText(m[2])??m[2])+')':'')],[/^这台设备录不了所选尺寸，已改用长边 (.+)$/,m=>'this device cannot record that size, long edge '+m[1]+' used'],[/^正在分析 (.+)$/,m=>'Reading '+m[1]],[/^正在载入示例 (.+)$/,m=>'Loading samples '+m[1]],[/^正在载入 (.+)$/,m=>'Loading '+m[1]],[/^打不开 (.+)$/,m=>'Cannot open '+m[1]],
   [/^这台设备录不了所选尺寸，已改用长边 (\d+)$/,m=>'This device cannot record the chosen size. Using '+m[1]+' on the long side'],[/^删除「(.+)」和里面的 (\d+) 张？$/,m=>'Delete \u201c'+trs(m[1])+'\u201d and its '+m[2]+(m[2]==='1'?' picture?':' pictures?')],[/^(\d+) 张$/,m=>m[1]],[/^画幅 (\d+)，(\d+) 张$/,m=>'Format '+m[1]+', '+m[2]+' frames'],
-  [/^放大 (\d+) 倍$/,m=>'Magnify '+m[1]+' times'],[/^导入 (\d+)$/,m=>'Import '+m[1]],[/^底片 (\d+)$/,m=>'Scans '+m[1]],[/^数码照片 (.+)$/,m=>'Photo '+m[1]],[/^负片 (.+)$/,m=>'Negative '+m[1]],[/^旋转 90°?$/,()=>'Rotate 90°'],[/^(\d+) 秒$/,m=>m[1]+' s'],[/^(.+)（电影拷贝片）$/,m=>m[1]+' (cinema print film)'],[/^(.+) 相纸$/,m=>m[1]+' paper'],[/^(.+) 拷贝片$/,m=>m[1]+' print film'],[/^复原(.+)$/,m=>'Reset '+trs(m[1]).toLowerCase()]];
-let lang='zh';const I18T=new WeakMap(),I18A=new WeakMap(),I18N=['aria-label','title','placeholder','alt'];
+  [/^放大 ([\d.]+) 倍$/,m=>'Magnify '+m[1]+' times'],[/^导入 (\d+)$/,m=>'Import '+m[1]],[/^底片 (\d+)$/,m=>'Scans '+m[1]],[/^数码照片 (.+)$/,m=>'Photo '+m[1]],[/^负片 (.+)$/,m=>'Negative '+m[1]],[/^旋转 90°?$/,()=>'Rotate 90°'],[/^(\d+) 秒$/,m=>m[1]+' s'],[/^(.+)（电影拷贝片）$/,m=>m[1]+' (cinema print film)'],[/^(.+) 相纸$/,m=>m[1]+' paper'],[/^(.+) 拷贝片$/,m=>m[1]+' print film'],[/^复原(.+)$/,m=>'Reset '+trs(m[1]).toLowerCase()]];
+let lang='zh';const I18T=new WeakMap(),I18A=new WeakMap(),I18N=['aria-label','title','placeholder','alt','data-tip'];
 const trText=s=>{const k=s.trim();if(!k||!/[\u3000-\u303f\uff00-\uffef\u4e00-\u9fff]/.test(k))return null;const v=tr1(k);return v===null?null:s.replace(k,v)};
 function trNode(n){const cur=n.nodeValue,o=I18T.get(n);if(o&&cur===o.en){if(lang==='zh')n.nodeValue=o.zh;return}if(lang!=='en'){I18T.delete(n);return}const v=trText(cur);if(v!==null){I18T.set(n,{zh:cur,en:v});n.nodeValue=v}else I18T.delete(n)}
 function trAttr(el,k){const cur=el.getAttribute(k);if(cur==null)return;let m=I18A.get(el);const o=m&&m[k];if(o&&cur===o.en){if(lang==='zh')el.setAttribute(k,o.zh);return}if(lang!=='en')return;const v=trText(cur);if(v!==null){if(!m)I18A.set(el,m={});m[k]={zh:cur,en:v};el.setAttribute(k,v)}}
