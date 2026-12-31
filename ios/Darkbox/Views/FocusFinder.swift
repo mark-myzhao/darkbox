@@ -34,6 +34,7 @@ final class FocusFinderView: MTKView, MTKViewDelegate {
     #if DEBUG
     /// Numbers for tuning. Only builds started from Xcode show them.
     private let readings = UILabel()
+    private var pictures = 0, rate = 0, since = Date.now, drawingTime = 0.0
     #endif
 
     init(camera: Camera, renderer: Renderer) {
@@ -44,12 +45,8 @@ final class FocusFinderView: MTKView, MTKViewDelegate {
         enableSetNeedsDisplay = true
         isPaused = true
         delegate = self
-        (layer as? CAMetalLayer)?.colorspace = camera.colorSpace
         addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
-        camera.showPicture = { [weak self] in
-            self?.picture = $0
-            self?.setNeedsDisplay()
-        }
+        camera.showPicture = { [weak self] in self?.show($0) }
         #if DEBUG
         readings.font = .monospacedSystemFont(ofSize: 11, weight: .medium)
         readings.textColor = .white
@@ -60,10 +57,26 @@ final class FocusFinderView: MTKView, MTKViewDelegate {
 
     required init(coder: NSCoder) { fatalError("not used") }
 
+    private func show(_ new: CVPixelBuffer) {
+        if picture == nil {
+            let isWide = CVBufferCopyAttachment(new, kCVImageBufferColorPrimariesKey, nil) as? String == kCVImageBufferColorPrimaries_P3_D65 as String
+            (layer as? CAMetalLayer)?.colorspace = CGColorSpace(name: isWide ? CGColorSpace.displayP3 : CGColorSpace.sRGB)
+        }
+        picture = new
+        setNeedsDisplay()
+        #if DEBUG
+        pictures += 1
+        if since.timeIntervalSinceNow < -1 {
+            rate = pictures
+            pictures = 0
+            since = .now
+        }
+        #endif
+    }
+
     private var look: FinderLook? {
         guard let picture, bounds.width > 0, bounds.height > 0 else { return nil }
-        let size = CGSize(width: CVPixelBufferGetWidth(picture), height: CVPixelBufferGetHeight(picture))
-        return FinderLook(screen: screen, defocus: camera.defocus, finder: bounds.size, picture: size, magnification: magnification)
+        return FinderLook(screen: screen, defocus: camera.defocus, finder: bounds.size, picture: picture, magnification: magnification)
     }
 
     func mtkView(_ view: MTKView, drawableSizeWillChange size: CGSize) { setNeedsDisplay() }
@@ -71,10 +84,17 @@ final class FocusFinderView: MTKView, MTKViewDelegate {
     func draw(in view: MTKView) {
         guard let picture, let look, let drawable = currentDrawable, let commands = renderer.queue.makeCommandBuffer(),
               (try? renderer.encodeFinder(look, picture: picture, into: drawable.texture, commands: commands)) != nil else { return }
+        #if DEBUG
+        commands.addCompletedHandler { done in
+            let time = done.gpuEndTime - done.gpuStartTime
+            Task { @MainActor [weak self] in self?.drawingTime = time }
+        }
+        #endif
         commands.present(drawable)
         commands.commit()
         #if DEBUG
-        readings.text = camera.readings
+        readings.numberOfLines = 2
+        readings.text = camera.readings + String(format: "\n%d fps  %.1f ms  %d px", rate, drawingTime * 1000, CVPixelBufferGetWidth(picture))
         readings.sizeToFit()
         readings.frame.origin = CGPoint(x: 10, y: bounds.height - readings.frame.height - 8)
         #endif

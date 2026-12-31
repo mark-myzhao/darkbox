@@ -26,13 +26,33 @@ final class FocusTests: XCTestCase {
         XCTAssertLessThan(brightness(try finder(.prism, defocus: 0.1)), 100)
     }
 
+    func testColoursOfTheCameraFormat() throws {
+        let picture = try pictureWithALine()
+        CVPixelBufferLockBaseAddress(picture, [])
+        let red: [(plane: Int, bytes: [UInt8])] = [(0, [76, 76]), (1, [85, 255])]       // pure red in the BT.601 standard
+        for (plane, bytes) in red {
+            let base = try XCTUnwrap(CVPixelBufferGetBaseAddressOfPlane(picture, plane)).assumingMemoryBound(to: UInt8.self)
+            let count = CVPixelBufferGetBytesPerRowOfPlane(picture, plane) * CVPixelBufferGetHeightOfPlane(picture, plane)
+            for i in 0..<count { base[i] = bytes[i % 2] }
+        }
+        CVPixelBufferUnlockBaseAddress(picture, [])
+        CVBufferSetAttachment(picture, kCVImageBufferYCbCrMatrixKey, kCVImageBufferYCbCrMatrix_ITU_R_601_4, .shouldPropagate)
+        let pixel = try draw(picture, .split, defocus: 0)[0..<3].map(Int.init)      // blue, green, red
+        XCTAssertEqual(pixel[0], 0, accuracy: 3)
+        XCTAssertEqual(pixel[1], 0, accuracy: 3)
+        XCTAssertEqual(pixel[2], 255, accuracy: 3)
+    }
+
     // MARK: Helpers
 
     private func finder(_ screen: FocusScreen, defocus: Double?) throws -> [UInt8] {
+        try draw(pictureWithALine(), screen, defocus: defocus)
+    }
+
+    private func draw(_ picture: CVPixelBuffer, _ screen: FocusScreen, defocus: Double?) throws -> [UInt8] {
         let renderer = try XCTUnwrap(Renderer.shared, "no Metal device")
-        let picture = try buffer(600, 800) { x in abs(x - 300) < 5 ? 0xFFFF_FFFF : 0xFF00_0000 }
         let look = FinderLook(screen: screen, defocus: defocus, finder: CGSize(width: 400, height: 600),
-                              picture: CGSize(width: 600, height: 800), magnification: 1)
+                              picture: picture, magnification: 1)
         let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .bgra8Unorm, width: 400, height: 600, mipmapped: false)
         d.usage = .renderTarget
         let target = try XCTUnwrap(renderer.device.makeTexture(descriptor: d)), commands = try XCTUnwrap(renderer.queue.makeCommandBuffer())
@@ -50,19 +70,20 @@ final class FocusTests: XCTestCase {
         return Double(bright.reduce(0, +)) / Double(max(1, bright.count))
     }
 
-    /// Every row is the same. The value is a BGRA pixel.
-    private func buffer(_ width: Int, _ height: Int, _ value: (Int) -> UInt32) throws -> CVPixelBuffer {
+    /// As the camera delivers it: lying on its side, brightness and colour apart. The line is upright in the finder.
+    private func pictureWithALine() throws -> CVPixelBuffer {
         var made: CVPixelBuffer?
         let options = [kCVPixelBufferMetalCompatibilityKey: true, kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary
-        CVPixelBufferCreate(nil, width, height, kCVPixelFormatType_32BGRA, options, &made)
-        let buffer = try XCTUnwrap(made)
-        CVPixelBufferLockBaseAddress(buffer, [])
-        defer { CVPixelBufferUnlockBaseAddress(buffer, []) }
-        let base = try XCTUnwrap(CVPixelBufferGetBaseAddress(buffer))
-        for y in 0..<height {
-            let row = (base + y * CVPixelBufferGetBytesPerRow(buffer)).assumingMemoryBound(to: UInt32.self)
-            for x in 0..<width { row[x] = value(x) }
+        CVPixelBufferCreate(nil, 800, 600, kCVPixelFormatType_420YpCbCr8BiPlanarFullRange, options, &made)
+        let picture = try XCTUnwrap(made)
+        CVPixelBufferLockBaseAddress(picture, [])
+        defer { CVPixelBufferUnlockBaseAddress(picture, []) }
+        for plane in 0..<2 {
+            let base = try XCTUnwrap(CVPixelBufferGetBaseAddressOfPlane(picture, plane)), stride = CVPixelBufferGetBytesPerRowOfPlane(picture, plane)
+            for y in 0..<CVPixelBufferGetHeightOfPlane(picture, plane) {
+                memset(base + y * stride, plane == 1 ? 128 : abs(y - 300) < 5 ? 255 : 0, stride)       // 128 is no colour
+            }
         }
-        return buffer
+        return picture
     }
 }

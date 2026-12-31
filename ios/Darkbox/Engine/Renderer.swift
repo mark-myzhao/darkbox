@@ -31,17 +31,22 @@ struct FinderLook {
     var aspect: Float
     var shift: Float
     var hasMicroprisms, isBlind: Float
+    /// Of red and blue in the brightness, for turning the camera's format into colours. Two standards are in use.
+    var weights: SIMD2<Float>
 
     /// - magnification: how much the finder enlarges the largest crop that has its shape.
     /// - defocus: from the lens to its right position, on the scale of 0...1 that iOS uses. Nil if not known.
-    init(screen: FocusScreen, defocus: Double?, finder: CGSize, picture: CGSize, magnification: Double) {
-        let shape = finder.width / finder.height, pictureShape = picture.width / picture.height
+    init(screen: FocusScreen, defocus: Double?, finder: CGSize, picture: CVPixelBuffer, magnification: Double) {
+        let shape = finder.width / finder.height
+        let pictureShape = Double(CVPixelBufferGetHeight(picture)) / Double(CVPixelBufferGetWidth(picture))     // it lies on its side
         visible = SIMD2(Float(min(1, shape / pictureShape) / magnification), Float(min(1, pictureShape / shape) / magnification))
         aspect = Float(shape)
         // A phone's lens is so short that the true shift could not be seen, so it is enlarged. It stays inside the prisms.
         shift = Float(min(0.1, max(-0.1, (defocus ?? 0) * 0.3)))
         hasMicroprisms = screen == .prism ? 1 : 0
         isBlind = defocus == nil ? 1 : 0
+        let matrix = CVBufferCopyAttachment(picture, kCVImageBufferYCbCrMatrixKey, nil) as? String
+        weights = matrix == kCVImageBufferYCbCrMatrix_ITU_R_601_4 as String ? SIMD2(0.299, 0.114) : SIMD2(0.2126, 0.0722)
     }
 }
 
@@ -247,7 +252,7 @@ final class Renderer: @unchecked Sendable {
 
     func render(_ job: RenderJob, into buffer: CVPixelBuffer) throws {
         guard let commands = queue.makeCommandBuffer() else { throw DarkboxError.noGPU }
-        let (target, owner) = try texture(sharing: buffer)
+        let (target, owner) = try texture(sharing: buffer, .bgra8Unorm, plane: 0)
         try encode(job, into: target, commands: commands)
         commands.addCompletedHandler { _ in _ = owner }
         commands.commit()
@@ -257,17 +262,18 @@ final class Renderer: @unchecked Sendable {
 
     /// Draws a live picture of the camera the way a focusing screen shows it.
     func encodeFinder(_ look: FinderLook, picture: CVPixelBuffer, into target: MTLTexture, commands: MTLCommandBuffer) throws {
-        let (texture, owner) = try texture(sharing: picture)
-        try fill(target, with: finder, uniforms: look, textures: [texture], commands: commands)
-        commands.addCompletedHandler { _ in _ = owner }
+        let (brightness, owner) = try texture(sharing: picture, .r8Unorm, plane: 0)
+        let (colour, owner2) = try texture(sharing: picture, .rg8Unorm, plane: 1)
+        try fill(target, with: finder, uniforms: look, textures: [brightness, colour], commands: commands)
+        commands.addCompletedHandler { _ in _ = (owner, owner2) }
     }
 
     /// A texture that uses the buffer's own memory. The owner has to live as long as the GPU works with it.
-    private func texture(sharing buffer: CVPixelBuffer) throws -> (MTLTexture, owner: CVMetalTexture) {
+    private func texture(sharing buffer: CVPixelBuffer, _ format: MTLPixelFormat, plane: Int) throws -> (MTLTexture, owner: CVMetalTexture) {
         guard let cache = videoTextures else { throw DarkboxError.noGPU }
         var owner: CVMetalTexture?
-        CVMetalTextureCacheCreateTextureFromImage(nil, cache, buffer, nil, .bgra8Unorm,
-                                                  CVPixelBufferGetWidth(buffer), CVPixelBufferGetHeight(buffer), 0, &owner)
+        CVMetalTextureCacheCreateTextureFromImage(nil, cache, buffer, nil, format, CVPixelBufferGetWidthOfPlane(buffer, plane),
+                                                  CVPixelBufferGetHeightOfPlane(buffer, plane), plane, &owner)
         guard let owner, let texture = CVMetalTextureGetTexture(owner) else { throw DarkboxError.cannotRender }
         return (texture, owner)
     }

@@ -28,6 +28,8 @@ final class Camera: NSObject {
 
     @ObservationIgnored let session = AVCaptureSession()
     @ObservationIgnored private let output = AVCapturePhotoOutput()
+    /// The live picture for the app's own finder. It is only in the session while there is a focus ring, so that
+    /// shooting with autofocus costs nothing extra.
     @ObservationIgnored private let video = AVCaptureVideoDataOutput()
     @ObservationIgnored private var search: Task<Void, Never>?
     @ObservationIgnored private var lensMoved = Date.distantPast
@@ -76,7 +78,6 @@ final class Camera: NSObject {
         }
         session.addInput(input)
         session.addOutput(output)
-        addVideo()
         session.commitConfiguration()
         fieldOfView = Double(camera.activeFormat.videoFieldOfView)
         let size = CMVideoFormatDescriptionGetDimensions(camera.activeFormat.formatDescription)
@@ -85,22 +86,14 @@ final class Camera: NSObject {
         if let largest = sizes.max(by: { $0.width < $1.width }) { output.maxPhotoDimensions = largest }
         rotation = AVCaptureDevice.RotationCoordinator(device: camera, previewLayer: nil)
         device = camera
-        canFocusByHand = video.connection(with: .video) != nil && camera.isLockingFocusWithCustomLensPositionSupported
-            && camera.isFocusModeSupported(.autoFocus) && camera.isFocusPointOfInterestSupported
-        return true
-    }
-
-    /// The live picture for the app's own finder. It stays off until there is a focus ring.
-    private func addVideo() {
-        guard session.canAddOutput(video) else { return }
-        session.addOutput(video)
-        video.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
+        canFocusByHand = camera.isLockingFocusWithCustomLensPositionSupported && camera.isFocusModeSupported(.autoFocus)
+            && camera.isFocusPointOfInterestSupported
+        // The camera's own format and as large as the screen, which saves converting and copying every picture.
+        video.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_420YpCbCr8BiPlanarFullRange]
         video.automaticallyConfiguresOutputBufferDimensions = false
         video.deliversPreviewSizedOutputBuffers = true
         video.setSampleBufferDelegate(self, queue: .main)
-        guard let c = video.connection(with: .video) else { return }
-        if c.isVideoRotationAngleSupported(90) { c.videoRotationAngle = 90 }        // upright
-        c.isEnabled = false
+        return true
     }
 
     /// A phone call or a crash of the media services can stop the session. This brings it back.
@@ -185,7 +178,7 @@ final class Camera: NSObject {
             ring = nil
             sharp = nil
         }
-        video.connection(with: .video)?.isEnabled = hasFocusRing
+        deliverVideo(hasFocusRing)
         // This takes a picture from just before the shutter was pressed, when the lens may still have been elsewhere.
         output.isZeroShutterLagEnabled = output.isZeroShutterLagSupported && !hasFocusRing
         if let device, (try? device.lockForConfiguration()) != nil {
@@ -193,6 +186,16 @@ final class Camera: NSObject {
             device.unlockForConfiguration()
         }
         focus(at: Self.centre)
+    }
+
+    private func deliverVideo(_ isOn: Bool) {
+        let session = session, video = video
+        queue.async {
+            guard session.outputs.contains(video) != isOn, !isOn || session.canAddOutput(video) else { return }
+            session.beginConfiguration()
+            if isOn { session.addOutput(video) } else { session.removeOutput(video) }
+            session.commitConfiguration()
+        }
     }
 
     /// Lets autofocus find the sharp position for the middle of the finder, then puts the lens back.
@@ -257,9 +260,6 @@ final class Camera: NSObject {
     var defocus: Double? {
         if let ring, let sharp { ring - sharp } else { nil }
     }
-
-    /// The colours of the live picture.
-    var colorSpace: CGColorSpace? { CGColorSpace(name: device?.activeColorSpace == .P3_D65 ? CGColorSpace.displayP3 : CGColorSpace.sRGB) }
 
     #if DEBUG
     var readings: String {
