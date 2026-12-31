@@ -66,20 +66,22 @@ enum Appearance: String {
 private struct IconChoice: View {
     /// The raw values are the names in the asset catalog. With `Preview` added, they name small pictures of the icons.
     private enum Icon: String, CaseIterable {
-        case standard = "AppIcon", carton = "AppIconCarton", night = "AppIconNight", mono = "AppIconMono", cassette = "AppIconCassette"
+        case lens = "AppIcon", loupe = "AppIconLoupe", cassette = "AppIconCassette", carton = "AppIconCarton", night = "AppIconNight"
+        /// The one the app comes with, which iOS knows by no name.
+        static let main = lens
 
         var title: String {
             switch self {
-            case .standard: tr("暗盒图标")
+            case .lens: tr("镜头图标")
+            case .loupe: tr("放大镜图标")
+            case .cassette: tr("胶卷图标")
             case .carton: tr("纸盒图标")
-            case .night: tr("黑色纸盒图标")
-            case .mono: tr("白色纸盒图标")
-            case .cassette: tr("暗盒筒图标")
+            case .night: tr("安全灯图标")
             }
         }
     }
 
-    @State private var current = Icon(rawValue: UIApplication.shared.alternateIconName ?? "") ?? .standard
+    @State private var current = Icon(rawValue: UIApplication.shared.alternateIconName ?? "") ?? .main
 
     var body: some View {
         HStack(spacing: 10) {
@@ -103,7 +105,7 @@ private struct IconChoice: View {
     private func choose(_ icon: Icon) {
         Task {
             do {
-                try await UIApplication.shared.setAlternateIconName(icon == .standard ? nil : icon.rawValue)
+                try await UIApplication.shared.setAlternateIconName(icon == .main ? nil : icon.rawValue)
                 current = icon
             } catch {}      // iOS keeps the old one, and so does the ring
         }

@@ -507,6 +507,17 @@
         }
       }
     },
+    "安全灯图标" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Safelight icon"
+          }
+        }
+      }
+    },
     "宽体字" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1024,6 +1035,17 @@
         }
       }
     },
+    "放大镜图标" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loupe icon"
+          }
+        }
+      }
+    },
     "新卷" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1130,28 +1152,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Pause"
-          }
-        }
-      }
-    },
-    "暗盒图标" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Darkbox icon"
-          }
-        }
-      }
-    },
-    "暗盒筒图标" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cassette icon"
           }
         }
       }
@@ -1607,17 +1607,6 @@
         }
       }
     },
-    "白色纸盒图标" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "White carton icon"
-          }
-        }
-      }
-    },
     "相纸" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1735,6 +1724,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tint"
+          }
+        }
+      }
+    },
+    "胶卷图标" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Film icon"
           }
         }
       }
@@ -2069,6 +2069,17 @@
         }
       }
     },
+    "镜头图标" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lens icon"
+          }
+        }
+      }
+    },
     "风景" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2087,17 +2098,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Saturation"
-          }
-        }
-      }
-    },
-    "黑色纸盒图标" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Black carton icon"
           }
         }
       }
