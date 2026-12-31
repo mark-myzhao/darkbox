@@ -268,12 +268,13 @@ final class Renderer: @unchecked Sendable {
         commands.addCompletedHandler { _ in _ = (owner, owner2) }
     }
 
-    /// A texture that uses the buffer's own memory. The owner has to live as long as the GPU works with it.
+    /// A texture that uses the buffer's own memory. Plane 1, if there is one, holds the colours at half the size.
+    /// The owner has to live as long as the GPU works with it.
     private func texture(sharing buffer: CVPixelBuffer, _ format: MTLPixelFormat, plane: Int) throws -> (MTLTexture, owner: CVMetalTexture) {
         guard let cache = videoTextures else { throw DarkboxError.noGPU }
         var owner: CVMetalTexture?
-        CVMetalTextureCacheCreateTextureFromImage(nil, cache, buffer, nil, format, CVPixelBufferGetWidthOfPlane(buffer, plane),
-                                                  CVPixelBufferGetHeightOfPlane(buffer, plane), plane, &owner)
+        CVMetalTextureCacheCreateTextureFromImage(nil, cache, buffer, nil, format, CVPixelBufferGetWidth(buffer) / (plane + 1),
+                                                  CVPixelBufferGetHeight(buffer) / (plane + 1), plane, &owner)
         guard let owner, let texture = CVMetalTextureGetTexture(owner) else { throw DarkboxError.cannotRender }
         return (texture, owner)
     }
