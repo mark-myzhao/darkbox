@@ -49,25 +49,29 @@ struct RollsSheet: View {
         let on = r.id == room.roll?.id, colour = Sleeve.color(of: r)
         return HStack(spacing: 0) {
             Button { room.open(r); dismiss() } label: {
-                HStack(spacing: 12) {
-                    Board(color: colour).frame(width: 14)
-                    Text(r.title).font(.system(size: 16, weight: .bold)).lineLimit(1)
-                    switch r.kind {
-                    case .shot:
-                        Text(r.format.rawValue).font(.latin(11, heavy: true)).padding(.horizontal, 6).padding(.vertical, 2)
-                            .foregroundStyle(Color.card).background(Color.ink, in: RoundedRectangle(cornerRadius: 3))
-                    case .negative, .reversal:
-                        Text(tr("底片")).font(.system(size: 11, weight: .bold)).padding(.horizontal, 6).padding(.vertical, 2)
-                            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color.ink, lineWidth: 1))
-                    case .imported: EmptyView()
+                RowOrColumn(spacing: 12) {
+                    Text(r.title).scaledFont(16) { .system(size: $0, weight: .bold) }.lineLimit(2)
+                    HStack(spacing: 12) {
+                        switch r.kind {
+                        case .shot:
+                            Text(r.format.rawValue).scaledFont(11) { .latin($0, heavy: true) }.padding(.horizontal, 6).padding(.vertical, 2)
+                                .foregroundStyle(Color.card).background(Color.ink, in: RoundedRectangle(cornerRadius: 3))
+                        case .negative, .reversal:
+                            Text(tr("底片")).scaledFont(11) { .system(size: $0, weight: .bold) }.lineLimit(1).padding(.horizontal, 6).padding(.vertical, 2)
+                                .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color.ink, lineWidth: 1))
+                        case .imported: EmptyView()
+                        }
+                        Spacer()
+                        Text(state(r)).scaledFont(14) { .latin($0, heavy: !r.isDeveloped) }.lineLimit(1).foregroundStyle(r.isDeveloped ? Color.mute : Color.ink)
+                        if on { Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)).accessibilityHidden(true) }
                     }
-                    Spacer()
-                    Text(state(r)).font(.latin(14, heavy: !r.isDeveloped)).foregroundStyle(r.isDeveloped ? Color.mute : Color.ink)
-                    if on { Image(systemName: "checkmark").font(.system(size: 13, weight: .bold)) }
                 }
-                .frame(height: 54).contentShape(Rectangle())
+                .padding(.leading, 26).frame(minHeight: 54)
+                .background(alignment: .leading) { Board(color: colour).frame(width: 14) }
+                .contentShape(Rectangle())
             }
             .buttonStyle(.plain)
+            .accessibilityAddTraits(on ? .isSelected : [])
             Button { deleting = r } label: {
                 Image(systemName: "trash").font(.system(size: 15)).foregroundStyle(Color.mute)
                     .frame(width: 48, height: 54).contentShape(Rectangle())

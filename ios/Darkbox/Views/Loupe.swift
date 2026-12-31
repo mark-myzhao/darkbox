@@ -37,6 +37,8 @@ final class LoupeView: UIView {
         addSubview(UIImageView(image: Self.light))
         let cross = UIImage(systemName: "xmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold))
         closeKey.setImage(cross, for: .normal)
+        closeKey.accessibilityLabel = tr("收起放大镜")
+        strengthKey.accessibilityLabel = tr("放大倍数")
         closeKey.addAction(UIAction { [weak self] _ in self?.onClose() }, for: .touchUpInside)
         strengthKey.addAction(UIAction { [weak self] _ in self?.onNextStrength() }, for: .touchUpInside)
         addSubview(closeKey)
@@ -46,7 +48,6 @@ final class LoupeView: UIView {
         layer.shadowOpacity = 0.4
         layer.shadowRadius = 12
         layer.shadowOffset = CGSize(width: 0, height: 9)
-        accessibilityElementsHidden = true
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -67,7 +68,9 @@ final class LoupeView: UIView {
 
     /// Turns the ring to this strength. Its dot is on top halfway between the weakest and the strongest.
     func setStrength(_ times: Double) {
-        strengthKey.setTitle(times.formatted(.number.precision(.fractionLength(0...1)).locale(Locale(identifier: "en_US"))) + "×", for: .normal)
+        let title = times.formatted(.number.precision(.fractionLength(0...1)).locale(Locale(identifier: "en_US"))) + "×"
+        strengthKey.setTitle(title, for: .normal)
+        strengthKey.accessibilityValue = title
         ring.transform = CGAffineTransform(rotationAngle: (times - (Self.strengths.lowerBound + Self.strengths.upperBound) / 2) / Self.gearing)
     }
 

@@ -5,6 +5,8 @@ struct ExportPane: View {
     @Environment(Exporter.self) private var exporter
     @AppStorage("exportsVideo") private var isVideo = false
     @State private var more = false
+    @ScaledMetric private var percentWidth = 46.0
+    @ScaledMetric private var cancelWidth = 76.0
     private let sizes = [(4096, "4096"), (2880, "2880"), (2160, "2160"), (1440, "1440")]
 
     var body: some View {
@@ -12,7 +14,7 @@ struct ExportPane: View {
         VStack(spacing: 8) {
             Segments(options: [(false, tr("成片")), (true, tr("视频"))], selection: $isVideo).disabled(exporter.isRunning)
             if let result = exporter.result {
-                Text(result).font(.system(size: 13)).foregroundStyle(Color.mute).frame(maxWidth: .infinity, alignment: .leading)
+                Text(result).scaledFont(13) { .system(size: $0) }.foregroundStyle(Color.mute).frame(maxWidth: .infinity, alignment: .leading)
             }
             if isVideo {
                 LabeledRow(title: tr("时长")) { Segments(options: [(3.0, tr("3 秒")), (6.0, tr("6 秒"))], selection: $room.settings.video.duration) }
@@ -47,13 +49,13 @@ struct ExportPane: View {
                     }
                 }
                 .frame(height: 8)
-                Text("\(Int(progress * 100))%").font(.latin(15, heavy: true)).monospacedDigit().frame(width: 46)
-                Button { exporter.cancel() } label: { Text(tr("取消")).font(.system(size: 15, weight: .semibold)) }
-                    .buttonStyle(KeyStyle()).frame(width: 76)
+                Text("\(Int(progress * 100))%").scaledFont(15) { .latin($0, heavy: true) }.monospacedDigit().lineLimit(1).frame(width: percentWidth)
+                Button { exporter.cancel() } label: { Text(tr("取消")).scaledFont(15) { .system(size: $0, weight: .semibold) }.lineLimit(1) }
+                    .buttonStyle(KeyStyle()).frame(width: cancelWidth)
             }
-            .frame(height: 54)
+            .frame(minHeight: 54)
         } else {
-            HStack(spacing: 12) {
+            RowOrColumn(spacing: 12) {
                 Button(action: save) {
                     HStack(spacing: 10) {
                         Image(systemName: "arrow.down.to.line").font(.system(size: 17, weight: .semibold))
@@ -61,7 +63,7 @@ struct ExportPane: View {
                             Text(isVideo ? tr("保存视频") : tr("保存成片"))
                             if !isVideo, let j = room.finishedJob() {
                                 let (w, h) = j.outputSize(longEdge: room.settings.jpegLongEdge)
-                                Text(verbatim: "JPG \(w) × \(h)").font(.latin(11)).opacity(0.75)
+                                Text(verbatim: "JPG \(w) × \(h)").scaledFont(11) { .latin($0) }.opacity(0.75)
                             }
                         }
                     }

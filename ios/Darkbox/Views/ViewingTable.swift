@@ -39,7 +39,7 @@ struct ViewingTable: View {
 
     @ViewBuilder private func note(isEmpty: Bool) -> some View {
         if let text = room.problem ?? (isEmpty ? tr("还没有照片") : nil) {
-            Text(text).font(.system(size: 15, weight: .medium)).foregroundStyle(Color.filmBlack.opacity(0.7))
+            Text(text).scaledFont(15) { .system(size: $0, weight: .medium) }.foregroundStyle(Color.filmBlack.opacity(0.7))
                 .padding(.horizontal, 12).padding(.vertical, 7)
                 .background(LinearGradient.ivory, in: RoundedRectangle(cornerRadius: 7))
                 .allowsHitTesting(false)
@@ -77,7 +77,7 @@ private struct Lamp: View {
             BarKey(icon: isLit ? "lightbulb.fill" : "lightbulb", label: isLit ? tr("关灯") : tr("开灯"), isOn: isLit) { switchLamp(on: !isLit) }
             if isLit { LampSlider(level: level).padding(.horizontal, 8).transition(.opacity) }
             BarKey(icon: "magnifyingglass", label: tr("放大镜"), isOn: hasLoupe) { hasLoupe.toggle() }
-                .accessibilityHidden(true)      // it only enlarges what can be seen
+                .accessibilityAddTraits(hasLoupe ? .isSelected : [])
             if room.hasMovedSlides {
                 BarKey(icon: "square.grid.2x2", label: tr("摆回原位")) { isTidying = true }
                     .confirmationDialog(tr("把挪动过的照片都摆回原位？"), isPresented: $isTidying, titleVisibility: .visible) {
@@ -142,7 +142,7 @@ private struct BarKey: View {
                 .foregroundStyle(isOn ? Color.filmBlack : .cream)
                 .frame(width: Self.size.width, height: Self.size.height)
                 .background { if isOn { Capsule().fill(LinearGradient.ivory) } }
-                .padding(.vertical, 4).contentShape(Rectangle()).padding(.vertical, -4)      // as high as the bar
+                .tallerTouchArea(4)      // as high as the bar
         }
         .buttonStyle(ShutterStyle())
         .accessibilityLabel(label)

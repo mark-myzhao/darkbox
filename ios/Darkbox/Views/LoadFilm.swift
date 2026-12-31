@@ -55,7 +55,10 @@ struct LoadFilmSheet: View {
             HStack(spacing: 0) {
                 ForEach(FilmStock.Use.allCases, id: \.self) { use in
                     UnderlinedTab(title: use.title, isOn: film.use == use) {
-                        if let first = boxes.first(where: { $0.use == use }) { show(first) }
+                        if let first = boxes.first(where: { $0.use == use }) {
+                            show(first)
+                            AccessibilityNotification.Announcement(first.name).post()
+                        }
                     }
                 }
                 Spacer()
@@ -90,6 +93,7 @@ struct LoadFilmSheet: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .foregroundStyle(Color.ink)
         .background { SheetPaper() }
+        .dynamicTypeSize(.large)        // it is as full as a box
         .presentationDetents([.height(480)])
         .presentationCornerRadius(20)
         .sensoryFeedback(.selection, trigger: box)
@@ -147,6 +151,7 @@ struct LoadFilmSheet: View {
                     .zIndex(film.id == front ? 1 : 0)
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel(film.name)
+                    .accessibilityHidden(film.id != (box ?? firstBox))
                 }
             }
             .scrollTargetLayout()
@@ -168,6 +173,7 @@ struct LoadFilmSheet: View {
     }
 
     /// One tick per film, with a gap between kinds. The current one is long.
+    /// For VoiceOver they are one control, which changes the film like a slider.
     private var ticks: some View {
         HStack(alignment: .bottom, spacing: 16) {
             ForEach(FilmStock.Use.allCases, id: \.self) { use in
@@ -181,7 +187,16 @@ struct LoadFilmSheet: View {
         }
         .frame(height: 12, alignment: .bottom)
         .animation(.easeOut(duration: 0.15), value: box)
-        .accessibilityHidden(true)
+        .padding(.vertical, 16)     // easier to find by touch
+        .accessibilityElement()
+        .accessibilityLabel(tr("胶片"))
+        .accessibilityValue(film.name)
+        .accessibilityAdjustableAction { direction in
+            guard let i = boxes.firstIndex(where: { $0.id == film.box.id }) else { return }
+            let next = direction == .increment ? i + 1 : i - 1
+            if boxes.indices.contains(next) { show(boxes[next]) }
+        }
+        .padding(.vertical, -16)
     }
 }
 

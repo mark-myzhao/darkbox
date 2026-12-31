@@ -211,6 +211,19 @@ final class DarkroomTests: XCTestCase {
         try await wait { room.previews.stages.count == Timeline.stops.count }
     }
 
+    func testThePictureIsNoLongerComparedOnceItChanges() async throws {
+        let room = openDarkroom()
+        try await room.importPictures(incoming("photo"), as: .imported, onNewRollOf: FilmChoice(film: "kodak_portra_400"))
+        try await wait { room.image != nil }
+        room.isComparing = true
+        room.edit { $0.simulation?.exposure = 1 }
+        XCTAssertFalse(room.isComparing)
+        room.isComparing = true
+        room.play()
+        XCTAssertFalse(room.isComparing)
+        room.playback.stop()
+    }
+
     // MARK: The viewing table
 
     func testShotsLieOnTheViewingTableAsNegativesUntilTheyAreDeveloped() async throws {

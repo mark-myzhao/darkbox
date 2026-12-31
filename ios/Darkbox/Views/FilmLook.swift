@@ -15,7 +15,7 @@ struct FilmLook: View {
             // Reversal film needs no paper.
             let tray = openTray == .paper && !film.isNegative ? nil : openTray
             VStack(spacing: 8) {
-                HStack(spacing: 8) {
+                RowOrColumn(spacing: 8) {
                     if film.isNegative {
                         TrayKey(title: tr("相纸"), value: catalog.paper(sim.paper).short, isOpen: tray == .paper) {
                             openTray = tray == .paper ? nil : .paper
@@ -79,16 +79,16 @@ private struct TrayKey: View {
         let shape = RoundedRectangle(cornerRadius: 9)
         Button(action: action) {
             HStack(spacing: 8) {
-                Text(title).font(.system(size: 13, weight: .medium)).foregroundStyle(Color.mute)
-                Text(value).font(.latin(13, heavy: true)).monospacedDigit().lineLimit(1)
+                Text(title).scaledFont(13) { .system(size: $0, weight: .medium) }.foregroundStyle(Color.mute)
+                Text(value).scaledFont(13) { .latin($0, heavy: true) }.monospacedDigit().lineLimit(1)
                 Spacer(minLength: 0)
                 Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.mute)
                     .rotationEffect(.degrees(isOpen ? 180 : 0))
             }
             .padding(.horizontal, 12)
-            .frame(height: 40)
+            .frame(minHeight: 40)
             .background { if isOpen { Color.clear.sunken(shape) } else { shape.strokeBorder(Color.edge, lineWidth: 1) } }
-            .contentShape(Rectangle())
+            .tallerTouchArea(2)
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
@@ -111,7 +111,7 @@ struct FilmTile: View {
                 .frame(width: 112, height: 72).clipped()
                 HStack(spacing: 7) {
                     Rectangle().fill(Sleeve.color(film.id)).frame(width: 4)
-                    Text(film.short).font(.box(13)).lineLimit(1).minimumScaleFactor(0.8)
+                    Text(film.short).scaledFont(13) { .box($0) }.lineLimit(1).minimumScaleFactor(0.8)
                     Spacer(minLength: 0)
                 }
                 .frame(width: 112, height: 28)
@@ -119,6 +119,7 @@ struct FilmTile: View {
                 .background(Color.card)
             }
             .smallPrint(isOn: selected)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)       // a tile cannot grow
         }
         .buttonStyle(.plain)
         .accessibilityLabel(film.name + (film.isNegative ? "" : tr("，反转片")))

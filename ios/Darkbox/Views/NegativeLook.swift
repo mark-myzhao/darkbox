@@ -52,11 +52,12 @@ struct NegativeLook: View {
     }
 
     private var calibrate: some View {
-        HStack(spacing: 8) {
+        RowOrColumn(spacing: 8) {
             dropper(tr("片基"), .base, room.frame?.pickedBase)
             dropper(tr("中性灰"), .gray, room.frame?.pickedGray)
-            Button { room.editColour { $0.ownColour.toggle() } } label: { Text(tr("单独校色")).font(.system(size: 14, weight: .semibold)) }
+            Button { room.editColour { $0.ownColour.toggle() } } label: { Text(tr("单独校色")).scaledFont(14) { .system(size: $0, weight: .semibold) } }
                 .buttonStyle(KeyStyle(isOn: room.frame?.ownColour == true, height: 42))
+                .accessibilityAddTraits(room.frame?.ownColour == true ? .isSelected : [])
         }
     }
 
@@ -64,7 +65,7 @@ struct NegativeLook: View {
         Button { room.togglePick(p) } label: {
             HStack(spacing: 7) {
                 Image(systemName: "eyedropper").font(.system(size: 13, weight: .semibold))
-                Text(title).font(.system(size: 14, weight: .semibold))
+                Text(title).scaledFont(14) { .system(size: $0, weight: .semibold) }
                 if let c = colour {
                     Circle().fill(Color(red: c[0] / 255, green: c[1] / 255, blue: c[2] / 255))
                         .frame(width: 13)
@@ -73,6 +74,8 @@ struct NegativeLook: View {
             }
         }
         .buttonStyle(KeyStyle(isOn: room.pick == p, height: 42))
+        .accessibilityValue(colour == nil ? "" : tr("已取色"))
+        .accessibilityAddTraits(room.pick == p ? .isSelected : [])
     }
 }
 
@@ -117,9 +120,9 @@ struct AdjustmentTile: View {
                 }
                 .frame(width: 98, height: 66).clipped()
                 HStack(spacing: 4) {
-                    Text(kind.title).font(.system(size: 13, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
+                    Text(kind.title).scaledFont(13) { .system(size: $0, weight: .bold) }.lineLimit(1).minimumScaleFactor(0.55)
                     Spacer(minLength: 0)
-                    Text(badge).font(.latin(12, heavy: true)).fixedSize()
+                    Text(badge).scaledFont(12) { .latin($0, heavy: true) }.fixedSize()
                 }
                 .padding(.horizontal, 8)
                 .frame(width: 98, height: 30)
@@ -127,6 +130,7 @@ struct AdjustmentTile: View {
                 .background(Color.card)
             }
             .smallPrint(isOn: selected)
+            .dynamicTypeSize(...DynamicTypeSize.xxxLarge)       // a tile cannot grow
         }
         .buttonStyle(.plain)
         .accessibilityLabel(kind.title + (badge.isEmpty ? "" : "，" + badge))

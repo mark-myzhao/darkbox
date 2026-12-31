@@ -557,11 +557,10 @@ final class Darkroom {
     // MARK: The frame on the table
 
     func select(_ new: Frame?) {
-        playback.scrub(to: 1)
+        scrub(to: 1)
         pick = nil
         showsWholeScan = false
         problem = nil
-        isComparing = false
         playsWhenLoaded = false
         if frameID != new?.id { previews.clearTiles() }
         frameID = new?.id
@@ -600,7 +599,7 @@ final class Darkroom {
     /// Changes the current frame. Call `finishEdit` once the change is complete, such as when a slider is let go.
     func edit(_ change: (inout Frame) -> Void) {
         guard let i = frames.firstIndex(where: { $0.id == frameID }) else { return }
-        playback.scrub(to: 1)
+        scrub(to: 1)
         change(&frames[i])
     }
 
@@ -706,7 +705,7 @@ final class Darkroom {
     func setPick(_ new: Pick?) {
         pick = new
         showsWholeScan = new == .base       // the film base is outside the picture
-        playback.scrub(to: new == .base ? Timeline.negative : 1)
+        scrub(to: new == .base ? Timeline.negative : 1)
         problem = nil
     }
 
@@ -742,13 +741,20 @@ final class Darkroom {
             playsWhenLoaded = frame != nil
             return
         }
+        isComparing = false
         playback.play(from: settings.video.fromNegative ? Timeline.negative : 0, duration: settings.video.duration)
     }
 
     func enlarge() {
         guard image != nil, !isBusy else { return }
-        playback.scrub(to: 1)
+        scrub(to: 1)
         isEnlarged = true
+    }
+
+    /// Shows a moment of the development, and no longer the original.
+    func scrub(to time: Double) {
+        isComparing = false
+        playback.scrub(to: time)
     }
 
     func togglePlay() { playback.isPlaying ? playback.stop() : play() }

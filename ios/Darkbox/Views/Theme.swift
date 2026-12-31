@@ -81,6 +81,23 @@ extension Font {
     }
 }
 
+extension View {
+    /// Type that follows the text size chosen in iOS. What is printed on cameras, boxes and film does not.
+    func scaledFont(_ size: CGFloat, _ font: @escaping (CGFloat) -> Font) -> some View { modifier(ScaledFont(size: size, font: font)) }
+}
+
+private struct ScaledFont: ViewModifier {
+    @ScaledMetric private var size: CGFloat
+    private let font: (CGFloat) -> Font
+
+    init(size: CGFloat, font: @escaping (CGFloat) -> Font) {
+        _size = ScaledMetric(wrappedValue: size)
+        self.font = font
+    }
+
+    func body(content: Content) -> some View { content.font(font(size)) }
+}
+
 extension EnvironmentValues {
     @Entry var sleeve = Sleeve.yellow
     /// A phone as low as the iPhone SE, where the picture needs every point.

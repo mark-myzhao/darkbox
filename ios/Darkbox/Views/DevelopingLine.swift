@@ -47,11 +47,11 @@ private struct StageSlot: View {
             }
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 4).onChanged {
-                room.playback.scrub(to: Timeline.time(at: ($0.location.x - Self.padding - cell / 2) / travel))
+                room.scrub(to: Timeline.time(at: ($0.location.x - Self.padding - cell / 2) / travel))
             })
             .onTapGesture { point in
                 let i = Int((point.x - Self.padding) / (cell + Self.gap))
-                room.playback.scrub(to: Timeline.stops[min(count - 1, max(0, i))])
+                room.scrub(to: Timeline.stops[min(count - 1, max(0, i))])
             }
         }
         .frame(height: Self.height + 18)
@@ -60,7 +60,7 @@ private struct StageSlot: View {
         .accessibilityValue(Timeline.names[Timeline.stage(at: room.playback.time)])
         .accessibilityAdjustableAction { d in
             let i = Timeline.stage(at: room.playback.time) + (d == .increment ? 1 : -1)
-            if Timeline.stops.indices.contains(i) { room.playback.scrub(to: Timeline.stops[i]) }
+            if Timeline.stops.indices.contains(i) { room.scrub(to: Timeline.stops[i]) }
         }
     }
 

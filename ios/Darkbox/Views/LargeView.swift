@@ -54,7 +54,7 @@ struct LargeView: View {
 
     /// The picture develops for as long as it is held.
     private func hold(_ isHeld: Bool) {
-        if isHeld, room.image != nil { room.play() } else { room.playback.scrub(to: 1) }
+        if isHeld, room.image != nil { room.play() } else { room.scrub(to: 1) }
     }
 }
 

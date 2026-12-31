@@ -43,21 +43,43 @@ struct PanelView: View {
                 UnderlinedTab(title: title(t), isOn: room.tab == t, fillsWidth: true) { room.tab = t; room.setPick(nil) }
             }
         }
-        .frame(height: 50)
+        .frame(minHeight: 50)
         .overlay(alignment: .top) { Rectangle().fill(Color.edge).frame(height: 1) }
     }
 }
 
+/// A setting: its name, and what it is set with.
 struct LabeledRow<Content: View>: View {
     var title: String?
+    /// How wide the longest name of the rows that stand together is in English.
+    var englishWidth = 64.0
     @ViewBuilder var content: Content
+    @ScaledMetric private var textSize = 14.0
+
     var body: some View {
-        HStack(spacing: 12) {
+        RowOrColumn(spacing: 12) {
             if let title {
-                Text(title).font(.system(size: 14, weight: .medium)).foregroundStyle(Color.mute).lineLimit(1).fixedSize()
-                    .frame(width: Localization.shared.language == .chinese ? 44 : 64, alignment: .leading)
+                Text(title).font(.system(size: textSize, weight: .medium)).foregroundStyle(Color.mute).lineLimit(1).fixedSize()
+                    .frame(width: (Localization.shared.language == .chinese ? 44 : englishWidth) * textSize / 14, alignment: .leading)
+                    .accessibilityHidden(true)      // the name of the group below
             }
-            content
+            HStack(spacing: 12) { content }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(title ?? "")
         }
+    }
+}
+
+/// A row, or a column where the text is so large that it needs the whole width.
+struct RowOrColumn<Content: View>: View {
+    var spacing: Double
+    var alignment = VerticalAlignment.center
+    @ViewBuilder var content: Content
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
+        layout { content }
     }
 }

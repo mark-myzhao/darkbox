@@ -23,8 +23,8 @@ struct BorderPane: View {
                     }
                     LabeledRow(title: tr("片边字")) {
                         TextField(room.frame.map(room.label(of:)) ?? "", text: label)
-                            .font(.latin(15)).textInputAutocapitalization(.characters).autocorrectionDisabled().submitLabel(.done)
-                            .padding(.horizontal, 12).frame(height: 42)
+                            .scaledFont(15) { .latin($0) }.textInputAutocapitalization(.characters).autocorrectionDisabled().submitLabel(.done)
+                            .padding(.horizontal, 12).frame(minHeight: 42)
                             .sunken(RoundedRectangle(cornerRadius: 7))
                     }
                 }
@@ -44,12 +44,13 @@ struct Fold: View {
     var body: some View {
         Button { withAnimation(.snappy) { open.toggle() } } label: {
             HStack(spacing: 8) {
-                Text(tr("更多")).font(.system(size: 14, weight: .medium))
+                Text(tr("更多")).scaledFont(14) { .system(size: $0, weight: .medium) }
                 Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold)).rotationEffect(.degrees(open ? 180 : 0))
                 Rectangle().fill(Color.edge).frame(height: 1)
             }
-            .foregroundStyle(Color.mute).frame(height: 32).contentShape(Rectangle())
+            .foregroundStyle(Color.mute).frame(minHeight: 32).tallerTouchArea(6)
         }
         .buttonStyle(.plain)
+        .accessibilityValue(open ? tr("已展开") : tr("已收起"))
     }
 }
