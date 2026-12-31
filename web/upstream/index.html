@@ -2561,7 +2561,7 @@ $('crop').onclick=()=>{full=!full;ui();draw()};
 $('rot').onclick=()=>{f().rot=(f().rot+3)%4;thumb(cur);draw();previews();adjPv()};$('flip').onclick=()=>{f().flip=!f().flip;thumb(cur);draw();previews();adjPv()};
 $('reset').onclick=()=>{const x=f();Object.assign(x,{adj:zero(),base:null,gray:null,flip:false,rot:x.ref?0:x.rot0});if(x.sim)x.sim.ev=x.sim.raw?0:EV0;pick='';full=false;T=1;all()};
 $('rm').onclick=()=>{const x=f();if(!x)return;stop();if(x.ref)dropRef(x);E.free(x);F.splice(cur,1);frames()[cur].remove();{let n=-1;for(let i=cur;i<F.length&&n<0;i++)if(inRoll(F[i]))n=i;for(let i=cur-1;i>=0&&n<0;i--)if(inRoll(F[i]))n=i;cur=n}pick='';full=false;T=1;
-  {const r=roll();if(cur<0&&r&&r.kind==='shoot'){rolls.splice(rolls.indexOf(r),1);cr.digital=null;solve();openLast();return}}all()};
+  {const r=roll();if(cur<0&&r&&r.kind==='shoot'&&!loads){rolls.splice(rolls.indexOf(r),1);cr.digital=null;solve();openLast();return}}all()};
 // Matching a reference print: once aligned, the animation ends on the user's own image
 function attach(x,R,blob,A){if(x.ref)dropUrl(x),E.freeRef(x);else{x.rotN=x.rot;x.flipN=x.flip}x.ref={...R,blob,url:URL.createObjectURL(blob),pm:A.pm,rc:E.refCrop(R),on:true};x.rot=0;x.flip=false;x.warn2=A.score<.4?'成片和底片对不上':''}
 const dropUrl=x=>{try{URL.revokeObjectURL(x.ref.url)}catch(_){}};
@@ -2569,7 +2569,7 @@ async function setRef(x,blob){const R=await E.loadRef(blob);attach(x,R,blob,E.al
 function dropRef(x){if(!x.ref)return;dropUrl(x);E.freeRef(x);x.ref=null;x.rot=x.rotN;x.flip=x.flipN}
 const nameOf=b=>b.name.replace(/\.\w+$/,'');
 // mode: 'neg' always a negative; 'photo' always a digital photo; 'auto' looks for the orange mask, and treats the batch as photos if no negative is found
-async function addFiles(fs,mode){fs=fs.filter(b=>/^image\//.test(b.type)||/\.(jpe?g|png|tiff?|webp)$/i.test(b.name));if(!fs.length)return;if(mode==='photo')return addPhotos(fs);loads++;try{return await addNegs(fs,mode)}finally{loads--;rollMenu()}}
+async function addFiles(fs,mode){fs=fs.filter(b=>/^image\//.test(b.type)||/\.(jpe?g|png|tiff?|webp)$/i.test(b.name));if(!fs.length)return;if(mode==='pos')return addSlides(fs);{const r=roll();if(!newImp&&r&&r.imp&&r.state==='done')return addSlides(fs,r)}if(mode==='photo')return addPhotos(fs);loads++;try{return await addNegs(fs,mode)}finally{loads--;prune(roll());rollMenu()}}
 // Negatives (or auto-detection): counted in loads so a roll cannot be deleted while its frames are still arriving
 async function addNegs(fs,mode){stop();const L=[];let n=0;if(newImp){newImp=false;prune();const m=LM&&impFilm&&FM(impFilm);newRoll('neg',m?{name:m.label,label:m.label}:{})}body.dataset.state='work';
   for(const b of fs){msg('正在分析 '+(++n)+'/'+fs.length,'busy');try{L.push({b,im:await E.load(b)})}catch(_){msg('打不开 '+b.name,'warn');await new Promise(r=>setTimeout(r,1800))}}
@@ -2587,12 +2587,12 @@ const imode=()=>mode==='digital'?'photo':'neg';
 $('addb').onclick=$('pickb').onclick=()=>{newImp=false;$('file').click()};
 // Scanned reversal film: the frames join a roll that carries the chosen film's box, and are shown as they are
 let impFilm='';
-async function addSlides(fs,r){fs=fs.filter(q=>/^image\//.test(q.type)||/\.(jpe?g|png|tiff?|webp)$/i.test(q.name));if(!fs.length||!LM)return;stop();const ids=[];let n=0;
+async function addSlides(fs,r){if(!LM)return;stop();const ids=[];let n=0;
   if(!r){const m=FM(impFilm);prune();r=newRoll('shoot',{film:m.id,paper:null,fmt:fmtFor(m.id),cap:fmtFor(m.id)==='135'?36:12,name:m.label,imp:true})}loads++;
   for(const q of fs){msg('正在载入 '+(++n)+'/'+fs.length,'busy');try{const im=await E.loadPhoto(q),x={...im,blob:q,ref:null,name:nameOf(q),demo:false,rot:0,rot0:0,flip:false,adj:zero(),stock:'sim',roll:r.id,base:null,gray:null,sim:{film:r.film,paper:null,ev:0,raw:true}};
       await simLoad(x);ids.push(push(x))}catch(_){msg('打不开 '+q.name,'warn');await new Promise(z=>setTimeout(z,1800))}}
-  loads--;rollMenu();if(!ids.length){ui();draw();return}for(const i of ids)thumb(i);setTab('look');sel(ids[0]);T=START();play()}
-$('file').onchange=e=>{const fs=[...e.target.files];e.target.value='';const k=newImp,r=roll();if(k==='pos'){newImp=false;addSlides(fs)}else if(!k&&r&&r.imp&&r.state==='done')addSlides(fs,r);else addFiles(fs,k==='neg'?'neg':k?'photo':imode())};$('file').addEventListener('cancel',()=>{newImp=false});
+  loads--;rollMenu();if(!ids.length){if(nOf(r))openRoll(r);else{prune();openLast()}return}for(const i of ids)thumb(i);setTab('look');sel(ids[0]);T=START();play()}
+$('file').onchange=e=>{const fs=[...e.target.files];e.target.value='';const k=newImp;if(k==='pos')newImp=false;addFiles(fs,k==='pos'?'pos':k==='neg'?'neg':k?'photo':imode())};$('file').addEventListener('cancel',()=>{newImp=false});
 // When auto-detection is wrong, tapping the other half of the workspace switch moves this frame over
 $('retype').onclick=async()=>{const x=f();if(!x||!x.blob)return;stop();const i=cur;msg('正在重新载入','busy');
   try{if(x.sim){const im=await E.load(x.blob);E.free(x);Object.assign(x,im,{sim:null,stock:x.demo?'gold':rollFor('neg').stock,roll:rollFor('neg').id,_b:null,ref:null,base:null,gray:null,adj:zero()});solve()}

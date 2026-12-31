@@ -438,7 +438,9 @@ test('scanned slides keep their own colours, also after a relaunch', async t => 
   await relaunch(page);
   await page.waitForFunction(() => Darkbox.isReady(__app.F[0]));
   assert.ok(isOriginal(await colour()), `${await colour()}`);
-  assert.equal(await page.evaluate(() => __app.rolls[0].film), 'fujifilm_provia_100f');
+  await page.evaluate(bytes => __app.addFiles([new File([new Uint8Array(bytes)], 'second.jpg', { type: 'image/jpeg' })]), jpeg);
+  await page.waitForFunction(() => __app.F.length === 2 && Darkbox.isReady(__app.F[1]));
+  assert.deepEqual(await page.evaluate(() => __app.rolls.map(roll => [roll.film, __app.F.filter(frame => frame.roll === roll.id).length])), [['fujifilm_provia_100f', 2]]);
   assert.deepEqual(page.errors, []);
 });
 
