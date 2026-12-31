@@ -1,6 +1,6 @@
 # Darkbox for iPhone
 
-SwiftUI and Metal, iOS 17 or later, no third-party packages. Everything stays on the phone. The interface is in Chinese.
+SwiftUI and Metal, iOS 17 or later, no third-party packages. Everything stays on the phone. The interface is in Chinese and English.
 
 ## Install on your own iPhone
 
@@ -16,6 +16,7 @@ Apps signed with a free account stop opening after 7 days. Press ⌘R again to r
 - `Darkbox/Store`: the app's state. `Darkroom` holds rolls and frames, `Lab` does the slow file work, `Disk` knows where files are, `Exporter` saves to Photos.
 - `Darkbox/Camera`, `Darkbox/Views`: the camera and the interface.
 - `DarkboxTests`: compares the engine with pictures and numbers made by `engine.js`, and checks that rolls survive restarts and failures.
+- `Darkbox/Resources/Localizable.xcstrings`: the English texts. In the code every text is written in Chinese inside `tr(…)`, which gives it in the language chosen in the settings. `scripts/check-strings.js` finds texts that miss `tr` or their translation.
 - `scripts/make-fixtures.js`: makes the test pictures again. They are drawn by the script; no photographs are used.
 - `scripts/screenshots.sh`: one screenshot per screen from a simulator.
 
@@ -27,6 +28,6 @@ Press ⌘U in Xcode, or run `xcodebuild test -project ios/Darkbox.xcodeproj -sch
 
 ## Licence
 
-See [the main README](../README.md#licence). The licence texts ship in the app. Its About page shows the film data licence in full and names the font licence.
+See [the main README](../README.md#licence). The licence texts ship in the app. Its settings page shows the film data licence in full and names the font licence.
 
 The bundled ZCOOL QingKe HuangYou font only holds the two characters of the app's name.

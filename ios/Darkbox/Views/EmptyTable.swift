@@ -41,7 +41,7 @@ struct EmptyTable: View {
     }
 
     private func title(_ unfinished: Roll?) -> String {
-        guard let roll = unfinished else { return "装一卷" }
-        return roll.isFull ? "待冲扫" : "继续拍 \(roll.shots.count)/\(roll.format.capacity)"
+        guard let roll = unfinished else { return tr("装一卷") }
+        return roll.isFull ? tr("待冲扫") : tr("继续拍 \(roll.shots.count)/\(roll.format.capacity)")
     }
 }

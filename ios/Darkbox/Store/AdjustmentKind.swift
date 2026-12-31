@@ -7,12 +7,12 @@ enum AdjustmentKind: CaseIterable, Identifiable {
 
     var title: String {
         switch self {
-        case .exposure: "曝光"
-        case .contrast: "反差"
-        case .warmth: "冷暖"
-        case .tint: "绿品"
-        case .saturation: "饱和"
-        case .calibrate: "校色"
+        case .exposure: tr("曝光")
+        case .contrast: tr("反差")
+        case .warmth: tr("冷暖")
+        case .tint: tr("绿品")
+        case .saturation: tr("饱和")
+        case .calibrate: tr("校色")
         }
     }
 

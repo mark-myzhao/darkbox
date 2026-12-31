@@ -2,7 +2,7 @@ import Foundation
 
 /// The developing animation: six stages at uneven engine times, drawn as six evenly spaced stops.
 enum Timeline {
-    static let names = ["潜影", "显影", "漂定", "去色罩", "反转", "成片"]
+    static var names: [String] { [tr("潜影"), tr("显影"), tr("漂定"), tr("去色罩"), tr("反转"), tr("成片")] }
     static let stops: [Double] = [0, 0.3, 0.51, 0.61, 0.8, 1]
     /// Engine time at which the finished negative lies on the light table.
     static let negative = 0.51

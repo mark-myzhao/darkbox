@@ -17,6 +17,7 @@ struct ViewingTable: View {
                        insets: UIEdgeInsets(top: screen.safeAreaInsets.top + Band.height, left: 0,
                                             bottom: screen.safeAreaInsets.bottom + 64, right: 0),
                        actions: actions)
+                .id(Localization.shared.language)       // its labels are only made once
                 .background(LinearGradient.lamp)
                 .ignoresSafeArea()
         }
@@ -28,7 +29,7 @@ struct ViewingTable: View {
 
     private var actions: LightTable.Actions {
         .init(picture: { await room.slide(of: $0, isSharp: $1) },
-              describe: { "\(room.label(of: $0))，第 \(room.number(of: $0)) 张" + ($0.exposure == nil ? "" : "，还没冲扫") },
+              describe: { tr("\(room.label(of: $0))，第 \(room.number(of: $0)) 张") + ($0.exposure == nil ? "" : tr("，还没冲扫")) },
               open: { room.view($0) },
               move: { room.lay($0) },
               tapTable: { withAnimation(.easeInOut(duration: 0.22)) { isPure.toggle() } },
@@ -37,7 +38,7 @@ struct ViewingTable: View {
     }
 
     @ViewBuilder private func note(isEmpty: Bool) -> some View {
-        if let text = room.problem ?? (isEmpty ? "还没有照片" : nil) {
+        if let text = room.problem ?? (isEmpty ? tr("还没有照片") : nil) {
             Text(text).font(.system(size: 15, weight: .medium)).foregroundStyle(Color.filmBlack.opacity(0.7))
                 .padding(.horizontal, 12).padding(.vertical, 7)
                 .background(LinearGradient.ivory, in: RoundedRectangle(cornerRadius: 7))
@@ -73,17 +74,18 @@ private struct Lamp: View {
 
     private var bar: some View {
         HStack(spacing: 0) {
-            BarKey(icon: isLit ? "lightbulb.fill" : "lightbulb", label: isLit ? "关灯" : "开灯", isOn: isLit) { switchLamp(on: !isLit) }
+            BarKey(icon: isLit ? "lightbulb.fill" : "lightbulb", label: isLit ? tr("关灯") : tr("开灯"), isOn: isLit) { switchLamp(on: !isLit) }
             if isLit { LampSlider(level: level).padding(.horizontal, 8).transition(.opacity) }
-            BarKey(icon: "magnifyingglass", label: "放大镜", isOn: hasLoupe) { hasLoupe.toggle() }
+            BarKey(icon: "magnifyingglass", label: tr("放大镜"), isOn: hasLoupe) { hasLoupe.toggle() }
                 .accessibilityHidden(true)      // it only enlarges what can be seen
             if room.hasMovedSlides {
-                BarKey(icon: "square.grid.2x2", label: "摆回原位") { isTidying = true }
-                    .confirmationDialog("把挪动过的照片都摆回原位？", isPresented: $isTidying, titleVisibility: .visible) {
-                        Button("摆回原位") { room.tidyTable() }
+                BarKey(icon: "square.grid.2x2", label: tr("摆回原位")) { isTidying = true }
+                    .confirmationDialog(tr("把挪动过的照片都摆回原位？"), isPresented: $isTidying, titleVisibility: .visible) {
+                        Button(tr("摆回原位")) { room.tidyTable() }
+                        Button(tr("取消"), role: .cancel) {}
                     }
             }
-            BarKey(icon: "xmark", label: "离开观片台") { room.stopViewing() }
+            BarKey(icon: "xmark", label: tr("离开观片台")) { room.stopViewing() }
         }
         .padding(4)
         .background(Color.keyBlack, in: Capsule())
@@ -169,7 +171,7 @@ private struct LampSlider: View {
         }
         .frame(width: 92, height: BarKey.size.height)
         .accessibilityElement()
-        .accessibilityLabel("灯箱亮度")
+        .accessibilityLabel(tr("灯箱亮度"))
         .accessibilityValue("\(Int((level * 100).rounded()))%")
         .accessibilityAdjustableAction { level = min(range.upperBound, max(range.lowerBound, level + ($0 == .increment ? 0.1 : -0.1))) }
     }

@@ -19,7 +19,7 @@ struct CartonPrint {
         isTungsten = speed.hasSuffix("T")
         let isCinema = film.use == .cinema
         process = film.id.contains("kodachrome") ? "K-14" : !film.isNegative ? "E-6" : isCinema ? "ECN-2" : "C-41"
-        kind = !film.isNegative ? "彩色反转片" : isCinema ? "电影负片" : "彩色负片"
+        kind = !film.isNegative ? tr("彩色反转片") : isCinema ? tr("电影负片") : tr("彩色负片")
     }
 
     var din: Int { Int((10 * log10(Double(iso))).rounded()) + 1 }
@@ -73,7 +73,7 @@ struct Carton: View {
                 .frame(width: shape.depth.width, height: shape.front.height)
                 .transformEffect(CGAffineTransform(a: 1, b: -slope, c: 0, d: 1, tx: 0, ty: 0))
                 .offset(x: shape.front.width, y: shape.depth.height)
-                .accessibilityLabel("画幅 \(format.rawValue)，\(format.capacity) 张")
+                .accessibilityLabel(tr("画幅 \(format.rawValue)，\(format.capacity) 张"))
             face.frame(width: shape.front.width, height: shape.front.height).offset(y: shape.depth.height)
         }
         .frame(width: shape.size.width, height: shape.size.height, alignment: .topLeading)
@@ -130,7 +130,7 @@ struct Carton: View {
                 Text("ISO \(String(print.iso))/\(print.din)°").font(.latin(11, heavy: true)).kerning(0.4)
                 Spacer()
                 Image(systemName: print.isTungsten ? "lightbulb" : "sun.max").font(.system(size: 12, weight: .semibold))
-                    .accessibilityLabel(print.isTungsten ? "灯光型" : "日光型")
+                    .accessibilityLabel(print.isTungsten ? tr("灯光型") : tr("日光型"))
             }
             .padding(EdgeInsets(top: isSlim ? 9 : 11, leading: 14, bottom: isSlim ? 2 : 4, trailing: 12))
             name {
@@ -197,7 +197,7 @@ private struct PushLabel: View {
 
     var body: some View {
         HStack(spacing: 1) {
-            Text("增感").font(.system(size: 11, weight: .bold)).padding(.trailing, 4).accessibilityHidden(true)
+            Text(tr("增感")).font(.system(size: 11, weight: .bold)).padding(.trailing, 4).accessibilityHidden(true)
             ForEach(FilmStock.pushes.indices, id: \.self) { stops in
                 let on = stops == push
                 Button { push = stops } label: {
@@ -208,7 +208,7 @@ private struct PushLabel: View {
                         .padding(.vertical, 8).contentShape(Rectangle()).padding(.vertical, -8)      // easier to hit
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("增感 \(stops) 档")
+                .accessibilityLabel(tr("增感 \(stops) 档"))
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
@@ -252,9 +252,9 @@ struct FilmBox: View {
                 Text(film.label).font(.box(26, .extraBold)).lineLimit(1).minimumScaleFactor(0.6)
                 Spacer()
                 HStack {
-                    Text(film.isNegative ? "负片" : "反转片").font(.system(size: 13, weight: .semibold))
+                    Text(film.isNegative ? tr("负片") : tr("反转片")).font(.system(size: 13, weight: .semibold))
                     Spacer()
-                    Image(systemName: "lock").font(.system(size: 13, weight: .semibold)).accessibilityLabel("已锁定")
+                    Image(systemName: "lock").font(.system(size: 13, weight: .semibold)).accessibilityLabel(tr("已锁定"))
                 }
             }
             .padding(EdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 12))

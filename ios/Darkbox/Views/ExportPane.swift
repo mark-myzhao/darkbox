@@ -10,25 +10,25 @@ struct ExportPane: View {
     var body: some View {
         @Bindable var room = room
         VStack(spacing: 8) {
-            Segments(options: [(false, "成片"), (true, "视频")], selection: $isVideo).disabled(exporter.isRunning)
+            Segments(options: [(false, tr("成片")), (true, tr("视频"))], selection: $isVideo).disabled(exporter.isRunning)
             if let result = exporter.result {
                 Text(result).font(.system(size: 13)).foregroundStyle(Color.mute).frame(maxWidth: .infinity, alignment: .leading)
             }
             if isVideo {
-                LabeledRow(title: "时长") { Segments(options: [(3.0, "3 秒"), (6.0, "6 秒")], selection: $room.settings.video.duration) }
-                LabeledRow(title: "尺寸") { Segments(options: sizes, selection: $room.settings.video.longEdge) }
+                LabeledRow(title: tr("时长")) { Segments(options: [(3.0, tr("3 秒")), (6.0, tr("6 秒"))], selection: $room.settings.video.duration) }
+                LabeledRow(title: tr("尺寸")) { Segments(options: sizes, selection: $room.settings.video.longEdge) }
             } else {
-                LabeledRow(title: "尺寸") { Segments(options: sizes, selection: $room.settings.jpegLongEdge) }
+                LabeledRow(title: tr("尺寸")) { Segments(options: sizes, selection: $room.settings.jpegLongEdge) }
             }
             action
             if isVideo {
                 Fold(open: $more)
                 if more {
-                    LabeledRow(title: "反转") {
-                        Segments(options: [(false, "印相"), (true, "溶解")], selection: $room.settings.video.dissolve)
+                    LabeledRow(title: tr("反转")) {
+                        Segments(options: [(false, tr("印相")), (true, tr("溶解"))], selection: $room.settings.video.dissolve)
                     }
-                    LabeledRow(title: "开场") {
-                        Segments(options: [(false, "潜影"), (true, "负片")], selection: $room.settings.video.fromNegative)
+                    LabeledRow(title: tr("开场")) {
+                        Segments(options: [(false, tr("潜影")), (true, tr("负片"))], selection: $room.settings.video.fromNegative)
                     }
                 }
             }
@@ -48,7 +48,7 @@ struct ExportPane: View {
                 }
                 .frame(height: 8)
                 Text("\(Int(progress * 100))%").font(.latin(15, heavy: true)).monospacedDigit().frame(width: 46)
-                Button { exporter.cancel() } label: { Text("取消").font(.system(size: 15, weight: .semibold)) }
+                Button { exporter.cancel() } label: { Text(tr("取消")).font(.system(size: 15, weight: .semibold)) }
                     .buttonStyle(KeyStyle()).frame(width: 76)
             }
             .frame(height: 54)
@@ -58,7 +58,7 @@ struct ExportPane: View {
                     HStack(spacing: 10) {
                         Image(systemName: "arrow.down.to.line").font(.system(size: 17, weight: .semibold))
                         VStack(alignment: .leading, spacing: 1) {
-                            Text(isVideo ? "保存视频" : "保存成片")
+                            Text(isVideo ? tr("保存视频") : tr("保存成片"))
                             if !isVideo, let j = room.finishedJob() {
                                 let (w, h) = j.outputSize(longEdge: room.settings.jpegLongEdge)
                                 Text(verbatim: "JPG \(w) × \(h)").font(.latin(11)).opacity(0.75)
@@ -69,7 +69,7 @@ struct ExportPane: View {
                 .buttonStyle(PrimaryStyle())
                 .disabled(exporter.isRunning || room.image == nil)
                 if !isVideo, room.strip.count > 1 {
-                    Button("保存整卷 \(room.strip.count) 张") {
+                    Button(tr("保存整卷 \(room.strip.count) 张")) {
                         room.playback.stop()
                         exporter.saveRoll(room.strip, from: room)
                     }

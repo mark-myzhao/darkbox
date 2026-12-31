@@ -42,7 +42,7 @@ struct TableLayout: Equatable {
         let moved = Set(places.map(\.frame))
         for viewed in rolls {
             let origin = CGPoint(x: Self.gap, y: y)
-            groups.append(Group(roll: viewed.roll.id, name: viewed.roll.name, date: viewed.frames.last?.date, origin: origin))
+            groups.append(Group(roll: viewed.roll.id, name: viewed.roll.title, date: viewed.frames.last?.date, origin: origin))
             // The place of a moved picture stays empty.
             for (i, frame) in viewed.frames.enumerated() {
                 if moved.contains(frame.id) {

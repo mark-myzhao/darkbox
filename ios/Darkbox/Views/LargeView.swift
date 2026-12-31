@@ -16,10 +16,10 @@ struct LargeView: View {
                     .offset(drag)
                     .opacity(max(0.35, 1 - drag.height / 400))
                     .accessibilityElement()
-                    .accessibilityLabel(room.frame?.exposure == nil ? "成片大图" : "负片大图，还没冲扫")
+                    .accessibilityLabel(room.frame?.exposure == nil ? tr("成片大图") : tr("负片大图，还没冲扫"))
                     .accessibilityAddTraits(.isImage)
-                    .accessibilityAction(named: "下一张") { room.step(1) }
-                    .accessibilityAction(named: "上一张") { room.step(-1) }
+                    .accessibilityAction(named: tr("下一张")) { room.step(1) }
+                    .accessibilityAction(named: tr("上一张")) { room.step(-1) }
             }
         }
         .ignoresSafeArea()
@@ -37,9 +37,9 @@ struct LargeView: View {
     private var keys: some View {
         HStack(spacing: 10) {
             if room.isViewing, room.frame?.exposure == nil {
-                RoundKey(icon: "slider.horizontal.3", label: "调整这一张") { room.workOnViewedFrame() }
+                RoundKey(icon: "slider.horizontal.3", label: tr("调整这一张")) { room.workOnViewedFrame() }
             }
-            RoundKey(icon: "xmark", label: "返回", action: close)
+            RoundKey(icon: "xmark", label: tr("返回"), action: close)
         }
         .padding(EdgeInsets(top: 0, leading: 0, bottom: 10, trailing: 14))
     }

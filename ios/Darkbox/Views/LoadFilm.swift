@@ -33,19 +33,19 @@ struct LoadFilmSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("装卷").font(.system(size: 17, weight: .bold))
+                Text(tr("装卷")).font(.system(size: 17, weight: .bold))
                 Spacer()
                 Segments(options: FilmFormat.allCases.map { ($0, $0.rawValue) },
                          selection: Binding { format(of: film) } set: { wantedFormat = $0 },
                          unavailable: Set(FilmFormat.allCases).subtracting(film.formats))
                     .frame(width: 128)
-                    .accessibilityElement(children: .contain).accessibilityLabel("画幅")
+                    .accessibilityElement(children: .contain).accessibilityLabel(tr("画幅"))
                 Button { dismiss() } label: {
                     Image(systemName: "xmark").font(.system(size: 16, weight: .medium)).foregroundStyle(Color.mute)
                         .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("关闭")
+                .accessibilityLabel(tr("关闭"))
             }
             .padding(.leading, 20).padding(.trailing, 8)
             HStack(spacing: 0) {
@@ -60,13 +60,13 @@ struct LoadFilmSheet: View {
             shelf
             ticks.padding(.bottom, 22)
             HStack(spacing: 8) {
-                Button("导入") { isImportMenuOpen.toggle() }
+                Button(tr("导入")) { isImportMenuOpen.toggle() }
                     .buttonStyle(PrimaryStyle(isFilled: false, isOpen: isImportMenuOpen))
-                    .accessibilityValue(isImportMenuOpen ? "已展开" : "已收起")
+                    .accessibilityValue(isImportMenuOpen ? tr("已展开") : tr("已收起"))
                     .overlay(alignment: .bottom) {
                         if isImportMenuOpen { importMenu.padding(.bottom, PrimaryStyle.height + 8) }
                     }
-                Button("去拍") {
+                Button(tr("去拍")) {
                     room.loadCamera(film: film.id, format: format(of: film))
                     dismiss()
                 }
@@ -94,8 +94,8 @@ struct LoadFilmSheet: View {
     private var importMenu: some View {
         let shape = RoundedRectangle(cornerRadius: 9), choice = FilmChoice(film: film.id, format: format(of: film))
         return VStack(spacing: 0) {
-            importRow("照片", icon: "photo") { importPictures(.imported, choice) }
-            importRow("底片", icon: "film") { importPictures(film.isNegative ? .negative : .reversal, choice) }
+            importRow(tr("照片"), icon: "photo") { importPictures(.imported, choice) }
+            importRow(tr("底片"), icon: "film") { importPictures(film.isNegative ? .negative : .reversal, choice) }
         }
         .background(Color.card, in: shape)
         .overlay(shape.strokeBorder(Color.edge, lineWidth: 1))
@@ -180,10 +180,10 @@ struct LoadFilmSheet: View {
 private extension FilmStock.Use {
     var title: String {
         switch self {
-        case .everyday: "日常"
-        case .portrait: "人像"
-        case .landscape: "风景"
-        case .cinema: "电影"
+        case .everyday: tr("日常")
+        case .portrait: tr("人像")
+        case .landscape: tr("风景")
+        case .cinema: tr("电影")
         }
     }
 }

@@ -108,7 +108,7 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
         marks = layout.groups.map { group in
             let mark = UILabel()
             mark.attributedText = Self.heading(of: group)
-            mark.accessibilityLabel = [group.name, group.date?.formatted(date: .long, time: .omitted)].compactMap { $0 }.joined(separator: "，")
+            mark.accessibilityLabel = [group.name, group.date?.formatted(.dateTime.year().month(.wide).day().locale(Localization.shared.language.locale))].compactMap { $0 }.joined(separator: "，")
             mark.accessibilityTraits = .header
             mark.frame = CGRect(x: group.origin.x, y: group.origin.y + 12, width: TableLayout.width - 2 * group.origin.x, height: 32)
             table.addSubview(mark)

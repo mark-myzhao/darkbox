@@ -6,10 +6,10 @@ enum DarkboxError: LocalizedError {
     case unreadableImage, noGPU, cannotRender, cannotWriteVideo, noPhotosAccess
     var errorDescription: String? {
         switch self {
-        case .unreadableImage: "这张图片打不开"
-        case .noGPU, .cannotRender: "画面没有渲染出来"
-        case .cannotWriteVideo: "视频没有写成"
-        case .noPhotosAccess: "没有相册权限，请到 设置 > 暗盒 里打开"
+        case .unreadableImage: tr("这张图片打不开")
+        case .noGPU, .cannotRender: tr("画面没有渲染出来")
+        case .cannotWriteVideo: tr("视频没有写成")
+        case .noPhotosAccess: tr("没有相册权限，请到 设置 > 暗盒 里打开")
         }
     }
 }

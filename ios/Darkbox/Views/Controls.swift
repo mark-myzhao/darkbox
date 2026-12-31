@@ -112,7 +112,7 @@ struct UnderlinedTab: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title).font(.system(size: 16, weight: isOn ? .bold : .medium))
+            Text(title).font(.system(size: 16, weight: isOn ? .bold : .medium)).lineLimit(1).minimumScaleFactor(0.8)
                 .foregroundStyle(isOn ? Color.ink : Color.mute)
                 .padding(.vertical, 12)
                 .overlay(alignment: .bottom) { Capsule().frame(height: 2).scaleEffect(x: isOn ? 1 : 0).padding(.bottom, 6) }
