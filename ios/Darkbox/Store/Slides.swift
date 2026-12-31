@@ -20,12 +20,14 @@ actor Slides {
     }
 
     /// Nil if the picture cannot be opened, or if nobody waits for it any more.
-    func picture(of frame: Frame, label: String, number: Int) -> CGImage? {
+    /// A sharp one is large enough for the loupe, and is not kept.
+    func picture(of frame: Frame, label: String, number: Int, isSharp: Bool) -> CGImage? {
         let key = frame.id as NSUUID
-        if let entry = drawn.object(forKey: key), entry.frame == frame, entry.number == number { return entry.picture }
+        if !isSharp, let entry = drawn.object(forKey: key), entry.frame == frame, entry.number == number { return entry.picture }
         guard !Task.isCancelled, let renderer,
-              let picture = try? Lab.slide(frame, label: label, number: number, disk: disk, renderer: renderer) else { return nil }
-        drawn.setObject(Entry(frame, number: number, picture), forKey: key)
+              let picture = try? Lab.slide(frame, label: label, number: number, longEdge: isSharp ? 1800 : 560, disk: disk,
+                                           renderer: renderer) else { return nil }
+        if !isSharp { drawn.setObject(Entry(frame, number: number, picture), forKey: key) }
         return picture
     }
 }

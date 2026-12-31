@@ -92,6 +92,7 @@ struct ShootView: View {
                     // Enlarged so that the finder shows exactly what the picture keeps.
                     let scale = camera.scale(focalLength: roll.lens, format: roll.format)
                     CameraPreview(session: camera.session, magnification: 1 / (scale ?? 1)) { camera.focus(at: $0) }
+                        .overlay { compensationLight(roll.compensation ?? 0) }
                         .opacity(roll.isFull ? 0.25 : 1)
                     Circle().strokeBorder(.white.opacity(0.6), lineWidth: 1.5).frame(width: 22).allowsHitTesting(false)
                     if scale != nil { lensKey(roll) }
@@ -119,6 +120,16 @@ struct ShootView: View {
         .frame(maxWidth: .infinity)
     }
 
+    /// Makes the finder as much brighter or darker as the picture will be. On screen, twice the light is not twice the value.
+    @ViewBuilder private func compensationLight(_ stops: Double) -> some View {
+        let factor = pow(2, stops / 2.2)
+        if stops > 0 {
+            Color.white.opacity(factor - 1).blendMode(.overlay).allowsHitTesting(false)     // white in this mode doubles
+        } else if stops < 0 {
+            Color.black.opacity(1 - factor).allowsHitTesting(false)
+        }
+    }
+
     /// Shows the focal length. A tap changes the lens.
     private func lensKey(_ roll: Roll) -> some View {
         Button { room.setLens(Lens.next(after: roll.lens)) } label: {
@@ -135,10 +146,10 @@ struct ShootView: View {
     }
 
     private func bottom(_ roll: Roll) -> some View {
-        HStack {
-            LastShot(frame: roll.shots.last.flatMap { room.exposedFrame($0, on: roll) }) { room.startViewing() }
-                .disabled(room.isBusy || camera.isTaking)
-            Spacer()
+        HStack(spacing: 8) {
+            ExposureWheel(stops: Binding { roll.compensation ?? 0 } set: { room.setCompensation($0) })
+                .disabled(room.isBusy || roll.isFull)
+                .frame(maxWidth: .infinity, alignment: .leading)
             Button(action: shoot) {
                 ZStack {
                     Circle().fill(AngularGradient(colors: [0xF6F3EA, 0xA9A69B, 0xF1EEE4, 0x8D8A80, 0xF6F3EA].map { Color(hex: $0) },
@@ -153,23 +164,30 @@ struct ShootView: View {
             .buttonStyle(ShutterStyle())
             .disabled(camera.state != .running || camera.isTaking || roll.isFull || room.isBusy)
             .accessibilityLabel("快门")
-            Spacer()
-            Button { roll.isFull ? develop() : (confirming = true) } label: {
-                Text("冲扫").font(.system(size: 16, weight: .bold)).foregroundStyle(roll.isFull ? Color.filmBlack : .cream)
-                    .frame(width: 74, height: 44)
-                    .background {
-                        if roll.isFull {
-                            Board(color: sleeve)
-                        } else {
-                            LinearGradient(colors: [Color(hex: 0x3A3935), Color(hex: 0x2A2926)], startPoint: .top, endPoint: .bottom)
-                        }
-                    }
-                    .machined(RoundedRectangle(cornerRadius: 7))
+            HStack(spacing: 6) {
+                LastShot(frame: roll.shots.last.flatMap { room.exposedFrame($0, on: roll) }) { room.startViewing() }
+                    .disabled(room.isBusy || camera.isTaking)
+                developKey(roll)
             }
-            .buttonStyle(ShutterStyle())
-            .disabled(roll.shots.isEmpty || room.isBusy || camera.isTaking)
+            .frame(maxWidth: .infinity, alignment: .trailing)
         }
-        .padding(.horizontal, 4)
+    }
+
+    private func developKey(_ roll: Roll) -> some View {
+        Button { roll.isFull ? develop() : (confirming = true) } label: {
+            Text("冲扫").font(.system(size: 16, weight: .bold)).foregroundStyle(roll.isFull ? Color.filmBlack : .cream)
+                .frame(width: 66, height: 44)
+                .background {
+                    if roll.isFull {
+                        Board(color: sleeve)
+                    } else {
+                        LinearGradient(colors: [Color(hex: 0x3A3935), Color(hex: 0x2A2926)], startPoint: .top, endPoint: .bottom)
+                    }
+                }
+                .machined(RoundedRectangle(cornerRadius: 7))
+        }
+        .buttonStyle(ShutterStyle())
+        .disabled(roll.shots.isEmpty || room.isBusy || camera.isTaking)
     }
 
     private func shoot() {
@@ -182,7 +200,7 @@ struct ShootView: View {
                 room.problem = "这一张没拍成，再按一次快门"
                 return
             }
-            withAnimation { room.addShot(data, to: roll.id, scale: scale) }
+            withAnimation { room.addShot(data, to: roll.id, scale: scale, compensation: roll.compensation) }
         }
         Task { try? await Task.sleep(for: .milliseconds(110)); withAnimation(.easeOut(duration: 0.12)) { blink = false } }
     }
@@ -196,11 +214,11 @@ struct ShootView: View {
     }
 
     private func load(_ items: [PhotosPickerItem]) {
-        guard !items.isEmpty, let id = room.roll?.id else { return }
+        guard !items.isEmpty, let roll = room.roll else { return }
         picks = []
         Task {
             for item in items {
-                if let data = try? await item.loadTransferable(type: Data.self) { room.addShot(data, to: id) }
+                if let data = try? await item.loadTransferable(type: Data.self) { room.addShot(data, to: roll.id, compensation: roll.compensation) }
             }
         }
     }
@@ -211,6 +229,77 @@ struct ShutterStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.scaleEffect(configuration.isPressed ? 0.94 : 1).opacity(enabled ? 1 : 0.45)
             .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
+    }
+}
+
+/// A knurled wheel for exposure compensation, with a window that shows its setting. A tap on the window sets it back.
+private struct ExposureWheel: View {
+    @Binding var stops: Double
+    /// How far the wheel is turned, in points.
+    @State private var turn = 0.0
+    @State private var start = 0.0
+    @GestureState private var isDragging = false
+    private static let settings = [-1, -0.7, -0.3, 0, 0.3, 0.7, 1]
+    private static let spacing = 16.0
+
+    var body: some View {
+        HStack(spacing: 6) {
+            Button { stops = 0 } label: {
+                Text(text).font(.latin(13, heavy: true)).monospacedDigit().foregroundStyle(Color.filmBlack)
+                    .frame(width: 46, height: 30)
+                    .background(LinearGradient.ivory.shadow(.inner(color: .black.opacity(0.35), radius: 2, y: 2)))
+                    .machined(RoundedRectangle(cornerRadius: 6))
+                    .padding(.vertical, 7).contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            Ridges(turn: turn).frame(height: 30).frame(maxWidth: 74)
+                .machined(RoundedRectangle(cornerRadius: 4))
+                .padding(.vertical, 7).contentShape(Rectangle())
+                .gesture(DragGesture(minimumDistance: 2)
+                    .onChanged { drag in
+                        let most = Self.turn(for: 1)
+                        turn = min(most, max(-most, start + drag.translation.width))
+                        let new = Self.settings[Int((turn / Self.spacing).rounded()) + 3]
+                        if new != stops { stops = new }
+                    }
+                    .updating($isDragging) { _, dragging, _ in dragging = true })
+        }
+        .onChange(of: stops, initial: true) { if !isDragging { settle() } }
+        .onChange(of: isDragging) { if !isDragging { settle() } }       // also when the system cancels the drag
+        .sensoryFeedback(.selection, trigger: stops)
+        .accessibilityElement(children: .ignore)
+        .accessibilityLabel("曝光补偿")
+        .accessibilityValue(text)
+        .accessibilityAdjustableAction { direction in
+            let next = Self.index(of: stops) + (direction == .increment ? 1 : -1)
+            if Self.settings.indices.contains(next) { stops = Self.settings[next] }
+        }
+    }
+
+    private func settle() {
+        start = Self.turn(for: stops)
+        withAnimation(.snappy(duration: 0.15)) { turn = start }
+    }
+
+    private var text: String { stops == 0 ? "±0" : (stops > 0 ? "+" : "−") + abs(stops).formatted(.number.locale(Locale(identifier: "en_US"))) }
+
+    private static func index(of stops: Double) -> Int { settings.firstIndex(of: stops) ?? 3 }
+    private static func turn(for stops: Double) -> Double { Double(index(of: stops) - 3) * spacing }
+}
+
+private struct Ridges: View, Animatable {
+    var turn: Double
+    var animatableData: Double { get { turn } set { turn = newValue } }
+
+    var body: some View {
+        Canvas { c, s in
+            c.fill(Path(CGRect(origin: .zero, size: s)), with: .color(Color(hex: 0x242422)))
+            let shift = turn.truncatingRemainder(dividingBy: 6)
+            for x in stride(from: -6.0, to: s.width + 6, by: 6) {
+                c.fill(Path(CGRect(x: x + shift, y: 0, width: 3, height: s.height)), with: .color(Color(hex: 0x4A4A46)))
+            }
+        }
+        .overlay(LinearGradient(colors: [.black.opacity(0.6), .white.opacity(0.12), .black.opacity(0.6)], startPoint: .leading, endPoint: .trailing))
     }
 }
 
@@ -226,14 +315,14 @@ private struct LastShot: View {
             ZStack {
                 LinearGradient.lamp
                 if let negative {
-                    Image(decorative: negative, scale: 3).resizable().scaledToFit().padding(4)
+                    Image(decorative: negative, scale: 3).resizable().scaledToFit().padding(3)
                         .id(frame?.id)
                         .transition(.asymmetric(insertion: .move(edge: .trailing), removal: .move(edge: .leading)))
                 } else if frame == nil {
                     Image(systemName: "square.grid.2x2").font(.system(size: 18, weight: .medium)).foregroundStyle(Color.filmBlack.opacity(0.6))
                 }
             }
-            .frame(width: 74, height: 56)
+            .frame(width: 46, height: 44)
             .animation(.easeInOut(duration: 0.35), value: negative == nil ? nil : frame?.id)
             .machined(RoundedRectangle(cornerRadius: 6))
         }

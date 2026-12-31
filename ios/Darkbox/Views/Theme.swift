@@ -26,6 +26,7 @@ extension Color {
     static let board = Color(hex: 0xF3EEE1)                // unprinted cardboard
     static let warn = Color(hex: 0xD92B0F)
     static let filmBlack = Color(hex: 0x0E0E0E)            // stays black: film, camera, print on coloured boxes
+    static let keyBlack = Color(hex: 0x23211D)
     static let cream = Color(hex: 0xF4F1E6)
 }
 

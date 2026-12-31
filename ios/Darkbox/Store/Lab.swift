@@ -3,20 +3,16 @@ import Foundation
 
 /// The slow work on picture files. Nothing here touches the app's state, so all of it can run in the background.
 enum Lab {
-    /// Stores a picture that was brought in. With `detectNegative` it is also analysed, and the result is returned
-    /// when it looks like a negative; otherwise the picture is a digital photo and the result is nil.
-    static func takeIn(_ data: Data, id: UUID, file: String, detectNegative: Bool, disk: Disk) throws -> NegativeMath.Analysis? {
+    /// Stores a picture that was brought in. A negative is also analysed. For a digital photo the result is nil.
+    static func takeIn(_ data: Data, id: UUID, file: String, isNegative: Bool, disk: Disk) throws -> NegativeMath.Analysis? {
         let url = disk.frame(file)
         do {
             try data.write(to: url, options: .atomic)
-            guard detectNegative else {
+            guard isNegative else {
                 _ = try ImageLoading.image(at: url, longEdge: 64, rawValues: false)     // fails if it is not a picture
                 return nil
             }
-            let analysis = try analyse(file, id: id, disk: disk)
-            if analysis.negativeScore > 0 { return analysis }
-            try? FileManager.default.removeItem(at: disk.stat(id))
-            return nil
+            return try analyse(file, id: id, disk: disk)
         } catch {
             try? FileManager.default.removeItem(at: url)
             throw error
@@ -75,14 +71,15 @@ enum Lab {
     }
 
     /// The picture as a piece of film: with its edges, whatever border is chosen for saving.
-    static func slide(_ frame: Frame, label: String, number: Int, disk: Disk, renderer: Renderer) throws -> CGImage {
+    static func slide(_ frame: Frame, label: String, number: Int, longEdge: Int, disk: Disk,
+                      renderer: Renderer) throws -> CGImage {
         try autoreleasepool {
-            let image = try image(of: frame, longEdge: 640, disk: disk)
+            let image = try image(of: frame, longEdge: longEdge, disk: disk)
             let aspect = Geometry.cropAspect(crop: frame.crop, width: image.width, height: image.height), settings = BorderSettings()
             let border = try FilmBorder.make(FilmBorder.strip(for: settings, aspect: aspect), aspect: aspect, label: label.uppercased(),
                                              number: number, face: settings.face, width: settings.width, renderer: renderer)
             let job = RenderJob(frame: frame, image: try renderer.texture(from: image), border: border, time: frame.finalTime)
-            return try renderer.thumbnail(job, longEdge: 560)
+            return try renderer.thumbnail(job, longEdge: longEdge)
         }
     }
 }

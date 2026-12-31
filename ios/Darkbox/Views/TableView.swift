@@ -33,19 +33,19 @@ struct TableView: View {
                 .contentShape(Rectangle())
                 .gesture(DragGesture(minimumDistance: 0).updating($holdsCompare) { _, holds, _ in holds = true })
                 .onChange(of: holdsCompare) { room.isComparing = holdsCompare }
-                .accessibilityLabel(room.workspace == .negative ? "按住看负片" : "按住看原片")
+                .accessibilityLabel(room.hasNegatives ? "按住看负片" : "按住看原片")
                 .accessibilityAddTraits(.isButton)
                 .accessibilityAction { room.isComparing.toggle() }
             Menu {
                 Button("镜像", systemImage: "arrow.left.and.right") { room.flip() }
-                if room.workspace == .negative {
+                if room.hasNegatives {
                     Button(room.showsWholeScan ? "只看画面" : "显示整张翻拍", systemImage: "viewfinder") {
                         room.showsWholeScan.toggle()
                     }
                 }
                 Button("全部复原", systemImage: "arrow.counterclockwise") { room.reset() }
                 if !room.isLocked {
-                    Button(room.workspace == .negative ? "移到数码" : "移到负片", systemImage: "arrow.left.arrow.right") {
+                    Button(room.hasNegatives ? "当作照片" : "当作负片", systemImage: "arrow.left.arrow.right") {
                         Task { await room.switchKind() }
                     }
                 }

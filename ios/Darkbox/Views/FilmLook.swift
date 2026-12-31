@@ -29,9 +29,9 @@ struct FilmLook: View {
                 switch tray {
                 case .paper:
                     PaperSheets(selection: sim.paper) { room.setPaper($0) }
-                        .padding(EdgeInsets(top: 10, leading: 10, bottom: 11, trailing: 10)).sunken(RoundedRectangle(cornerRadius: 9)).padding(.horizontal, 16)
+                        .padding(10).sunken(RoundedRectangle(cornerRadius: 9)).padding(.horizontal, 16)
                 case .exposure:
-                    ScaleSlider(title: "曝光", isBare: true, value: exposure, range: -2...1.5, step: 0.1,
+                    ScaleSlider(title: "曝光", isBare: true, value: exposure, range: Simulation.exposures, step: 0.1,
                                 neutral: Simulation.defaultExposure, format: exposureText) { room.finishEdit() }
                         .padding(16).sunken(RoundedRectangle(cornerRadius: 9)).padding(.horizontal, 16)
                 case nil:

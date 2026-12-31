@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// All rolls on this side, and the ways to start a new one.
+/// All rolls, and the way to a new one.
 struct RollsSheet: View {
     @Environment(Darkroom.self) private var room
     @Environment(Exporter.self) private var exporter
@@ -12,7 +12,7 @@ struct RollsSheet: View {
         ScrollView {
             VStack(spacing: 10) {
                 newRoll.padding(.bottom, 8)
-                ForEach(room.rollsHere.reversed()) { row($0) }
+                ForEach(room.rolls.reversed()) { row($0) }
             }
             .padding(16).padding(.top, 14)
         }
@@ -35,15 +35,7 @@ struct RollsSheet: View {
     }
 
     private var newRoll: some View {
-        let isNegative = room.workspace == .negative
-        return Button {
-            if isNegative {
-                room.newNegativeRoll()
-                dismiss()
-            } else {
-                open(.loadFilm)
-            }
-        } label: {
+        Button { open(.loadFilm) } label: {
             HStack(spacing: 8) {
                 Image(systemName: "plus").font(.system(size: 15, weight: .bold))
                 Text("新卷")
@@ -59,9 +51,14 @@ struct RollsSheet: View {
                 HStack(spacing: 12) {
                     Board(color: colour).frame(width: 14)
                     Text(r.name).font(.system(size: 16, weight: .bold)).lineLimit(1)
-                    if r.kind == .shot {
+                    switch r.kind {
+                    case .shot:
                         Text(r.format.rawValue).font(.latin(11, heavy: true)).padding(.horizontal, 6).padding(.vertical, 2)
                             .foregroundStyle(Color.card).background(Color.ink, in: RoundedRectangle(cornerRadius: 3))
+                    case .negative:
+                        Text("负片").font(.system(size: 11, weight: .bold)).padding(.horizontal, 6).padding(.vertical, 2)
+                            .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color.ink, lineWidth: 1))
+                    case .imported: EmptyView()
                     }
                     Spacer()
                     Text(state(r)).font(.latin(14, heavy: !r.isDeveloped)).foregroundStyle(r.isDeveloped ? Color.mute : Color.ink)

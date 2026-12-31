@@ -41,7 +41,7 @@ struct FilmStock: Codable, Identifiable {
 struct PrintPaper: Codable, Identifiable {
     var id, name: String
     /// Print film for the cinema, not paper.
-    var isFilm: Bool { ["kodak_2383", "kodak_2393"].contains(id) }
+    var isFilm: Bool { id.hasPrefix("kodak_23") }
     var maker: String { id.hasPrefix("fujifilm") ? "Fujifilm" : "Kodak" }
     var short: String {
         ["kodak_portra_endura": "Portra", "kodak_supra_endura": "Supra", "kodak_ultra_endura": "Ultra",
@@ -84,6 +84,7 @@ struct Adjustments: Codable, Equatable {
 
 struct Simulation: Codable, Equatable {
     static let defaultExposure = 0.5
+    static let exposures = -2.0...1.5
     var film: String
     var paper: String
     var exposure = defaultExposure
@@ -112,13 +113,21 @@ struct Roll: Codable, Identifiable, Equatable {
     /// How much of the camera's picture belongs to each shot, by file name. Shots that are not listed use all of it.
     var shotScales: [String: Double]?
     var focalLength: Int?
+    /// Exposure compensation, in stops: what the camera is set to, and what each shot was taken with, by file name.
+    var compensation: Double?
+    var shotCompensations: [String: Double]?
     var isDeveloped = true
     var lastFrame: UUID?
 
-    var workspace: Workspace { kind == .negative ? .negative : .digital }
     /// What the finder shows, in millimetres on 135 film.
     var lens: Int { focalLength ?? Lens.standard }
     func exposure(of shot: String) -> Frame.Exposure { .init(format: format, scale: shotScales?[shot] ?? 1) }
+    /// How a shot will look: the film and paper of the roll, and its own exposure.
+    func simulation(of shot: String) -> Simulation? {
+        guard let film, let paper else { return nil }
+        let exposure = Simulation.defaultExposure + (shotCompensations?[shot] ?? 0)
+        return Simulation(film: film, paper: paper, exposure: min(Simulation.exposures.upperBound, max(Simulation.exposures.lowerBound, exposure)))
+    }
     var isFull: Bool { shots.count >= format.capacity }
     /// Loaded, but nothing was ever shot on it.
     var isUnused: Bool { kind == .shot && !isDeveloped && shots.isEmpty }
@@ -142,9 +151,6 @@ extension ShotName {
         self.init(roll: roll, format: format, id: id)
     }
 }
-
-/// Shooting and film simulation come first; converting negatives is the second side.
-enum Workspace: String, Codable, CaseIterable { case digital, negative }
 
 struct Frame: Codable, Identifiable, Equatable {
     static let importedSuffix = ".img"
@@ -174,6 +180,7 @@ struct Frame: Codable, Identifiable, Equatable {
     var solution: NegativeMath.Solution?       // nil until the roll was solved
 
     var crop: [Double] { simulation == nil ? analysis?.crop ?? [0, 0, 1, 1] : [0, 0, 1, 1] }
+    var day: Date { Calendar.current.startOfDay(for: date ?? .distantPast) }
     /// Engine time at which this picture is as far as it can get. Undeveloped film shows its negative.
     var finalTime: Double { exposure == nil ? 1 : Timeline.negative }
     var isReversal: Bool { simulation.map { !FilmCatalog.shared.film($0.film).isNegative } ?? false }
@@ -210,6 +217,8 @@ struct Settings: Codable, Equatable {
     var jpegLongEdge = 4096
     /// What a new camera roll or photo starts with.
     var lastFilm = "kodak_portra_400"
+    /// How bright the viewing table is, up to 1. Nil in older libraries.
+    var lampLevel: Double?
 }
 
 /// Everything that is saved, in one file. Libraries of released versions must stay readable: give new fields an
@@ -221,7 +230,13 @@ struct Library: Codable {
     var rolls: [Roll]
     var frames: [Frame]
     var settings: Settings
-    var workspace: Workspace
+    var openRoll: UUID?
+    /// Pictures that were moved on the viewing table.
+    var slidePlaces: [SlidePlace]?
+
+    /// Versions that kept photos and negatives on two sides had an open roll on each.
+    var workspace: String?
     var openDigitalRoll: UUID?
     var openNegativeRoll: UUID?
+    var lastOpenRoll: UUID? { openRoll ?? (workspace == "negative" ? openNegativeRoll : openDigitalRoll) }
 }
