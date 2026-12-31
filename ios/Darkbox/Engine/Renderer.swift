@@ -24,6 +24,26 @@ struct RenderJob {
     }
 }
 
+/// How the finder looks while focusing by hand. Has to match `Finder` in Shader.swift, field by field.
+struct FinderLook {
+    /// The part of the live picture that the finder shows, across and down.
+    var visible: SIMD2<Float>
+    var aspect: Float
+    var shift: Float
+    var hasMicroprisms: Float
+
+    /// - magnification: how much the finder enlarges the largest crop that has its shape.
+    /// - defocus: from the lens to its right position, on the scale of 0...1 that iOS uses.
+    init(screen: FocusScreen, defocus: Double, finder: CGSize, picture: CGSize, magnification: Double) {
+        let shape = finder.width / finder.height, pictureShape = picture.width / picture.height
+        visible = SIMD2(Float(min(1, shape / pictureShape) / magnification), Float(min(1, pictureShape / shape) / magnification))
+        aspect = Float(shape)
+        // A phone's lens is so short that the true shift could not be seen, so it is enlarged. It stays inside the prisms.
+        shift = Float(min(0.1, max(-0.1, defocus * 0.3)))
+        hasMicroprisms = screen == .prism ? 1 : 0
+    }
+}
+
 /// Draws pictures with Metal. Safe to use from any thread.
 final class Renderer: @unchecked Sendable {
     static let shared = try? Renderer()
@@ -34,6 +54,7 @@ final class Renderer: @unchecked Sendable {
     private let bgra: MTLRenderPipelineState
     private let light: MTLRenderPipelineState
     private let blur: MTLRenderPipelineState
+    private let finder: MTLRenderPipelineState
     private let blank: MTLTexture
     private let grain: MTLTexture
     private let lock = NSLock()
@@ -63,6 +84,7 @@ final class Renderer: @unchecked Sendable {
         bgra = try pipeline("picture_fragment", .bgra8Unorm)
         light = try pipeline("light_fragment", .rgba8Unorm)
         blur = try pipeline("blur_fragment", .rgba8Unorm)
+        finder = try pipeline("finder_fragment", .bgra8Unorm)
         let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 1, height: 1, mipmapped: false)
         guard let blank = device.makeTexture(descriptor: d) else { throw DarkboxError.noGPU }
         blank.replace(region: MTLRegionMake2D(0, 0, 1, 1), mipmapLevel: 0, withBytes: [UInt8](arrayLiteral: 0, 0, 0, 255), bytesPerRow: 4)
@@ -223,15 +245,30 @@ final class Renderer: @unchecked Sendable {
     }
 
     func render(_ job: RenderJob, into buffer: CVPixelBuffer) throws {
-        guard let cache = videoTextures, let commands = queue.makeCommandBuffer() else { throw DarkboxError.noGPU }
-        var wrapped: CVMetalTexture?
-        CVMetalTextureCacheCreateTextureFromImage(nil, cache, buffer, nil, .bgra8Unorm,
-                                                  CVPixelBufferGetWidth(buffer), CVPixelBufferGetHeight(buffer), 0, &wrapped)
-        guard let wrapped, let target = CVMetalTextureGetTexture(wrapped) else { throw DarkboxError.cannotRender }
+        guard let commands = queue.makeCommandBuffer() else { throw DarkboxError.noGPU }
+        let (target, owner) = try texture(sharing: buffer)
         try encode(job, into: target, commands: commands)
+        commands.addCompletedHandler { _ in _ = owner }
         commands.commit()
         commands.waitUntilCompleted()
         if let error = commands.error { throw error }
+    }
+
+    /// Draws a live picture of the camera the way a focusing screen shows it.
+    func encodeFinder(_ look: FinderLook, picture: CVPixelBuffer, into target: MTLTexture, commands: MTLCommandBuffer) throws {
+        let (texture, owner) = try texture(sharing: picture)
+        try fill(target, with: finder, uniforms: look, textures: [texture], commands: commands)
+        commands.addCompletedHandler { _ in _ = owner }
+    }
+
+    /// A texture that uses the buffer's own memory. The owner has to live as long as the GPU works with it.
+    private func texture(sharing buffer: CVPixelBuffer) throws -> (MTLTexture, owner: CVMetalTexture) {
+        guard let cache = videoTextures else { throw DarkboxError.noGPU }
+        var owner: CVMetalTexture?
+        CVMetalTextureCacheCreateTextureFromImage(nil, cache, buffer, nil, .bgra8Unorm,
+                                                  CVPixelBufferGetWidth(buffer), CVPixelBufferGetHeight(buffer), 0, &owner)
+        guard let owner, let texture = CVMetalTextureGetTexture(owner) else { throw DarkboxError.cannotRender }
+        return (texture, owner)
     }
 
     /// Mean colour (0...255) of a small patch, for the eyedroppers. `x` and `y` are 0...1 on the drawn picture.

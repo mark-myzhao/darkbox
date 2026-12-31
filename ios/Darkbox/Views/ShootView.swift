@@ -9,6 +9,7 @@ struct ShootView: View {
     @Environment(\.scenePhase) private var phase
     @Binding var sheet: Sheet?
     @State private var camera = Camera()
+    @AppStorage("focusScreen") private var focusScreen = FocusScreen.auto
     @State private var blink = false
     @State private var confirming = false
     @State private var picks: [PhotosPickerItem] = []
@@ -19,6 +20,7 @@ struct ShootView: View {
                 VStack(spacing: 14) {
                     top(roll)
                     finder(roll).frame(maxHeight: .infinity)
+                    if isByHand { FocusRing(camera: camera).disabled(roll.isFull || room.isBusy) }
                     bottom(roll)
                 }
                 .padding(14)
@@ -29,8 +31,8 @@ struct ShootView: View {
             }
             .padding(EdgeInsets(top: 10, leading: 10, bottom: 8, trailing: 10))
             .frame(maxWidth: .infinity, maxHeight: .infinity)
-            .task(id: needsCamera(roll)) {
-                if needsCamera(roll) { await camera.start() } else { camera.stop() }
+            .task(id: CameraNeed(isOn: needsCamera(roll), byHand: isByHand)) {
+                if needsCamera(roll) { await camera.start(byHand: isByHand) } else { camera.stop() }
             }
             .onDisappear { camera.stop() }
             .onReceive(NotificationCenter.default.publisher(for: AVCaptureSession.runtimeErrorNotification)) { _ in
@@ -48,6 +50,8 @@ struct ShootView: View {
     }
 
     private func needsCamera(_ roll: Roll) -> Bool { phase == .active && !roll.isFull && !room.isBusy }
+
+    private var isByHand: Bool { focusScreen != .auto && camera.canFocusByHand }
 
     private func top(_ roll: Roll) -> some View {
         HStack {
@@ -91,11 +95,14 @@ struct ShootView: View {
                 case .running:
                     // Enlarged so that the finder shows exactly what the picture keeps.
                     let scale = camera.scale(focalLength: roll.lens, format: roll.format)
-                    CameraPreview(session: camera.session, magnification: 1 / (scale ?? 1)) { camera.focus(at: $0) }
+                    livePicture(magnification: 1 / (scale ?? 1))
                         .overlay { compensationLight(roll.compensation ?? 0) }
                         .opacity(roll.isFull ? 0.25 : 1)
-                    Circle().strokeBorder(.white.opacity(0.6), lineWidth: 1.5).frame(width: 22).allowsHitTesting(false)
+                    if !isByHand {
+                        Circle().strokeBorder(.white.opacity(0.6), lineWidth: 1.5).frame(width: 22).allowsHitTesting(false)
+                    }
                     if scale != nil { lensKey(roll) }
+                    if camera.canFocusByHand { focusKey }
                 case .denied:
                     VStack(spacing: 12) {
                         Text("没有相机权限").font(.system(size: 15, weight: .medium))
@@ -120,6 +127,15 @@ struct ShootView: View {
         .frame(maxWidth: .infinity)
     }
 
+    /// The system's preview, or the app's own drawing when it has to show prisms: the preview layer can hold up the depth data.
+    @ViewBuilder private func livePicture(magnification: Double) -> some View {
+        if isByHand, let renderer = room.renderer {
+            FocusFinder(camera: camera, renderer: renderer, screen: focusScreen, magnification: magnification)
+        } else {
+            CameraPreview(session: camera.session, magnification: magnification) { camera.focus(at: $0) }
+        }
+    }
+
     /// Makes the finder as much brighter or darker as the picture will be. On screen, twice the light is not twice the value.
     @ViewBuilder private func compensationLight(_ stops: Double) -> some View {
         let factor = pow(2, stops / 2.2)
@@ -133,16 +149,24 @@ struct ShootView: View {
     /// Shows the focal length. A tap changes the lens.
     private func lensKey(_ roll: Roll) -> some View {
         Button { room.setLens(Lens.next(after: roll.lens)) } label: {
-            Text("\(roll.lens)mm").font(.latin(13, heavy: true)).foregroundStyle(Color.filmBlack)
-                .padding(.horizontal, 9).frame(height: 26)
-                .background(LinearGradient.ivory.opacity(0.94), in: Capsule())
-                .padding(10).contentShape(Rectangle())
+            FinderLabel(text: "\(roll.lens)mm", font: .latin(13, heavy: true))
         }
         .buttonStyle(.plain)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .sensoryFeedback(.selection, trigger: roll.lens)
         .accessibilityLabel("焦距 \(roll.lens) 毫米")
         .accessibilityHint("换下一个焦距")
+    }
+
+    /// Shows how the lens is focused. A tap changes the focusing screen.
+    private var focusKey: some View {
+        Button { focusScreen = focusScreen.next } label: { FinderLabel(text: focusScreen.name, font: .system(size: 13, weight: .bold)) }
+            .buttonStyle(.plain)
+            .disabled(camera.isTaking)
+            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
+            .sensoryFeedback(.selection, trigger: focusScreen)
+            .accessibilityLabel("对焦方式：\(focusScreen.name)")
+            .accessibilityHint("换下一种")
     }
 
     private func bottom(_ roll: Roll) -> some View {
@@ -224,6 +248,23 @@ struct ShootView: View {
     }
 }
 
+/// A change of either starts the camera again.
+private struct CameraNeed: Equatable {
+    var isOn, byHand: Bool
+}
+
+private struct FinderLabel: View {
+    var text: String
+    var font: Font
+
+    var body: some View {
+        Text(text).font(font).foregroundStyle(Color.filmBlack)
+            .padding(.horizontal, 9).frame(height: 26)
+            .background(LinearGradient.ivory.opacity(0.94), in: Capsule())
+            .padding(10).contentShape(Rectangle())
+    }
+}
+
 struct ShutterStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
@@ -296,7 +337,8 @@ private struct ExposureWheel: View {
     private static func turn(for stops: Double) -> Double { Double(index(of: stops) - 3) * spacing }
 }
 
-private struct Ridges: View, Animatable {
+/// The knurling of a wheel or a ring.
+struct Ridges: View, Animatable {
     var turn: Double
     var animatableData: Double { get { turn } set { turn = newValue } }
 
@@ -355,7 +397,7 @@ struct CameraBody: View {
     }
 }
 
-private extension View {
+extension View {
     /// Set into the camera body: a dark gap, and a rim that catches the light below.
     func machined<S: InsettableShape>(_ shape: S) -> some View {
         clipShape(shape)
