@@ -6,7 +6,10 @@ final class DarkroomTests: XCTestCase {
     private var root: URL!
     private var disk: Disk { Disk(root: root) }
 
-    override func setUp() async throws { root = URL.temporaryDirectory.appending(path: UUID().uuidString) }
+    override func setUp() async throws {
+        root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        Localization.shared.language = .chinese
+    }
     override func tearDown() async throws { try? FileManager.default.removeItem(at: root) }
 
     /// A new `Darkroom` on the same folder is what a restart of the app looks like.
@@ -44,6 +47,17 @@ final class DarkroomTests: XCTestCase {
         let room = openDarkroom()
         XCTAssertTrue(room.rolls.isEmpty)
         XCTAssertNil(room.problem)
+    }
+
+    func testTextsFollowTheChosenLanguage() {
+        let imported = Roll(kind: .imported, name: "导入 2"), shot = Roll(kind: .shot, name: "EKTAR 100")
+        XCTAssertEqual(tr("继续拍 \(3)/\(36)"), "继续拍 3/36")
+        XCTAssertEqual(imported.title, "导入 2")
+        Localization.shared.language = .english
+        XCTAssertEqual(tr("继续拍 \(3)/\(36)"), "Continue 3/36")
+        XCTAssertEqual(tr("画幅 \("135")，\(36) 张"), "Format 135, 36 frames")
+        XCTAssertEqual(imported.title, "Import 2")
+        XCTAssertEqual(shot.title, "EKTAR 100")
     }
 
     // MARK: Shooting
@@ -154,6 +168,26 @@ final class DarkroomTests: XCTestCase {
         await room.develop()
         let widths = try room.strip.map { try ImageLoading.image(at: disk.frame($0.file), rawValues: false).width }
         XCTAssertEqual(Double(widths[1]), Double(widths[0]) / 2, accuracy: 1)
+    }
+
+    func testAHalfShotRollCanBePutAside() async throws {
+        let room = openDarkroom()
+        room.loadCamera(film: "kodak_gold_200", format: .f135)
+        room.leaveCamera()
+        XCTAssertTrue(room.rolls.isEmpty)       // nothing was shot on it
+        let roll = try shoot(2, in: room)
+        room.leaveCamera()
+        XCTAssertNil(room.roll)
+        XCTAssertEqual(room.unfinishedRoll?.id, roll.id)
+
+        let later = openDarkroom()
+        XCTAssertNil(later.roll)
+        XCTAssertEqual(later.unfinishedRoll?.shots, roll.shots)
+        try await later.importPictures(incoming("photo"), as: .imported, onNewRollOf: nil)
+        later.open(later.unfinishedRoll)
+        XCTAssertTrue(later.isShooting)
+        later.leaveCamera()
+        XCTAssertEqual(later.roll?.kind, .imported)
     }
 
     func testRollStopsAtItsCapacity() throws {

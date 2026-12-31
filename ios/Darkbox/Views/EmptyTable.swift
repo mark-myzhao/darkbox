@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Shown when there is nothing on the table.
+/// The home screen: shown when there is nothing on the table.
 struct EmptyTable: View {
     @Environment(Darkroom.self) private var room
     @Binding var sheet: Sheet?
@@ -23,13 +23,14 @@ struct EmptyTable: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
     }
 
-    /// The box of the film that was used last.
+    /// The box of the film that is still in the camera, or else of the one that was used last.
     private var door: some View {
-        Button { sheet = .loadFilm } label: {
+        let unfinished = room.unfinishedRoll
+        return Button { if let unfinished { room.open(unfinished) } else { sheet = .loadFilm } } label: {
             VStack(spacing: 6) {
-                Carton(film: FilmCatalog.shared.film(room.settings.lastFilm).box).scaleEffect(0.62)
+                Carton(film: FilmCatalog.shared.film(unfinished?.film ?? room.settings.lastFilm).box).scaleEffect(0.62)
                     .frame(width: 200, height: 150).allowsHitTesting(false).accessibilityHidden(true)
-                Text("装一卷").font(.system(size: 18, weight: .bold))
+                Text(title(unfinished)).font(.system(size: 18, weight: .bold))
             }
             .padding(EdgeInsets(top: 14, leading: 0, bottom: 20, trailing: 0))
             .frame(maxWidth: .infinity)
@@ -37,5 +38,10 @@ struct EmptyTable: View {
         }
         .buttonStyle(KeyStyle(radius: 10))
         .frame(width: 248)
+    }
+
+    private func title(_ unfinished: Roll?) -> String {
+        guard let roll = unfinished else { return tr("装一卷") }
+        return roll.isFull ? tr("待冲扫") : tr("继续拍 \(roll.shots.count)/\(roll.format.capacity)")
     }
 }

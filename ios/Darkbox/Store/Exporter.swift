@@ -15,7 +15,7 @@ final class Exporter {
         run {
             let renderer = try Self.renderer()
             try await Self.savePicture(job, name: name, longEdge: longEdge, renderer: renderer)
-            return "成片已存到相册"
+            return tr("成片已存到相册")
         }
     }
 
@@ -26,7 +26,7 @@ final class Exporter {
             let renderer = try Self.renderer(), longEdge = room.settings.jpegLongEdge
             var failures = 0
             for (i, frame) in frames.enumerated() {
-                if Task.isCancelled { return "已取消，前面 \(i - failures) 张已存到相册" }
+                if Task.isCancelled { return tr("已取消，前面 \(i - failures) 张已存到相册") }
                 do {
                     let texture = try await room.texture(for: frame)
                     guard let job = room.finishedJob(for: frame, image: texture) else { throw DarkboxError.cannotRender }
@@ -36,7 +36,7 @@ final class Exporter {
                 }
                 self?.progress = Double(i + 1) / Double(frames.count)
             }
-            return failures == 0 ? "\(frames.count) 张都存到了相册" : "存了 \(frames.count - failures) 张，有 \(failures) 张打不开"
+            return failures == 0 ? tr("\(frames.count) 张都存到了相册") : tr("存了 \(frames.count - failures) 张，有 \(failures) 张打不开")
         }
     }
 
@@ -63,8 +63,8 @@ final class Exporter {
             }
             let longEdge = try await withTaskCancellationHandler { try await work.value } onCancel: { work.cancel() }
             try await Self.addToPhotos(url, type: .video)
-            if longEdge == settings.longEdge { return "视频已存到相册" }
-            return "视频已存到相册。这台手机录不了所选尺寸，改用了 \(longEdge)"
+            if longEdge == settings.longEdge { return tr("视频已存到相册") }
+            return tr("视频已存到相册。这台手机录不了所选尺寸，改用了 \(String(longEdge))")
         }
     }
 
@@ -81,9 +81,9 @@ final class Exporter {
                 result = try await work()
                 UINotificationFeedbackGenerator().notificationOccurred(.success)
             } catch is CancellationError {
-                result = "已取消"
+                result = tr("已取消")
             } catch {
-                result = "没有保存成功：\(error.localizedDescription)"
+                result = tr("没有保存成功：\(error.localizedDescription)")
             }
             isRunning = false
             UIApplication.shared.isIdleTimerDisabled = false

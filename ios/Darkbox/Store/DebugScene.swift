@@ -21,10 +21,13 @@ enum DebugScene {
 
         switch scene {
         case "load": return .loadFilm
-        case "about": return .about
+        case "settings": return .settings
         case "shoot":
             shoot(3, format: .f135)
             room.setCompensation(0.7)
+        case "continue":
+            shoot(3, format: .f135)
+            room.leaveCamera()
         case "ready": shoot(12, format: .f120)
         case "developed":
             shoot(3, format: .f135)

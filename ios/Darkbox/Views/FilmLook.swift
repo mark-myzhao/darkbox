@@ -17,11 +17,11 @@ struct FilmLook: View {
             VStack(spacing: 8) {
                 HStack(spacing: 8) {
                     if film.isNegative {
-                        TrayKey(title: "相纸", value: catalog.paper(sim.paper).short, isOpen: tray == .paper) {
+                        TrayKey(title: tr("相纸"), value: catalog.paper(sim.paper).short, isOpen: tray == .paper) {
                             openTray = tray == .paper ? nil : .paper
                         }
                     }
-                    TrayKey(title: "曝光", value: exposureText(sim.exposure), isOpen: tray == .exposure) {
+                    TrayKey(title: tr("曝光"), value: exposureText(sim.exposure), isOpen: tray == .exposure) {
                         openTray = tray == .exposure ? nil : .exposure
                     }
                 }
@@ -31,7 +31,7 @@ struct FilmLook: View {
                     PaperSheets(selection: sim.paper) { room.setPaper($0) }
                         .padding(10).sunken(RoundedRectangle(cornerRadius: 9)).padding(.horizontal, 16)
                 case .exposure:
-                    ScaleSlider(title: "曝光", isBare: true, value: exposure, range: Simulation.exposures, step: 0.1,
+                    ScaleSlider(title: tr("曝光"), isBare: true, value: exposure, range: Simulation.exposures, step: 0.1,
                                 neutral: sim.neutralExposure, format: exposureText) { room.finishEdit() }
                         .padding(16).sunken(RoundedRectangle(cornerRadius: 9)).padding(.horizontal, 16)
                 case nil:
@@ -92,7 +92,7 @@ private struct TrayKey: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(title)
-        .accessibilityValue(value + (isOpen ? "，已展开" : "，已收起"))
+        .accessibilityValue(value + (isOpen ? tr("，已展开") : tr("，已收起")))
     }
 }
 
@@ -121,7 +121,7 @@ struct FilmTile: View {
             .smallPrint(isOn: selected)
         }
         .buttonStyle(.plain)
-        .accessibilityLabel(film.name + (film.isNegative ? "" : "，反转片"))
+        .accessibilityLabel(film.name + (film.isNegative ? "" : tr("，反转片")))
         .accessibilityAddTraits(selected ? .isSelected : [])
     }
 }

@@ -37,7 +37,7 @@ private struct PaperSheet: View {
         let shape = RoundedRectangle(cornerRadius: Self.radius)
         VStack(alignment: .leading, spacing: 1) {
             Text(paper.short).font(.box(13))
-            Text(paper.isFilm ? "拷贝片" : paper.maker).font(.latin(9)).opacity(0.58)
+            Text(paper.isFilm ? tr("拷贝片") : paper.maker).font(.latin(9)).opacity(0.58)
         }
         .lineLimit(1)
         .foregroundStyle(paper.isFilm ? Color.cream : Color(hex: 0x221E17))

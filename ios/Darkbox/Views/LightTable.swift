@@ -5,7 +5,7 @@ import UIKit
 struct LightTable: UIViewRepresentable {
     var layout: TableLayout
     var hasLoupe: Bool
-    var loupeStrength: Int
+    var loupeStrength: Double
     /// Space at the top and the bottom that keys may cover.
     var insets: UIEdgeInsets
     var actions: Actions
@@ -16,10 +16,8 @@ struct LightTable: UIViewRepresentable {
         var open: (Frame) -> Void
         var move: (SlidePlace) -> Void
         var tapTable: () -> Void
-        /// Brings the loupe out or puts it away.
-        var showLoupe: (Bool) -> Void
-        /// Puts the next stronger lens into the loupe, or the weakest after the strongest.
-        var changeLoupe: () -> Void
+        var closeLoupe: () -> Void
+        var setLoupeStrength: (Double) -> Void
     }
 
     func makeUIView(context: Context) -> LightTableView { LightTableView(actions: actions) }
@@ -28,7 +26,7 @@ struct LightTable: UIViewRepresentable {
         v.actions = actions
         v.insets = insets
         v.layout = layout
-        v.loupeStrength = loupeStrength
+        if !v.isTurningRing { v.loupeStrength = loupeStrength }
         v.hasLoupe = hasLoupe
     }
 }
@@ -37,7 +35,7 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
     var actions: LightTable.Actions
     var insets = UIEdgeInsets.zero { didSet { if insets != oldValue { scroll.contentInset = insets } } }
     var layout = TableLayout() { didSet { if layout != oldValue { placeAll() } } }
-    var loupeStrength = 1 { didSet { if loupeStrength != oldValue { changeStrength() } } }
+    var loupeStrength = 1.0 { didSet { if loupeStrength != oldValue { changeStrength() } } }
     var hasLoupe = false { didSet { if hasLoupe != oldValue { showLoupe() } } }
 
     private let scroll = UIScrollView()
@@ -46,6 +44,9 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
     private var marks: [UILabel] = []
     /// Only the pictures on the screen and just around it.
     private var slides: [UUID: SlideView] = [:]
+    /// Where the finger is that turns the loupe's ring, as an angle around the loupe.
+    private var ringAngle: CGFloat?
+    var isTurningRing: Bool { ringAngle != nil }
     private var lifted: (slide: SlideView, grip: CGPoint)?
     private var fittedSize = CGSize.zero
     /// Makes the table as wide as the screen.
@@ -62,8 +63,11 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
         addSubview(scroll)
         loupe.isHidden = true
         loupe.onLoad = { [weak self] in self?.updateLoupe() }
-        loupe.onClose = { [weak self] in self?.actions.showLoupe(false) }
-        loupe.onChange = { [weak self] in self?.actions.changeLoupe() }
+        loupe.onClose = { [weak self] in self?.actions.closeLoupe() }
+        loupe.onNextStrength = { [weak self] in
+            guard let self else { return }
+            self.actions.setLoupeStrength(LoupeView.strength(after: loupeStrength))
+        }
         addSubview(loupe)
         let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
         tap.delegate = self
@@ -72,7 +76,7 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
         hold.minimumPressDuration = 0.3
         hold.delegate = self
         scroll.addGestureRecognizer(hold)
-        loupe.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(loupeMoved)))
+        loupe.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(loupeDragged)))
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -103,7 +107,7 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
         marks = layout.groups.map { group in
             let mark = UILabel()
             mark.attributedText = Self.heading(of: group)
-            mark.accessibilityLabel = [group.name, group.date?.formatted(date: .long, time: .omitted)].compactMap { $0 }.joined(separator: "，")
+            mark.accessibilityLabel = [group.name, group.date?.formatted(.dateTime.year().month(.wide).day().locale(Localization.shared.language.locale))].compactMap { $0 }.joined(separator: "，")
             mark.accessibilityTraits = .header
             mark.frame = CGRect(x: group.origin.x, y: group.origin.y + 12, width: TableLayout.width - 2 * group.origin.x, height: 32)
             table.addSubview(mark)
@@ -159,14 +163,7 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
     // MARK: Touching pictures
 
     @objc private func tapped(_ tap: UITapGestureRecognizer) {
-        guard let slide = layout.slide(at: tap.location(in: table)) else { return actions.tapTable() }
-        if slide.frame.exposure == nil {
-            actions.open(slide.frame)
-        } else {
-            scroll.scrollRectToVisible(scroll.convert(slide.rect, from: table), animated: false)
-            moveLoupe(to: convert(slide.center, from: table))
-            actions.showLoupe(true)
-        }
+        if let slide = layout.slide(at: tap.location(in: table)) { actions.open(slide.frame) } else { actions.tapTable() }
     }
 
     /// A touch that stops the moving table is not a tap on a picture.
@@ -220,10 +217,23 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
         updateLoupe()
     }
 
-    @objc private func loupeMoved(_ pan: UIPanGestureRecognizer) {
-        let move = pan.translation(in: self)
-        pan.setTranslation(.zero, in: self)
-        moveLoupe(to: CGPoint(x: loupe.center.x + move.x, y: loupe.center.y + move.y))
+    /// A finger on the ring turns it, which sets the strength. Anywhere else it moves the loupe.
+    @objc private func loupeDragged(_ pan: UIPanGestureRecognizer) {
+        let move = pan.translation(in: self), point = pan.location(in: self)
+        if pan.state == .began { ringAngle = loupe.ringAngle(at: CGPoint(x: point.x - move.x, y: point.y - move.y)) }
+        if let last = ringAngle {
+            let angle = loupe.angle(at: point)
+            loupeStrength = LoupeView.strength(loupeStrength, turnedBy: remainder(angle - last, 2 * .pi))
+            ringAngle = angle
+            if pan.state == .ended || pan.state == .cancelled {
+                ringAngle = nil
+                loupeStrength = (loupeStrength * 10).rounded() / 10     // as the key shows it
+                actions.setLoupeStrength(loupeStrength)
+            }
+        } else {
+            pan.setTranslation(.zero, in: self)
+            moveLoupe(to: CGPoint(x: loupe.center.x + move.x, y: loupe.center.y + move.y))
+        }
     }
 
     private func moveLoupe(to point: CGPoint) {

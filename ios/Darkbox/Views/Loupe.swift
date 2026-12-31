@@ -1,12 +1,19 @@
 import UIKit
 
 /// A magnifier in a black barrel. It enlarges the pictures below it, and gets the one in its middle in full sharpness.
+/// Turning its ring sets how many times it enlarges.
 final class LoupeView: UIView {
     private static let diameter: CGFloat = 210
     private static let rim: CGFloat = 11
+    /// The ring is thin, so a finger may also touch it a little inside.
+    private static let ringReach: CGFloat = 28
+    private static let strengths = 2.0...5.0
+    /// How much stronger one radian makes it.
+    private static let gearing = 1.4
     private let glass = UIView()
     /// Holds copies of the slides in the table's coordinates, whose origin lies in the middle of the glass.
     private let copies = UIView()
+    private let ring = UIImageView(image: LoupeView.ringImage)
     private var images: [UIImageView] = []
     private let closeKey = LoupeView.makeKey(), strengthKey = LoupeView.makeKey()
     private var sharp: (frame: Frame, image: UIImage)?
@@ -14,7 +21,7 @@ final class LoupeView: UIView {
     private var loading: Task<Void, Never>?
     var onLoad: () -> Void = {}
     var onClose: () -> Void = {}
-    var onChange: () -> Void = {}
+    var onNextStrength: () -> Void = {}
 
     init() {
         let bounds = CGRect(x: 0, y: 0, width: Self.diameter, height: Self.diameter)
@@ -26,11 +33,12 @@ final class LoupeView: UIView {
         copies.center = CGPoint(x: glass.bounds.midX, y: glass.bounds.midY)
         glass.addSubview(copies)
         addSubview(glass)
-        addSubview(UIImageView(image: Self.barrel))
+        addSubview(ring)
+        addSubview(UIImageView(image: Self.light))
         let cross = UIImage(systemName: "xmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold))
         closeKey.setImage(cross, for: .normal)
         closeKey.addAction(UIAction { [weak self] _ in self?.onClose() }, for: .touchUpInside)
-        strengthKey.addAction(UIAction { [weak self] _ in self?.onChange() }, for: .touchUpInside)
+        strengthKey.addAction(UIAction { [weak self] _ in self?.onNextStrength() }, for: .touchUpInside)
         addSubview(closeKey)
         addSubview(strengthKey)
         placeKeys(onLeft: false)
@@ -55,7 +63,30 @@ final class LoupeView: UIView {
         strengthKey.center = CGPoint(x: bounds.midX + side * x, y: bounds.midY + y)
     }
 
-    func setStrength(_ times: Int) { strengthKey.setTitle("\(times)×", for: .normal) }
+    // MARK: Its strength
+
+    /// Turns the ring to this strength. Its dot is on top halfway between the weakest and the strongest.
+    func setStrength(_ times: Double) {
+        strengthKey.setTitle(times.formatted(.number.precision(.fractionLength(0...1)).locale(Locale(identifier: "en_US"))) + "×", for: .normal)
+        ring.transform = CGAffineTransform(rotationAngle: (times - (Self.strengths.lowerBound + Self.strengths.upperBound) / 2) / Self.gearing)
+    }
+
+    /// The next stronger step, or the weakest after the strongest.
+    static func strength(after times: Double) -> Double { [2, 3, 5].first { $0 > times } ?? 2 }
+
+    static func strength(_ times: Double, turnedBy angle: CGFloat) -> Double {
+        min(strengths.upperBound, max(strengths.lowerBound, times + angle * gearing))
+    }
+
+    /// The direction from the middle of the loupe to a point beside it on the table's view.
+    func angle(at point: CGPoint) -> CGFloat { atan2(point.y - center.y, point.x - center.x) }
+
+    /// The same, but nil if the point is not on the ring.
+    func ringAngle(at point: CGPoint) -> CGFloat? {
+        hypot(point.x - center.x, point.y - center.y) > Self.diameter / 2 - Self.ringReach ? angle(at: point) : nil
+    }
+
+    // MARK: How it looks
 
     /// A round key that sits on the barrel.
     private static func makeKey() -> UIButton {
@@ -73,51 +104,70 @@ final class LoupeView: UIView {
         return key
     }
 
-    /// The knurled ring around the glass, the chrome that holds the glass, and the shadow they throw on it.
-    private static let barrel: UIImage = {
-        let size = CGSize(width: diameter, height: diameter), middle = CGPoint(x: diameter / 2, y: diameter / 2)
-        let outer = diameter / 2, inner = outer - rim
-        func circle(_ radius: CGFloat) -> UIBezierPath {
-            UIBezierPath(arcCenter: middle, radius: radius, startAngle: 0, endAngle: 2 * .pi, clockwise: true)
+    private static let middle = CGPoint(x: diameter / 2, y: diameter / 2)
+    private static let outer = diameter / 2, inner = outer - rim
+
+    private static func circle(_ radius: CGFloat, around point: CGPoint = middle) -> UIBezierPath {
+        UIBezierPath(arcCenter: point, radius: radius, startAngle: 0, endAngle: 2 * .pi, clockwise: true)
+    }
+
+    private static func draw(_ actions: (CGContext) -> Void) -> UIImage {
+        UIGraphicsImageRenderer(size: CGSize(width: diameter, height: diameter)).image { actions($0.cgContext) }
+    }
+
+    private static func clipToRing() {
+        let ring = circle(outer)
+        ring.append(circle(inner))
+        ring.usesEvenOddFillRule = true
+        ring.addClip()
+    }
+
+    /// The knurled ring around the glass, with an ivory dot that shows how far it is turned.
+    private static let ringImage = draw { context in
+        clipToRing()
+        UIColor(hex: 0x161512).setFill()
+        context.fill(CGRect(x: 0, y: 0, width: diameter, height: diameter))
+        UIColor(hex: 0x45423B).setStroke()
+        let ridges = 150
+        for i in 0..<ridges {
+            let angle = CGFloat(i) / CGFloat(ridges) * 2 * .pi, ridge = UIBezierPath()
+            ridge.move(to: CGPoint(x: middle.x + cos(angle) * (inner + 2), y: middle.y + sin(angle) * (inner + 2)))
+            ridge.addLine(to: CGPoint(x: middle.x + cos(angle) * (outer - 1), y: middle.y + sin(angle) * (outer - 1)))
+            ridge.lineWidth = 1.6
+            ridge.stroke()
         }
+        let dot = CGPoint(x: middle.x, y: rim / 2)
+        UIColor(hex: 0x161512).setFill()
+        circle(4.5, around: dot).fill()
+        UIColor(hex: 0xF4F1E6).setFill()
+        circle(2.5, around: dot).fill()
+    }
+
+    /// What stays in place while the ring turns: light from the upper left, the chrome that holds the glass, and the shadow
+    /// they throw on it.
+    private static let light = draw { context in
         func gradient(_ stops: [(white: CGFloat, alpha: CGFloat, at: CGFloat)]) -> CGGradient? {
             CGGradient(colorsSpace: nil, colors: stops.map { UIColor(white: $0.white, alpha: $0.alpha).cgColor } as CFArray,
                        locations: stops.map { $0.at })
         }
-        return UIGraphicsImageRenderer(size: size).image { renderer in
-            let context = renderer.cgContext
-            if let shadow = gradient([(0, 0, 0), (0, 0.4, 1)]) {
-                context.drawRadialGradient(shadow, startCenter: middle, startRadius: inner - 14, endCenter: middle, endRadius: inner, options: [])
-            }
-            context.saveGState()
-            let ring = circle(outer)
-            ring.append(circle(inner))
-            ring.usesEvenOddFillRule = true
-            ring.addClip()
-            UIColor(hex: 0x161512).setFill()
-            context.fill(CGRect(origin: .zero, size: size))
-            UIColor(hex: 0x45423B).setStroke()
-            let ridges = 150
-            for i in 0..<ridges {
-                let angle = CGFloat(i) / CGFloat(ridges) * 2 * .pi, ridge = UIBezierPath()
-                ridge.move(to: CGPoint(x: middle.x + cos(angle) * (inner + 2), y: middle.y + sin(angle) * (inner + 2)))
-                ridge.addLine(to: CGPoint(x: middle.x + cos(angle) * (outer - 1), y: middle.y + sin(angle) * (outer - 1)))
-                ridge.lineWidth = 1.6
-                ridge.stroke()
-            }
-            // Light from the upper left.
-            if let light = gradient([(1, 0.38, 0), (1, 0, 0.4), (0, 0, 0.6), (0, 0.45, 1)]) {
-                context.drawLinearGradient(light, start: CGPoint(x: diameter * 0.15, y: diameter * 0.15),
-                                           end: CGPoint(x: diameter * 0.85, y: diameter * 0.85),
-                                           options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
-            }
-            context.restoreGState()
-            UIColor(hex: 0xC9C6BD).setStroke()
-            let chrome = circle(inner)
-            chrome.lineWidth = 1.5
-            chrome.stroke()
+        if let shadow = gradient([(0, 0, 0), (0, 0.4, 1)]) {
+            context.drawRadialGradient(shadow, startCenter: middle, startRadius: inner - 14, endCenter: middle, endRadius: inner, options: [])
         }
-    }()
+        context.saveGState()
+        clipToRing()
+        if let light = gradient([(1, 0.38, 0), (1, 0, 0.4), (0, 0, 0.6), (0, 0.45, 1)]) {
+            context.drawLinearGradient(light, start: CGPoint(x: diameter * 0.15, y: diameter * 0.15),
+                                       end: CGPoint(x: diameter * 0.85, y: diameter * 0.85),
+                                       options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
+        }
+        context.restoreGState()
+        UIColor(hex: 0xC9C6BD).setStroke()
+        let chrome = circle(inner)
+        chrome.lineWidth = 1.5
+        chrome.stroke()
+    }
+
+    // MARK: What it shows
 
     /// `point` is the middle of the glass on the table, and `scale` how much larger than the table it shows the pictures.
     func show(_ slides: [SlideView], around point: CGPoint, scale: CGFloat, load: @escaping (Frame) async -> CGImage?) {

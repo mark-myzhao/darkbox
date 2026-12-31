@@ -53,9 +53,9 @@ struct NegativeLook: View {
 
     private var calibrate: some View {
         HStack(spacing: 8) {
-            dropper("片基", .base, room.frame?.pickedBase)
-            dropper("中性灰", .gray, room.frame?.pickedGray)
-            Button { room.editColour { $0.ownColour.toggle() } } label: { Text("单独校色").font(.system(size: 14, weight: .semibold)) }
+            dropper(tr("片基"), .base, room.frame?.pickedBase)
+            dropper(tr("中性灰"), .gray, room.frame?.pickedGray)
+            Button { room.editColour { $0.ownColour.toggle() } } label: { Text(tr("单独校色")).font(.system(size: 14, weight: .semibold)) }
                 .buttonStyle(KeyStyle(isOn: room.frame?.ownColour == true, height: 42))
         }
     }
@@ -116,10 +116,10 @@ struct AdjustmentTile: View {
                     }
                 }
                 .frame(width: 98, height: 66).clipped()
-                HStack {
-                    Text(kind.title).font(.system(size: 13, weight: .bold))
+                HStack(spacing: 4) {
+                    Text(kind.title).font(.system(size: 13, weight: .bold)).lineLimit(1).minimumScaleFactor(0.7)
                     Spacer(minLength: 0)
-                    Text(badge).font(.latin(12, heavy: true))
+                    Text(badge).font(.latin(12, heavy: true)).fixedSize()
                 }
                 .padding(.horizontal, 8)
                 .frame(width: 98, height: 30)

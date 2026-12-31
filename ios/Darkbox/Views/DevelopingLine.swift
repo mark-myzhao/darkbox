@@ -11,7 +11,7 @@ struct DevelopingLine: View {
             }
             .buttonStyle(KeyStyle(height: StageSlot.height, radius: 8))
             .frame(width: 44)
-            .accessibilityLabel(room.playback.isPlaying ? "暂停" : "播放显影过程")
+            .accessibilityLabel(room.playback.isPlaying ? tr("暂停") : tr("播放显影过程"))
             StageSlot().frame(maxWidth: 340)
         }
         .frame(maxWidth: .infinity)
@@ -56,7 +56,7 @@ private struct StageSlot: View {
         }
         .frame(height: Self.height + 18)
         .accessibilityElement()
-        .accessibilityLabel("显影进度")
+        .accessibilityLabel(tr("显影进度"))
         .accessibilityValue(Timeline.names[Timeline.stage(at: room.playback.time)])
         .accessibilityAdjustableAction { d in
             let i = Timeline.stage(at: room.playback.time) + (d == .increment ? 1 : -1)
