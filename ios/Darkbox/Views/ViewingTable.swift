@@ -38,8 +38,8 @@ struct ViewingTable: View {
     }
 
     @ViewBuilder private func note(isEmpty: Bool) -> some View {
-        if let text = room.problem ?? (isEmpty ? tr("还没有照片") : nil) {
-            Text(text).font(.system(size: 15, weight: .medium)).foregroundStyle(Color.filmBlack.opacity(0.7))
+        if let text = room.problem ?? (isEmpty ? (room.unfinishedRoll == nil ? tr("还没有照片") : tr("照片还在相机里")) : nil) {
+            Text(text).scaledFont(15) { .system(size: $0, weight: .medium) }.foregroundStyle(Color.filmBlack.opacity(0.7))
                 .padding(.horizontal, 12).padding(.vertical, 7)
                 .background(LinearGradient.ivory, in: RoundedRectangle(cornerRadius: 7))
                 .allowsHitTesting(false)
@@ -57,17 +57,22 @@ private struct Lamp: View {
     @State private var isLit = false
     /// How dark the table is, 0...1. It darkens the film as well, because all its light comes from the lamp.
     @State private var shade = Self.darkness
+    /// How bright the ends of the tube glow before it burns, up to the lamp's level.
+    @State private var glow = 0.0
     @State private var isTidying = false
     @State private var lighting: Task<Void, Never>?
+    @AppStorage(LampStart.key) private var flickers = false
 
     private static let darkness = 0.93
 
     var body: some View {
-        Color.black.opacity(shade).allowsHitTesting(false).ignoresSafeArea()
+        Color.black.opacity(shade)
+            .overlay { LampStart.tubeEnds.opacity(glow) }
+            .allowsHitTesting(false).ignoresSafeArea()
             .overlay(alignment: .bottom) { if !isPure { bar.transition(.move(edge: .bottom).combined(with: .opacity)) } }
             .onAppear { switchLamp(on: true) }
             .onChange(of: scheme) {
-                lighting?.cancel()
+                stopStarting()
                 if isLit { shade = 1 - level.wrappedValue }
             }
     }
@@ -77,7 +82,7 @@ private struct Lamp: View {
             BarKey(icon: isLit ? "lightbulb.fill" : "lightbulb", label: isLit ? tr("关灯") : tr("开灯"), isOn: isLit) { switchLamp(on: !isLit) }
             if isLit { LampSlider(level: level).padding(.horizontal, 8).transition(.opacity) }
             BarKey(icon: "magnifyingglass", label: tr("放大镜"), isOn: hasLoupe) { hasLoupe.toggle() }
-                .accessibilityHidden(true)      // it only enlarges what can be seen
+                .accessibilityAddTraits(hasLoupe ? .isSelected : [])
             if room.hasMovedSlides {
                 BarKey(icon: "square.grid.2x2", label: tr("摆回原位")) { isTidying = true }
                     .confirmationDialog(tr("把挪动过的照片都摆回原位？"), isPresented: $isTidying, titleVisibility: .visible) {
@@ -98,34 +103,57 @@ private struct Lamp: View {
 
     private var level: Binding<Double> {
         Binding { room[keyPath: storedLevel] } set: {
-            lighting?.cancel()
+            stopStarting()
             room[keyPath: storedLevel] = $0
             shade = 1 - $0
         }
     }
 
-    /// A cold tube takes three tries before it burns: how dark it is, and for how many milliseconds. It never gets
-    /// brighter than it will burn, and does not flash more than three times in one second, which could harm people who are
-    /// sensitive to light.
-    private static let flicker = [(0.88, 100), (0.35, 75), (0.8, 275), (0.25, 100), (0.7, 300), (0.18, 110), (0.45, 290)]
+    private func stopStarting() {
+        lighting?.cancel()
+        glow = 0
+    }
 
     private func switchLamp(on: Bool) {
-        lighting?.cancel()
+        stopStarting()
         withAnimation(.easeOut(duration: 0.2)) { isLit = on }
         let level = 1 - room[keyPath: storedLevel]
-        guard on, !reducesMotion else {
-            withAnimation(.easeInOut(duration: 0.25)) { shade = on ? level : Self.darkness }
+        guard on, flickers, !reducesMotion else {
+            withAnimation(.easeInOut(duration: on ? 0.9 : 0.25)) { shade = on ? level : Self.darkness }
             return
         }
+        withAnimation(.easeIn(duration: 0.26)) { glow = 1 - level }
         lighting = Task {
-            for (dark, pause) in Self.flicker {
-                shade = level + (1 - level) * dark
-                try? await Task.sleep(for: .milliseconds(pause))
+            for step in LampStart.steps {
+                if step.burns { withAnimation(.easeOut(duration: 0.5)) { glow = 0 } }
+                shade = Self.darkness + (level - Self.darkness) * step.light
+                try? await Task.sleep(for: .milliseconds(step.pause))
                 if Task.isCancelled { return }
             }
-            withAnimation(.easeOut(duration: 0.35)) { shade = level }
+            withAnimation(.easeInOut(duration: 0.65)) { shade = level }
         }
     }
+}
+
+/// How a fluorescent tube starts: its ends glow, it strikes twice, and then it burns and warms up.
+/// It never gets brighter than it will burn. It flashes no more than three times in one second, which could harm people
+/// who are sensitive to light.
+enum LampStart {
+    static let key = "lampFlickers"
+
+    /// How far the light is on its way from dark to its level, for how many milliseconds, and whether the tube begins to burn.
+    static let steps: [(light: Double, pause: Int, burns: Bool)] = [
+        (0, 520, false), (0.5, 75, false), (0, 405, false), (0.64, 110, false), (0, 340, false),
+        (0.6, 150, true), (0.56, 130, false), (0.62, 120, false), (0.58, 100, false),
+    ]
+
+    /// The orange light of the electrodes at both sides of the table.
+    static let tubeEnds: LinearGradient = {
+        let orange = Color(hex: 0xFF8A30)
+        return LinearGradient(stops: [.init(color: orange.opacity(0.6), location: 0), .init(color: orange.opacity(0), location: 0.2),
+                                      .init(color: orange.opacity(0), location: 0.8), .init(color: orange.opacity(0.6), location: 1)],
+                              startPoint: .leading, endPoint: .trailing)
+    }()
 }
 
 /// A key on the bar. It turns ivory while it is on.
@@ -142,7 +170,7 @@ private struct BarKey: View {
                 .foregroundStyle(isOn ? Color.filmBlack : .cream)
                 .frame(width: Self.size.width, height: Self.size.height)
                 .background { if isOn { Capsule().fill(LinearGradient.ivory) } }
-                .padding(.vertical, 4).contentShape(Rectangle()).padding(.vertical, -4)      // as high as the bar
+                .tallerTouchArea(4)      // as high as the bar
         }
         .buttonStyle(ShutterStyle())
         .accessibilityLabel(label)

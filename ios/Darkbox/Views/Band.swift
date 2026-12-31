@@ -40,7 +40,7 @@ struct Band: View {
     private func key(_ icon: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: icon).font(.system(size: 20, weight: .medium)).foregroundStyle(Color.filmBlack)
-                .frame(width: 38, height: 44).contentShape(Rectangle())
+                .frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)

@@ -154,8 +154,27 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
         let view = SlideView(frame: CGRect(x: 0, y: 0, width: TableLayout.cell, height: TableLayout.cell))
         view.onLoad = { [weak self] in self?.updateLoupe() }
         view.onActivate = { [weak self] in self?.actions.open($0) }
+        view.accessibilityCustomActions = nudges(of: view)
         table.addSubview(view)
         return view
+    }
+
+    /// Ways to move a picture without dragging it.
+    private func nudges(of view: SlideView) -> [UIAccessibilityCustomAction] {
+        let step = TableLayout.cell / 2
+        let ways: [(name: String, x: CGFloat, y: CGFloat)] = [
+            (tr("往左挪"), -step, 0), (tr("往右挪"), step, 0), (tr("往上挪"), 0, -step), (tr("往下挪"), 0, step),
+        ]
+        return ways.map { way in
+            UIAccessibilityCustomAction(name: way.name) { [weak self, weak view] _ in
+                guard let self, let view, let frame = view.picture else { return false }
+                let target = TableLayout.clamped(CGPoint(x: view.center.x + way.x, y: view.center.y + way.y))
+                guard target != view.center, let place = layout.place(of: frame, at: target) else { return false }
+                actions.move(place)
+                scroll.scrollRectToVisible(table.convert(view.frame.offsetBy(dx: way.x, dy: way.y), to: scroll), animated: false)
+                return true
+            }
+        }
     }
 
     func scrollViewDidScroll(_ scrollView: UIScrollView) { showVisibleSlides() }

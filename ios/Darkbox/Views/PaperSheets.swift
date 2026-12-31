@@ -36,10 +36,11 @@ private struct PaperSheet: View {
     var body: some View {
         let shape = RoundedRectangle(cornerRadius: Self.radius)
         VStack(alignment: .leading, spacing: 1) {
-            Text(paper.short).font(.box(13))
-            Text(paper.isFilm ? tr("拷贝片") : paper.maker).font(.latin(9)).opacity(0.58)
+            Text(paper.short).scaledFont(13) { .box($0) }
+            Text(paper.isFilm ? tr("拷贝片") : paper.maker).scaledFont(11) { .latin($0) }.opacity(0.7)
         }
-        .lineLimit(1)
+        .lineLimit(1).minimumScaleFactor(0.8)
+        .dynamicTypeSize(...DynamicTypeSize.xxxLarge)       // a sheet cannot grow
         .foregroundStyle(paper.isFilm ? Color.cream : Color(hex: 0x221E17))
         .padding(.leading, 9)
         .frame(maxWidth: .infinity, minHeight: 50, maxHeight: 50, alignment: .leading)

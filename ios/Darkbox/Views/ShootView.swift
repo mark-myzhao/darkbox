@@ -2,7 +2,7 @@ import AVFoundation
 import PhotosUI
 import SwiftUI
 
-/// The back of a camera. What is taken is only seen as a negative until the whole roll is developed.
+/// The back of a camera. What is taken is not seen until the roll is full or developed.
 struct ShootView: View {
     @Environment(Darkroom.self) private var room
     @Environment(\.sleeve) private var sleeve
@@ -24,7 +24,7 @@ struct ShootView: View {
                 .padding(14)
                 .background { CameraBody() }
                 if let problem = room.problem {
-                    Text(problem).font(.system(size: 13)).foregroundStyle(Color.mute).multilineTextAlignment(.center)
+                    Text(problem).scaledFont(13) { .system(size: $0) }.foregroundStyle(Color.mute).multilineTextAlignment(.center)
                 }
             }
             .padding(EdgeInsets(top: 10, leading: 10, bottom: 8, trailing: 10))
@@ -70,6 +70,7 @@ struct ShootView: View {
                 .padding(.horizontal, 11).frame(height: 32)
                 .background(Board(color: sleeve))
                 .machined(RoundedRectangle(cornerRadius: 6))
+                .tallerTouchArea(6)
             }
             .buttonStyle(ShutterStyle())
             .disabled(room.isBusy)
@@ -174,7 +175,7 @@ struct ShootView: View {
             .disabled(camera.state != .running || camera.isTaking || roll.isFull || room.isBusy)
             .accessibilityLabel(tr("快门"))
             HStack(spacing: 6) {
-                LastShot(frame: roll.shots.last.flatMap { room.exposedFrame($0, on: roll) }) { room.startViewing() }
+                LastShot(frame: roll.isFull ? room.exposedFrames(on: roll).last : nil) { room.startViewing() }
                     .disabled(room.isBusy || camera.isTaking)
                 developKey(roll)
             }
@@ -211,6 +212,7 @@ struct ShootView: View {
                 return
             }
             withAnimation { room.addShot(data, to: roll.id, scale: scale, compensation: roll.compensation) }
+            if room.problem == nil, let count = room.roll?.shots.count { AccessibilityNotification.Announcement(tr("已拍 \(count) 张")).post() }
         }
         Task { try? await Task.sleep(for: .milliseconds(110)); withAnimation(.easeOut(duration: 0.12)) { blink = false } }
     }
@@ -322,7 +324,7 @@ private struct Ridges: View, Animatable {
     }
 }
 
-/// A small lit window with the latest negative. It leads to the viewing table.
+/// A small lit window with the last negative, once the roll is full. It leads to the viewing table.
 private struct LastShot: View {
     @Environment(Darkroom.self) private var room
     var frame: Frame?

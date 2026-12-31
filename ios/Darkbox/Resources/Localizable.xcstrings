@@ -199,6 +199,17 @@
         }
       }
     },
+    "关" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Off"
+          }
+        }
+      }
+    },
     "关于" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -452,6 +463,17 @@
         }
       }
     },
+    "复位" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reset"
+          }
+        }
+      }
+    },
     "外观" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -573,6 +595,17 @@
         }
       }
     },
+    "已取色" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Colour picked"
+          }
+        }
+      }
+    },
     "已展开" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -580,6 +613,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Open"
+          }
+        }
+      }
+    },
+    "已拍 %lld 张" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld taken"
           }
         }
       }
@@ -639,6 +683,17 @@
         }
       }
     },
+    "开" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "On"
+          }
+        }
+      }
+    },
     "开场" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -657,6 +712,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Switch the lamp on"
+          }
+        }
+      }
+    },
+    "开灯闪烁" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lamp flicker"
           }
         }
       }
@@ -723,6 +789,50 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Colour negative"
+          }
+        }
+      }
+    },
+    "往上挪" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move up"
+          }
+        }
+      }
+    },
+    "往下挪" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move down"
+          }
+        }
+      }
+    },
+    "往右挪" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move right"
+          }
+        }
+      }
+    },
+    "往左挪" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Move left"
           }
         }
       }
@@ -826,28 +936,6 @@
         }
       }
     },
-    "按住看原片" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hold to see the original"
-          }
-        }
-      }
-    },
-    "按住看负片" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Hold to see the negative"
-          }
-        }
-      }
-    },
     "换下一个焦距" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -892,6 +980,17 @@
         }
       }
     },
+    "收起放大镜" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Put the loupe away"
+          }
+        }
+      }
+    },
     "放下相机" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -899,6 +998,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Leave the camera"
+          }
+        }
+      }
+    },
+    "放大倍数" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Magnification"
           }
         }
       }
@@ -1376,6 +1486,17 @@
         }
       }
     },
+    "照片还在相机里" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Still in the camera"
+          }
+        }
+      }
+    },
     "片基" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1504,6 +1625,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Paper"
+          }
+        }
+      }
+    },
+    "看原片" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show the original"
+          }
+        }
+      }
+    },
+    "看负片" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Show the negative"
           }
         }
       }

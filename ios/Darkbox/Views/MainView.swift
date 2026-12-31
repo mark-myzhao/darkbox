@@ -71,6 +71,7 @@ struct MainView: View {
             case .settings: SettingsView()
             }
         }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3)     // keys that stand side by side have no room for more
     }
 
     /// The open roll: the camera it is in, or its pictures.

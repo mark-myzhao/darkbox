@@ -4,6 +4,8 @@ import SwiftUI
 struct TableView: View {
     @Environment(Darkroom.self) private var room
     @GestureState private var holdsCompare = false
+    /// When the compare key was touched, and what it did before.
+    @State private var compareTouch = (start: Date.distantPast, wasComparing: false)
     @State private var isRemoving = false
 
     var body: some View {
@@ -28,14 +30,7 @@ struct TableView: View {
     private var tools: some View {
         VStack(spacing: 0) {
             ToolButton(icon: "rotate.left", label: tr("旋转 90°")) { room.rotate() }
-            Image(systemName: "square.righthalf.filled")
-                .font(.system(size: 19, weight: .medium)).frame(width: 44, height: 40)
-                .contentShape(Rectangle())
-                .gesture(DragGesture(minimumDistance: 0).updating($holdsCompare) { _, holds, _ in holds = true })
-                .onChange(of: holdsCompare) { room.isComparing = holdsCompare }
-                .accessibilityLabel(room.hasNegatives ? tr("按住看负片") : tr("按住看原片"))
-                .accessibilityAddTraits(.isButton)
-                .accessibilityAction { room.isComparing.toggle() }
+            compareKey
             Menu {
                 Button(tr("镜像"), systemImage: "arrow.left.and.right") { room.flip() }
                 if room.hasNegatives {
@@ -62,6 +57,27 @@ struct TableView: View {
         }
         .foregroundStyle(Color.ink)
         .offset(x: 8)       // the icons stand at the edge of the screen, not their wide touch areas
+    }
+
+    /// Shows the original while it is held. A tap keeps it until the next tap.
+    private var compareKey: some View {
+        Image(systemName: "square.righthalf.filled")
+            .font(.system(size: 19, weight: .medium)).frame(width: 44, height: 40)
+            .foregroundStyle(room.isComparing ? Color.card : .ink)
+            .background { if room.isComparing { RoundedRectangle(cornerRadius: 7).fill(Color.ink).padding(.horizontal, 5).padding(.vertical, 3) } }
+            .contentShape(Rectangle())
+            .gesture(DragGesture(minimumDistance: 0).updating($holdsCompare) { _, holds, _ in holds = true })
+            .onChange(of: holdsCompare) {
+                if holdsCompare {
+                    compareTouch = (.now, room.isComparing)
+                    room.isComparing = true
+                } else {
+                    room.isComparing = compareTouch.start.timeIntervalSinceNow > -0.3 && !compareTouch.wasComparing
+                }
+            }
+            .accessibilityLabel(room.hasNegatives ? tr("看负片") : tr("看原片"))
+            .accessibilityAddTraits(room.isComparing ? [.isButton, .isSelected] : .isButton)
+            .accessibilityAction { room.isComparing.toggle() }
     }
 
     private var picture: some View {
@@ -105,7 +121,7 @@ struct TableView: View {
                 }
                 Text(note)
             }
-            .font(.system(size: 13))
+            .scaledFont(13) { .system(size: $0) }
             .foregroundStyle(Color.ink)
             .padding(.horizontal, 10).padding(.vertical, 5)
             .background(Color.paper.opacity(0.92), in: RoundedRectangle(cornerRadius: 7))

@@ -209,7 +209,7 @@ private struct PushLabel: View {
                                 .shadow(color: .black.opacity(on ? 0 : 0.3), radius: 1, y: 1)
                         }
                         .overlay { Circle().strokeBorder(Color.filmBlack.opacity(0.55), lineWidth: 1) }
-                        .padding(.vertical, 8).contentShape(Rectangle()).padding(.vertical, -8)      // easier to hit
+                        .tallerTouchArea(10)
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(tr("增感 \(stops) 档"))

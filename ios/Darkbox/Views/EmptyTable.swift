@@ -10,11 +10,11 @@ struct EmptyTable: View {
             Spacer()
             if let p = room.progress {
                 ProgressView().tint(.ink)
-                Text(p).font(.system(size: 14)).foregroundStyle(Color.mute)
+                Text(p).scaledFont(14) { .system(size: $0) }.foregroundStyle(Color.mute)
             } else {
                 door
                 if let problem = room.problem {
-                    Text(problem).font(.system(size: 13)).foregroundStyle(Color.mute).multilineTextAlignment(.center)
+                    Text(problem).scaledFont(13) { .system(size: $0) }.foregroundStyle(Color.mute).multilineTextAlignment(.center)
                 }
             }
             Spacer()
@@ -30,7 +30,7 @@ struct EmptyTable: View {
             VStack(spacing: 6) {
                 Carton(film: FilmCatalog.shared.film(unfinished?.film ?? room.settings.lastFilm).box).scaleEffect(0.62)
                     .frame(width: 200, height: 150).allowsHitTesting(false).accessibilityHidden(true)
-                Text(title(unfinished)).font(.system(size: 18, weight: .bold))
+                Text(title(unfinished)).scaledFont(18) { .system(size: $0, weight: .bold) }.multilineTextAlignment(.center)
             }
             .padding(EdgeInsets(top: 14, leading: 0, bottom: 20, trailing: 0))
             .frame(maxWidth: .infinity)
