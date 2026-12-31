@@ -991,17 +991,6 @@
         }
       }
     },
-    "收起放大镜" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Put the loupe away"
-          }
-        }
-      }
-    },
     "放下相机" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1020,17 +1009,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Magnification"
-          }
-        }
-      }
-    },
-    "放大镜" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Loupe"
           }
         }
       }
@@ -1823,6 +1801,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Light table"
+          }
+        }
+      }
+    },
+    "观片镜" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loupe"
           }
         }
       }

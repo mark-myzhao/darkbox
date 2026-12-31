@@ -1,27 +1,32 @@
 import UIKit
 
 /// A magnifier in a black barrel. It enlarges the pictures below it, and gets the one in its middle in full sharpness.
-/// Turning its ring sets how many times it enlarges.
+/// Turning its ring sets how many times it enlarges. While it is not in use, its glass is plain.
 final class LoupeView: UIView {
-    private static let diameter: CGFloat = 210
+    static let diameter: CGFloat = 210
     private static let rim: CGFloat = 11
-    /// The ring is thin, so a finger may also touch it a little inside.
-    private static let ringReach: CGFloat = 28
+    /// The ring is thin, so a finger may also touch it a little outside. Everything inside of it moves the loupe.
+    private static let ringReach: CGFloat = 10
     private static let strengths = 2.0...5.0
     /// How much stronger one radian makes it.
     private static let gearing = 1.4
-    private let glass = UIView()
+    private let glass = Glass()
     /// Holds copies of the slides in the table's coordinates, whose origin lies in the middle of the glass.
     private let copies = UIView()
     private let ring = UIImageView(image: LoupeView.ringImage)
     private var images: [UIImageView] = []
-    private let closeKey = LoupeView.makeKey(), strengthKey = LoupeView.makeKey()
+    private let strengthKey = LoupeView.makeKey()
     private var sharp: (frame: Frame, image: UIImage)?
     private var wanted: Frame?
     private var loading: Task<Void, Never>?
     var onLoad: () -> Void = {}
-    var onClose: () -> Void = {}
     var onNextStrength: () -> Void = {}
+    /// Someone who does not use touch takes the loupe out or puts it back.
+    var onActivate: () -> Void {
+        get { glass.onActivate }
+        set { glass.onActivate = newValue }
+    }
+    var isInUse = false { didSet { showUse() } }
 
     init() {
         let bounds = CGRect(x: 0, y: 0, width: Self.diameter, height: Self.diameter)
@@ -35,15 +40,10 @@ final class LoupeView: UIView {
         addSubview(glass)
         addSubview(ring)
         addSubview(UIImageView(image: Self.light))
-        let cross = UIImage(systemName: "xmark", withConfiguration: UIImage.SymbolConfiguration(pointSize: 13, weight: .semibold))
-        closeKey.setImage(cross, for: .normal)
-        closeKey.accessibilityLabel = tr("收起放大镜")
         strengthKey.accessibilityLabel = tr("放大倍数")
-        closeKey.addAction(UIAction { [weak self] _ in self?.onClose() }, for: .touchUpInside)
         strengthKey.addAction(UIAction { [weak self] _ in self?.onNextStrength() }, for: .touchUpInside)
-        addSubview(closeKey)
         addSubview(strengthKey)
-        placeKeys(onLeft: false)
+        showUse()
         layer.shadowPath = UIBezierPath(ovalIn: bounds).cgPath
         layer.shadowOpacity = 0.4
         layer.shadowRadius = 12
@@ -53,15 +53,20 @@ final class LoupeView: UIView {
     required init?(coder: NSCoder) { fatalError("not used") }
 
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        hypot(point.x - bounds.midX, point.y - bounds.midY) <= bounds.width / 2
-            || closeKey.frame.contains(point) || strengthKey.frame.contains(point)
+        hypot(point.x - bounds.midX, point.y - bounds.midY) <= Self.diameter / 2 + Self.ringReach
+            || isInUse && strengthKey.frame.contains(point)
     }
 
-    /// The keys sit on the right of the barrel, or on its left where they would be off the screen.
-    func placeKeys(onLeft: Bool) {
-        let side: CGFloat = onLeft ? -1 : 1, x = cos(CGFloat.pi / 5) * Self.diameter / 2, y = sin(CGFloat.pi / 5) * Self.diameter / 2
-        closeKey.center = CGPoint(x: bounds.midX + side * x, y: bounds.midY - y)
-        strengthKey.center = CGPoint(x: bounds.midX + side * x, y: bounds.midY + y)
+    private func showUse() {
+        copies.alpha = isInUse ? 1 : 0
+        strengthKey.alpha = isInUse ? 1 : 0
+        glass.accessibilityTraits = isInUse ? [.button, .selected] : .button
+    }
+
+    /// The key sits on the right of the barrel, or on its left where it would be off the screen.
+    func placeKey(onLeft: Bool) {
+        let side: CGFloat = onLeft ? -1 : 1, angle = CGFloat.pi / 5, radius = Self.diameter / 2
+        strengthKey.center = CGPoint(x: bounds.midX + side * cos(angle) * radius, y: bounds.midY + sin(angle) * radius)
     }
 
     // MARK: Its strength
@@ -84,9 +89,9 @@ final class LoupeView: UIView {
     /// The direction from the middle of the loupe to a point beside it on the table's view.
     func angle(at point: CGPoint) -> CGFloat { atan2(point.y - center.y, point.x - center.x) }
 
-    /// The same, but nil if the point is not on the ring.
+    /// The same, but nil if the point is inside the ring.
     func ringAngle(at point: CGPoint) -> CGFloat? {
-        hypot(point.x - center.x, point.y - center.y) > Self.diameter / 2 - Self.ringReach ? angle(at: point) : nil
+        hypot(point.x - center.x, point.y - center.y) > Self.inner ? angle(at: point) : nil
     }
 
     // MARK: How it looks
@@ -174,24 +179,11 @@ final class LoupeView: UIView {
 
     /// `point` is the middle of the glass on the table, and `scale` how much larger than the table it shows the pictures.
     func show(_ slides: [SlideView], around point: CGPoint, scale: CGFloat, load: @escaping (Frame) async -> CGImage?) {
-        let reach = glass.bounds.width / 2 / scale
-        let area = CGRect(x: point.x - reach, y: point.y - reach, width: 2 * reach, height: 2 * reach)
-        let below = slides.filter { $0.image != nil && $0.frame.intersects(area) }.sorted { $0.layer.zPosition < $1.layer.zPosition }
-        while images.count < below.count {
-            let view = UIImageView()
-            view.contentMode = .scaleAspectFit
-            images.append(view)
-            copies.addSubview(view)
-        }
-        for (i, view) in images.enumerated() {
-            view.isHidden = i >= below.count
-            guard i < below.count else { continue }
-            view.frame = below[i].frame
-            view.image = sharp?.frame == below[i].picture ? sharp?.image : below[i].image
-        }
+        let slides = slides.filter { $0.image != nil }.sorted { $0.layer.zPosition < $1.layer.zPosition }
+        UIView.performWithoutAnimation { copy(slides) }     // while the loupe glides, only the way to its middle changes
         copies.transform = CGAffineTransform(scaleX: scale, y: scale).translatedBy(x: -point.x, y: -point.y)
 
-        let middle = below.last { $0.frame.contains(point) }?.picture
+        let middle = slides.last { $0.frame.contains(point) }?.picture
         guard let middle, middle != wanted else { return }
         wanted = middle
         loading?.cancel()
@@ -204,5 +196,47 @@ final class LoupeView: UIView {
             sharp = (middle, UIImage(cgImage: new))
             onLoad()
         }
+    }
+
+    private func copy(_ slides: [SlideView]) {
+        while images.count < slides.count {
+            let view = UIImageView()
+            view.contentMode = .scaleAspectFit
+            images.append(view)
+            copies.addSubview(view)
+        }
+        for (i, view) in images.enumerated() {
+            view.isHidden = i >= slides.count
+            guard i < slides.count else { continue }
+            view.frame = slides[i].frame
+            view.image = sharp?.frame == slides[i].picture ? sharp?.image : slides[i].image
+        }
+    }
+}
+
+/// The glass stands for the whole loupe in VoiceOver, Voice Control and Switch Control.
+private final class Glass: UIView {
+    var onActivate: () -> Void = {}
+
+    override init(frame: CGRect) {
+        super.init(frame: frame)
+        isAccessibilityElement = true
+        accessibilityLabel = tr("观片镜")
+    }
+
+    required init?(coder: NSCoder) { fatalError("not used") }
+
+    /// In the part that is on the screen, for the middle is not while the loupe rests.
+    override var accessibilityActivationPoint: CGPoint {
+        get {
+            let visible = accessibilityFrame.intersection(window?.bounds ?? .infinite)
+            return CGPoint(x: visible.midX, y: visible.midY)
+        }
+        set {}
+    }
+
+    override func accessibilityActivate() -> Bool {
+        onActivate()
+        return true
     }
 }

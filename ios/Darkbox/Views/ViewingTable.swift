@@ -1,19 +1,17 @@
 import SwiftUI
 
-/// The viewing table with its lamp, loupe and keys.
+/// The viewing table with its lamp and keys.
 struct ViewingTable: View {
     @Environment(Darkroom.self) private var room
     /// Whether everything but the pictures is hidden.
     @Binding var isPure: Bool
-    @State private var hasLoupe = false
     /// How many times the loupe enlarges. Not among the settings, whose lamp level would lay out the table with every change.
     @AppStorage("loupeStrength") private var loupeStrength = 3.0
 
     var body: some View {
         let rolls = room.viewedRolls
         GeometryReader { screen in
-            LightTable(layout: TableLayout(rolls: rolls, places: room.slidePlaces), hasLoupe: hasLoupe,
-                       loupeStrength: loupeStrength,
+            LightTable(layout: TableLayout(rolls: rolls, places: room.slidePlaces), loupeStrength: loupeStrength,
                        insets: UIEdgeInsets(top: screen.safeAreaInsets.top + Band.height, left: 0,
                                             bottom: screen.safeAreaInsets.bottom + 64, right: 0),
                        actions: actions)
@@ -21,7 +19,7 @@ struct ViewingTable: View {
                 .background(LinearGradient.lamp)
                 .ignoresSafeArea()
         }
-        .overlay { Lamp(isPure: isPure, hasLoupe: $hasLoupe) }
+        .overlay { Lamp(isPure: isPure) }
         .overlay { note(isEmpty: rolls.isEmpty) }
         .statusBarHidden(isPure)
         .accessibilityAction(.escape) { room.stopViewing() }
@@ -33,7 +31,6 @@ struct ViewingTable: View {
               open: { room.view($0) },
               move: { room.lay($0) },
               tapTable: { withAnimation(.easeInOut(duration: 0.22)) { isPure.toggle() } },
-              closeLoupe: { hasLoupe = false },
               setLoupeStrength: { loupeStrength = $0 })
     }
 
@@ -53,7 +50,6 @@ private struct Lamp: View {
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @Environment(\.colorScheme) private var scheme
     var isPure: Bool
-    @Binding var hasLoupe: Bool
     @State private var isLit = false
     /// How dark the table is, 0...1. It darkens the film as well, because all its light comes from the lamp.
     @State private var shade = Self.darkness
@@ -77,8 +73,6 @@ private struct Lamp: View {
         HStack(spacing: 0) {
             BarKey(icon: isLit ? "lightbulb.fill" : "lightbulb", label: isLit ? tr("关灯") : tr("开灯"), isOn: isLit) { switchLamp(on: !isLit) }
             if isLit { LampSlider(level: level).padding(.horizontal, 8).transition(.opacity) }
-            BarKey(icon: "magnifyingglass", label: tr("放大镜"), isOn: hasLoupe) { hasLoupe.toggle() }
-                .accessibilityAddTraits(hasLoupe ? .isSelected : [])
             if room.hasMovedSlides {
                 BarKey(icon: "square.grid.2x2", label: tr("摆回原位")) { isTidying = true }
                     .confirmationDialog(tr("把挪动过的照片都摆回原位？"), isPresented: $isTidying, titleVisibility: .visible) {
