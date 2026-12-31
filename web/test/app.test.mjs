@@ -45,6 +45,10 @@ async function openApp(context) {
   page.on('pageerror', error => page.errors.push(error.message));
   await page.addInitScript(() => {
     window.firstShown = () => __app.F[[...document.querySelectorAll('#thumbs .frame')].findIndex(frame => !frame.hidden)];
+    window.openRollNamed = name => {
+      document.getElementById('rollbtn').click();
+      [...document.querySelectorAll('#rollmenu [role=menuitemradio]')].find(item => item.querySelector('span').textContent === name).click();
+    };
   });
   await page.goto(url);
   await ready(page);
@@ -134,10 +138,10 @@ const storedCount = page => page.evaluate(() => new Promise(resolve => {
     event.target.result.transaction('data').objectStore('data').count().onsuccess = e => { event.target.result.close(); resolve(e.target.result); };
   };
 }));
-// Average colours on a coarse grid over the first picture of the 'digital' or 'negative' side.
-const displayed = async (page, mode) => {
-  await click(page, `#kind [data-v=${mode}]`);
-  await page.waitForFunction(mode => document.body.dataset.kind === mode && Darkbox.isReady(firstShown()), mode);
+// Average colours on a coarse grid over the first picture of a roll.
+const displayed = async (page, name) => {
+  await page.evaluate(name => openRollNamed(name), name);
+  await page.waitForFunction(name => document.getElementById('rolln').textContent === name && Darkbox.isReady(firstShown()), name);
   await ready(page);
   return page.evaluate(() => {
     __app.go(__app.F.indexOf(firstShown()), 1);
@@ -161,8 +165,6 @@ const displayed = async (page, mode) => {
 test('starts empty, without sample photos', async t => {
   const page = await openApp(await newContext(t));
   assert.deepEqual(await summary(page), { frames: 0, readable: 0, shots: [], state: 'empty', notice: '' });
-  await click(page, '#kind [data-v=negative]');
-  assert.equal((await summary(page)).state, 'empty');
   assert.deepEqual(page.errors, []);
 });
 
@@ -240,10 +242,10 @@ test('photos and adjustments come back looking the same', async t => {
     exposure.dispatchEvent(new Event('change'));
   });
   await addPhotos(page, 2, { negative: true });
-  const before = [await displayed(page, 'digital'), await displayed(page, 'negative')].flat();
+  const before = [await displayed(page, '导入 1'), await displayed(page, '负片 1')].flat();
   await relaunch(page);
   assert.equal(await page.evaluate(() => document.body.dataset.kind), 'negative');
-  const after = [await displayed(page, 'digital'), await displayed(page, 'negative')].flat();
+  const after = [await displayed(page, '导入 1'), await displayed(page, '负片 1')].flat();
   const difference = Math.max(...after.map((value, i) => Math.abs(value - before[i])));
   assert.ok(difference < 3, `colours moved by ${difference}`);
   assert.equal((await summary(page)).frames, 4);
@@ -377,9 +379,8 @@ test('the roll menu opens from the camera while the film strip is away', async t
   assert.equal((await summary(page)).state, 'work');
 });
 
-test('everything added on the negative side stays there', async t => {
+test('everything imported as a negative stays one', async t => {
   const page = await openApp(await newContext(t));
-  await click(page, '#kind [data-v=negative]');
   // One with an orange mask, and three pictures without any that show something else.
   const files = await page.evaluate(async () => {
     const pictures = [];
@@ -395,7 +396,9 @@ test('everything added on the negative side stays there', async t => {
     return pictures;
   }).then(all => all.map((bytes, i) => ({ name: `n${i}.jpg`, mimeType: 'image/jpeg', buffer: Buffer.from(bytes) })));
   const sides = () => page.evaluate(() => __app.F.map(frame => frame.sim ? 'digital' : 'negative'));
-  await page.setInputFiles('#file', files.slice(1));
+  await click(page, '#shootb');
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#nrneg').tap()]);
+  await chooser.setFiles(files.slice(1));
   await page.waitForFunction(() => __app.F.length === 3); await ready(page);
   await page.setInputFiles('#file', files);
   await page.waitForFunction(() => __app.F.length === 7); await ready(page);
@@ -639,27 +642,41 @@ test('a shot still being encoded is developed with the others', async t => {
 
 test('a shot still being encoded stays on its roll when another one is opened', async t => {
   const page = await openApp(await newContext(t));
+  await addPhotos(page, 1);
   await startRoll(page, 0);
-  await page.evaluate(() => {
+  const shootAndLeave = () => page.evaluate(() => {
     document.getElementById('shut').click();
     document.getElementById('dev').click();
-    document.querySelector('#kind [data-v=negative]').click();
+    openRollNamed('导入 1');
   });
-  await page.waitForFunction(() => __app.rolls[0].shots.length === 1);
+  await shootAndLeave();
+  await page.waitForFunction(() => __app.rolls[1].shots.length === 1);
   await flush(page);
   await relaunch(page);
-  assert.deepEqual((await summary(page)).shots, [1]);
-  await click(page, '#kind [data-v=digital]');
+  assert.deepEqual((await summary(page)).shots, [0, 1]);
+  await page.evaluate(() => openRollNamed(__app.rolls[1].name));
   await page.waitForFunction(() => document.getElementById('vf').videoWidth > 0);
+  await shootAndLeave();
+  await page.waitForFunction(() => __app.rolls[1].shots.length === 2);
+  await page.evaluate(() => openRollNamed(__app.rolls[1].name));
+  await develop(page);
+  assert.equal((await summary(page)).frames, 3);
+  assert.deepEqual(page.errors, []);
+});
+
+test('each shot keeps the exposure compensation it was taken with, also after a relaunch', async t => {
+  const page = await openApp(await newContext(t));
+  await startRoll(page, 1);
+  await page.locator('#ec').press('ArrowRight');
   await page.evaluate(() => {
     document.getElementById('shut').click();
-    document.querySelector('#kind [data-v=negative]').click();
+    document.getElementById('ec').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));   // before it is encoded
   });
   await page.waitForFunction(() => __app.rolls[0].shots.length === 2);
-  await click(page, '#kind [data-v=digital]');
+  await relaunch(page);
+  assert.equal(await page.locator('#ecv').textContent(), '+0.7');
   await develop(page);
-  assert.equal((await summary(page)).frames, 2);
-  assert.deepEqual(page.errors, []);
+  assert.deepEqual(await page.evaluate(() => __app.F.map(frame => frame.sim.ev)), [.5, .8]);
 });
 
 test('the camera is tried again for each new roll', async t => {
@@ -679,9 +696,9 @@ test('nothing else can be touched while a video is saved', async t => {
   await addPhotos(page, 1);
   await page.evaluate(() => { __app.setTab('export'); document.querySelector('#xk [data-v=vid]').click(); });
   await click(page, '#sv');
-  assert.ok(await page.evaluate(() => !!document.getElementById('kind').closest('[inert]') && !document.getElementById('cancel').closest('[inert]')));
+  assert.ok(await page.evaluate(() => !!document.getElementById('rollbtn').closest('[inert]') && !document.getElementById('cancel').closest('[inert]')));
   await page.waitForFunction(() => document.body.dataset.export === 'done', null, { timeout: 30000 });
-  assert.ok(await page.evaluate(() => !document.querySelector('[inert] #kind')));
+  assert.ok(await page.evaluate(() => !document.querySelector('[inert] #rollbtn')));
 });
 
 test('changing the paper of a developed roll is kept', async t => {
@@ -782,16 +799,17 @@ test('a roll cannot be deleted during an import', async t => {
   assert.equal(await page.locator('#rollmenu .del').count(), 1);
 });
 
-test('a slow photo does not undo switching to the other side', async t => {
+test('a slow photo does not undo switching to another roll', async t => {
   const page = await openApp(await newContext(t));
   await addPhotos(page, 1);
+  await addPhotos(page, 1, { negative: true });
   await slowDownDecoding(page);
   await flush(page);
   await page.reload();
   await page.waitForFunction(() => self.Darkbox?.isOpen);
-  await click(page, '#kind [data-v=negative]');
-  await page.waitForTimeout(1500);
-  assert.equal(await page.evaluate(() => document.body.dataset.kind), 'negative');
+  await page.evaluate(() => openRollNamed('导入 1'));
+  await page.waitForTimeout(2500);
+  assert.equal(await page.evaluate(() => document.body.dataset.kind), 'digital');
 });
 
 test('swapping a pair while storage is full keeps the negative', async t => {

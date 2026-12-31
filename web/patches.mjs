@@ -120,11 +120,17 @@ async function bigShow(){const x=f(),q=++bseq,wanted=()=>q===bseq;
     replace: 'async function cropTo(blob,fmt){blob=await Darkbox.read(blob);'
   },
   // Encoding a shot takes a moment. Upstream then adds it to whichever roll is open by that time,
-  // or drops it if developing has begun. Remember the roll and let developing wait.
+  // or drops it if developing has begun, and reads the exposure wheel only then. Remember both,
+  // and let developing wait.
   {
     name: 'add a shot to the roll it was taken on',
     find: 'function takeShot(b){const r=roll();',
-    replace: 'let encoding=Promise.resolve();\nfunction takeShot(b,r=roll()){'
+    replace: 'let encoding=Promise.resolve();\nfunction takeShot(b,r=roll(),ec=r?.ec||0){'
+  },
+  {
+    name: 'keep the exposure compensation the shot was taken with',
+    find: 'b.ec=r.ec||0;',
+    replace: 'b.ec=ec;'
   },
   {
     name: 'leave the screen alone when another roll is open by then',
@@ -134,8 +140,8 @@ async function bigShow(){const x=f(),q=++bseq,wanted=()=>q===bseq;
   {
     name: 'encode a shot',
     find: "c.toBlob(takeShot,'image/jpeg',.95)}",
-    replace: `const r=roll();loads++;
-  const shot=new Promise(resolve=>c.toBlob(resolve,'image/jpeg',.95)).then(b=>{loads--;c.width=c.height=0;if(b)takeShot(b,r);else Darkbox.showNotice('刚才那张没有拍上，请再拍一次','dismiss')}).catch(console.error);
+    replace: `const r=roll(),ec=r.ec||0;loads++;
+  const shot=new Promise(resolve=>c.toBlob(resolve,'image/jpeg',.95)).then(b=>{loads--;c.width=c.height=0;if(b)takeShot(b,r,ec);else Darkbox.showNotice('刚才那张没有拍上，请再拍一次','dismiss')}).catch(console.error);
   encoding=Promise.all([encoding,shot])}`
   },
   {
@@ -208,8 +214,8 @@ async function bigShow(){const x=f(),q=++bseq,wanted=()=>q===bseq;
   },
   {
     name: 'prepare the next frame after removing one',
-    find: "openRoll([...rolls].reverse().find(q=>modeOf(q)==='digital'));return}}all()};",
-    replace: "openRoll([...rolls].reverse().find(q=>modeOf(q)==='digital'));return}}solve();F.forEach((_,i)=>thumb(i));if(cur<0){ui();draw()}else sel(cur)};"
+    find: 'openLast();return}}all()};',
+    replace: "openLast();return}}solve();F.forEach((_,i)=>thumb(i));if(cur<0){ui();draw()}else sel(cur)};"
   },
   // Upstream drops shots that fail to develop. Keep them undeveloped: in the same roll if
   // nothing came out, otherwise in a roll of their own next to the developed one.

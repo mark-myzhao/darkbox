@@ -120,6 +120,7 @@
       rolls: page.rolls.map(roll => ({
         ...without(roll, 'lastF'),
         shots: roll.shots.map(refer),
+        compensations: roll.shots.map(shot => shot.ec || 0),
         lastFrame: page.frames.indexOf(roll.lastF)
       })),
       frames: page.frames.map(frame => ({
@@ -220,8 +221,9 @@
         ref: frame.ref && { ...frame.ref, ...Darkbox.frameFields(restoreImage(frame.ref.image)) }
       });
     }
-    for (const { lastFrame, ...roll } of state.rolls) {
-      page.addRoll({ ...roll, shots: roll.shots.map(id => new Stored(id)), lastF: page.frames[lastFrame] });
+    for (const { lastFrame, compensations = [], ...roll } of state.rolls) {
+      const shots = roll.shots.map((id, i) => Object.assign(new Stored(id), { ec: compensations[i] || 0 }));
+      page.addRoll({ ...roll, shots, lastF: page.frames[lastFrame] });
     }
     for (const mode of ['negative', 'digital']) {
       page.currentRolls[mode] = page.rolls.find(roll => roll.id === state.currentRolls[mode]) || null;

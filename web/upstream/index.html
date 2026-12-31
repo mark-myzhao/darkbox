@@ -2055,6 +2055,19 @@ body:not([data-dtray="paper"]) .dtray #spaper, body:not([data-dtray="ev"]) .dtra
 .dtray #spaper button:focus-visible { outline: 2px solid var(--ink); outline-offset: 4px; }
 @media (max-width: 340px) { .dtray #spaper button { padding-left: 6px; } .dtray #spaper button b { font-size: 12px; font-stretch: 75%; } }
 @media (prefers-reduced-motion: reduce) { .dtray #spaper button { transition: none; } }
+/* Loading sheet: two imports and shooting, three equal keys */
+#nr .pair:not(.one) { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+#nr .pair:not(.one) > * { min-width: 0; padding-left: 4px; padding-right: 4px; white-space: nowrap; }
+/* Exposure compensation: a knurled thumb wheel with a small reading window beside it */
+.ec { justify-self: start; display: flex; align-items: center; gap: 8px; touch-action: none; cursor: ew-resize; -webkit-tap-highlight-color: transparent; border-radius: 6px; }
+.ec output { flex: none; width: 46px; height: 30px; box-sizing: border-box; border-radius: 6px; display: grid; place-items: center; color: #16140F; font: 800 13px/1 var(--f-text); font-variant-numeric: tabular-nums; letter-spacing: .01em;
+  background: linear-gradient(#E4E0D3, #F6F3EA 60%); box-shadow: inset 0 2px 3px rgba(0, 0, 0, .32), 0 0 0 1px #000, 0 1px 0 1px rgba(255, 255, 255, .16); cursor: pointer; }
+.ec .wheel { flex: none; width: 72px; height: 30px; justify-self: auto; }
+.ec:focus-visible { outline: 2px solid #F6F3EA; outline-offset: 4px; }
+body:not([data-shot="on"]) .ec { opacity: .45; pointer-events: none; }
+.finder video, .finder canvas { filter: brightness(var(--ecb, 1)); }
+@media (orientation: landscape) and (max-height: 520px) { body[data-state="shoot"] .ec { align-self: stretch; } body[data-state="shoot"] .ec .wheel { display: block; flex: 1; width: auto; } }
+@media (max-width: 350px) { .ec { gap: 6px; } .ec output { width: 40px; font-size: 12px; } .ec .wheel { width: 52px; } }
 /*CRAFT2-END*/
 </style>
 </head>
@@ -2084,10 +2097,6 @@ body:not([data-dtray="paper"]) .dtray #spaper, body:not([data-dtray="ev"]) .dtra
 <header class="band">
   <div class="band-left">
     <h1 class="wordmark">暗盒</h1>
-    <div class="seg seg-kind" role="radiogroup" aria-label="工作区" id="kind">
-      <button type="button" role="radio" aria-checked="true" data-v="digital">数码</button>
-      <button type="button" role="radio" aria-checked="false" data-v="negative">负片</button>
-    </div>
   </div>
   <div class="band-actions">
     <p class="boxmark" aria-hidden="true"><i class="reg"></i><b id="bm1"></b><span id="bm2"></span></p>
@@ -2170,7 +2179,7 @@ body:not([data-dtray="paper"]) .dtray #spaper, body:not([data-dtray="ev"]) .dtra
           <p class="tank" id="shmsg" role="status"></p>
         </div>
         <div class="cam-bot">
-          <i class="wheel" aria-hidden="true"></i>
+          <div class="ec" id="ec" role="slider" tabindex="0" aria-label="曝光补偿" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><output id="ecv">±0</output><i class="wheel" aria-hidden="true"></i></div>
           <button class="shutter" type="button" id="shut" aria-label="快门"></button>
           <button class="btn" type="button" id="dev">冲扫</button>
         </div>
@@ -2366,7 +2375,7 @@ body:not([data-dtray="paper"]) .dtray #spaper, body:not([data-dtray="ev"]) .dtra
     <div class="car" role="group" aria-label="胶卷" id="nrc"></div>
     <div class="scale" aria-hidden="true" id="nrsc"></div>
   </div>
-  <div class="pair" id="nrpair"><button class="btn-line" type="button" id="nrimp">导入照片</button><button class="btn" type="button" id="nrgo">开始</button></div>
+  <div class="pair" id="nrpair"><button class="btn-line" type="button" id="nrneg">导入负片</button><button class="btn-line" type="button" id="nrimp">导入照片</button><button class="btn" type="button" id="nrgo">开始</button></div>
 </dialog>
 <dialog id="about" class="sheet" aria-labelledby="abt" tabindex="-1">
   <button class="dlg-x" type="button" id="abx" aria-label="关闭"></button>
@@ -2404,11 +2413,11 @@ const B={on:'full',fmt:'auto',label:'',inv:0,cov:0,font:'pix',w:{thin:.35,full:.
 let mode='negative';const kindOf=x=>x.sim?'digital':'negative';
 // Rolls: negative roll (neg), imported digital roll (sim), shot roll (shoot). Each frame remembers its roll; the strip shows only the current roll
 const rolls=[],cr={negative:null,digital:null},modeOf=r=>r.kind==='neg'?'negative':'digital',roll=()=>cr[mode];let rid=0;
-function newRoll(kind,o){const n=rolls.filter(r=>r.kind===kind).length+1,r={id:++rid,kind,stock:'roll',name:kind==='neg'?'第 '+n+' 卷':'导入 '+n,shots:[],state:'done',...o};rolls.push(r);cr[modeOf(r)]=r;return r}
+function newRoll(kind,o){const n=rolls.filter(r=>r.kind===kind&&r.name!=='示例卷').length+1,r={id:++rid,kind,stock:'roll',name:kind==='neg'?'负片 '+n:'导入 '+n,shots:[],state:'done',...o};rolls.push(r);cr[modeOf(r)]=r;return r}
 function rollFor(kind){const c=cr[kind==='neg'?'negative':'digital'],r=c&&c.kind===kind?c:[...rolls].reverse().find(r=>r.kind===kind)||newRoll(kind);cr[modeOf(r)]=r;return r}
 const nOf=q=>F.filter(x=>x.roll===q.id).length;let loads=0,newImp=false;
 // No empty rolls: on leaving a roll, rolls in the same workspace with no frames and no shots are removed
-function prune(keep){if(loads)return;for(let i=rolls.length-1;i>=0;i--){const q=rolls[i];if(q!==keep&&modeOf(q)===mode&&!q.shots.length&&q.state!=='developing'&&!nOf(q)){rolls.splice(i,1);if(cr[mode]===q)cr[mode]=null}}}
+function prune(keep){if(loads)return;for(let i=rolls.length-1;i>=0;i--){const q=rolls[i];if(q!==keep&&!q.shots.length&&q.state!=='developing'&&!nOf(q)){rolls.splice(i,1);for(const k in cr)if(cr[k]===q)cr[k]=null}}}
 const inRoll=x=>!!roll()&&x.roll===roll().id,num=()=>F.slice(0,cur+1).filter(inRoll).length;
 let F=[],cur=0,T=1,playing=0,pick='',busy=false,full=false,hold=false,tab='look',DUR=3,VRES=4096,JRES=4096,cancelled=false;
 // Film simulation: LM is luts/luts.json (films and papers); SIM remembers the last film and paper, reused for newly added photos
@@ -2472,7 +2481,7 @@ let doorFilm='';function doorCarton(){if(!LM)return;const id=SIM.film||LM.films[
   if(!h){h=document.createElement('div');h.className='door-ctn';h.setAttribute('aria-hidden','true');b.querySelector('.door-art').replaceWith(h)}h.innerHTML=carton(id,'135');doorFilm=id}
 function ui(){const x=f();if(!x)doorCarton();if(!x)body.style.setProperty('--sleeve',mode==='digital'&&LM?SLEEVE(SIM.film||LM.films[0].id):NEGSLEEVE);   // empty table: the band follows the film on the door
   if(x){mode=kindOf(x);cr[mode]=rolls.find(r=>r.id===x.roll)||cr[mode]}const r=roll(),shoot=!!r&&r.state!=='done';
-  body.dataset.state=shoot?'shoot':x?'work':'empty';body.dataset.kind=mode;setSeg('kind',mode);body.dataset.roll=r?r.kind:'';rollMenu();shoot?shootUi():(stopCam(),latent(0),delete body.dataset.shot);$('bm1').textContent=shoot?r.name:x?dlabel(x).toUpperCase():'';$('bm2').textContent=shoot?r.fmt+'-'+r.cap:x?F.filter(inRoll).length+' EXP':'';
+  body.dataset.state=shoot?'shoot':x?'work':'empty';body.dataset.kind=mode;body.dataset.roll=r?r.kind:'';rollMenu();shoot?shootUi():(stopCam(),latent(0),delete body.dataset.shot);$('bm1').textContent=shoot?r.name:x?dlabel(x).toUpperCase():'';$('bm2').textContent=shoot?r.fmt+'-'+r.cap:x?F.filter(inRoll).length+' EXP':'';
   if(r&&r.kind==='shoot'&&LM){const lb=$('lockbox');if(lb.dataset.of!==String(r.id)){lb.dataset.of=r.id;lb.innerHTML=fbox(r.film,r.paper,r.fmt,true)}}
   {let n=0;frames().forEach((b,i)=>{const on=inRoll(F[i]);b.hidden=!on;if(on)b.firstChild.textContent='▸'+(++n);i===cur?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current')})}
   if(!x){msg('');return}const sim=!!x.sim,ref=!!x.ref;r&&r.kind==='shoot'?body.dataset.locked='1':delete body.dataset.locked;$('retl').textContent=sim?'移到负片':'移到数码';$('retype').hidden=!x.blob||(!sim&&!LM);
@@ -2542,7 +2551,7 @@ $('crop').onclick=()=>{full=!full;ui();draw()};
 $('rot').onclick=()=>{f().rot=(f().rot+3)%4;thumb(cur);draw();previews();adjPv()};$('flip').onclick=()=>{f().flip=!f().flip;thumb(cur);draw();previews();adjPv()};
 $('reset').onclick=()=>{const x=f();Object.assign(x,{adj:zero(),base:null,gray:null,flip:false,rot:x.ref?0:x.rot0});if(x.sim)x.sim.ev=EV0;pick='';full=false;T=1;all()};
 $('rm').onclick=()=>{const x=f();if(!x)return;stop();if(x.ref)dropRef(x);E.free(x);F.splice(cur,1);frames()[cur].remove();{let n=-1;for(let i=cur;i<F.length&&n<0;i++)if(inRoll(F[i]))n=i;for(let i=cur-1;i>=0&&n<0;i--)if(inRoll(F[i]))n=i;cur=n}pick='';full=false;T=1;
-  {const r=roll();if(cur<0&&r&&r.kind==='shoot'){rolls.splice(rolls.indexOf(r),1);cr.digital=null;solve();openRoll([...rolls].reverse().find(q=>modeOf(q)==='digital'));return}}all()};
+  {const r=roll();if(cur<0&&r&&r.kind==='shoot'){rolls.splice(rolls.indexOf(r),1);cr.digital=null;solve();openLast();return}}all()};
 // Matching a reference print: once aligned, the animation ends on the user's own image
 function attach(x,R,blob,A){if(x.ref)dropUrl(x),E.freeRef(x);else{x.rotN=x.rot;x.flipN=x.flip}x.ref={...R,blob,url:URL.createObjectURL(blob),pm:A.pm,rc:E.refCrop(R),on:true};x.rot=0;x.flip=false;x.warn2=A.score<.4?'成片和底片对不上':''}
 const dropUrl=x=>{try{URL.revokeObjectURL(x.ref.url)}catch(_){}};
@@ -2552,7 +2561,7 @@ const nameOf=b=>b.name.replace(/\.\w+$/,'');
 // mode: 'neg' always a negative; 'photo' always a digital photo; 'auto' looks for the orange mask, and treats the batch as photos if no negative is found
 async function addFiles(fs,mode){fs=fs.filter(b=>/^image\//.test(b.type)||/\.(jpe?g|png|tiff?|webp)$/i.test(b.name));if(!fs.length)return;if(mode==='photo')return addPhotos(fs);loads++;try{return await addNegs(fs,mode)}finally{loads--;rollMenu()}}
 // Negatives (or auto-detection): counted in loads so a roll cannot be deleted while its frames are still arriving
-async function addNegs(fs,mode){stop();const L=[];let n=0;body.dataset.state='work';
+async function addNegs(fs,mode){stop();const L=[];let n=0;if(newImp){newImp=false;prune();newRoll('neg')}body.dataset.state='work';
   for(const b of fs){msg('正在分析 '+(++n)+'/'+fs.length,'busy');try{L.push({b,im:await E.load(b)})}catch(_){msg('打不开 '+b.name,'warn');await new Promise(r=>setTimeout(r,1800))}}
   if(!L.length){ui();draw();return}
   // Every picture added on the negative side becomes a frame; a reference print is only added with the print button
@@ -2566,22 +2575,23 @@ $('refs').onclick=async()=>{const x=f();if(!x.ref||!x.blob)return;stop();const n
 // In the digital workspace everything dropped in is a photo and goes to the current import roll; in the negative workspace everything is a negative
 const imode=()=>mode==='digital'?'photo':'neg';
 $('addb').onclick=$('pickb').onclick=()=>{newImp=false;$('file').click()};
-$('file').onchange=e=>{const fs=[...e.target.files];e.target.value='';addFiles(fs,imode())};$('file').addEventListener('cancel',()=>{newImp=false});
+$('file').onchange=e=>{const fs=[...e.target.files];e.target.value='';addFiles(fs,newImp==='neg'?'neg':newImp?'photo':imode())};$('file').addEventListener('cancel',()=>{newImp=false});
 // When auto-detection is wrong, tapping the other half of the workspace switch moves this frame over
 $('retype').onclick=async()=>{const x=f();if(!x||!x.blob)return;stop();const i=cur;msg('正在重新载入','busy');
   try{if(x.sim){const im=await E.load(x.blob);E.free(x);Object.assign(x,im,{sim:null,stock:x.demo?'gold':rollFor('neg').stock,roll:rollFor('neg').id,_b:null,ref:null,base:null,gray:null,adj:zero()});solve()}
     else{if(!LM)return;if(x.ref)dropRef(x);const im=await E.loadPhoto(x.blob);E.free(x);Object.assign(x,im,{sim:{film:SIM.film,paper:SIM.paper,ev:EV0},stock:'sim',roll:rollFor('sim').id,_b:null,ref:null,base:null,gray:null,adj:zero(),rot:0,rot0:0,flip:false});await simLoad(x);solve()}
     pick='';full=false;T=1;thumb(i);ui();draw()}catch(_){msg('换不过来，请重新添加这一张','warn')}};
-// Workspaces: negatives and digital each have their own frames; switching returns to the frame last viewed there
+// Every roll is on one shelf. Negatives and simulated film still have their own tools, and the page follows the kind of the roll that is open
 function setMode(v){if(v===mode)return;mode=v;openRoll(roll())}
+const openLast=()=>{const r=rolls[rolls.length-1];if(!r)mode='digital';openRoll(r)};
 function openRoll(r){prune(r);if(r){cr[modeOf(r)]=r;mode=modeOf(r)}let i=r?F.findIndex(x=>x.roll===r.id&&x===r.lastF):-1;if(i<0&&r)i=F.findIndex(x=>x.roll===r.id);if(i>=0)sel(i);else{stop();cur=-1;pick='';full=false;ui()}}
 const rcol=q=>q.kind==='neg'?NEGSLEEVE:q.kind==='shoot'?SLEEVE(q.film):'#F4F1E6';
 // Roll shelf: an import roll is a stack of prints, shot and negative rolls are a canister; the count is on the right, or a counter for an unfinished roll
 function rollMenu(){const r=roll();$('rolln').textContent=r?r.name:'新卷';const m=$('rollmenu');m.innerHTML='';
-  for(const q of rolls)if(modeOf(q)===mode){const o=document.createElement('button'),live=q.state!=='done';o.type='button';o.setAttribute('role','menuitemradio');o.setAttribute('aria-checked',String(q===r));
-    o.innerHTML='<i class="rm-ico '+(q.kind==='sim'?'pr':'cn')+'" style="--c:'+rcol(q)+'"></i><span></span>'+(q.kind==='shoot'?'<em>'+q.fmt+'</em>':'')+'<b'+(live?' class="live"':'')+'>'+(q.state==='developing'?'冲扫中':live?(q.shots.length>=q.cap?'待冲扫':q.shots.length+'/'+q.cap):nOf(q)+' 张')+'</b>';o.querySelector('span').textContent=q.name;
+  for(const q of rolls){const o=document.createElement('button'),live=q.state!=='done';o.type='button';o.setAttribute('role','menuitemradio');o.setAttribute('aria-checked',String(q===r));
+    o.innerHTML='<i class="rm-ico '+(q.kind==='sim'?'pr':'cn')+'" style="--c:'+rcol(q)+'"></i><span></span>'+(q.kind==='shoot'?'<em>'+q.fmt+'</em>':q.kind==='neg'?'<em>负片</em>':'')+'<b'+(live?' class="live"':'')+'>'+(q.state==='developing'?'冲扫中':live?(q.shots.length>=q.cap?'待冲扫':q.shots.length+'/'+q.cap):nOf(q)+' 张')+'</b>';o.querySelector('span').textContent=q.name;
     o.onclick=()=>openRoll(q);m.append(o)}
-  for(const[act,cls,t]of mode==='negative'?[['neg','cn','新卷']]:[['shoot','cn','新卷']]){const n=document.createElement('button');n.type='button';n.setAttribute('role','menuitem');n.className='new';n.dataset.act=act;n.innerHTML='<i class="rm-ico add '+cls+'"></i>'+t;n.onclick=()=>openNew(act);m.append(n)}
+  for(const[act,cls,t]of[['shoot','cn','新卷']]){const n=document.createElement('button');n.type='button';n.setAttribute('role','menuitem');n.className='new';n.dataset.act=act;n.innerHTML='<i class="rm-ico add '+cls+'"></i>'+t;n.onclick=()=>openNew(act);m.append(n)}
   // Deleting the current roll: not while it is being developed, a load is running or an export is running
   if(r&&r.state!=='developing'&&!loads&&!busy){const d=document.createElement('button');d.type='button';d.setAttribute('role','menuitem');d.className='new del';d.innerHTML='<i class="rm-ico bin"></i>删除这一卷';d.onclick=()=>askDel(r);m.append(d)}}
 // Confirmation first: a deleted roll cannot be brought back
@@ -2589,12 +2599,12 @@ let delR=null;function askDel(r){delR=r;const n=nOf(r)+r.shots.length;$('delt').
 function delRoll(r){if(!r||!rolls.includes(r)||r.state==='developing'||loads||busy)return false;stop();if(roll()===r&&r.state==='shooting')stopCam();
   for(let i=F.length-1;i>=0;i--)if(F[i].roll===r.id){const x=F[i];if(x.ref)dropRef(x);E.free(x);frames()[i].remove();F.splice(i,1)}
   r.shots=[];rolls.splice(rolls.indexOf(r),1);for(const k in cr)if(cr[k]===r)cr[k]=null;cur=-1;pick='';full=false;T=1;solve();latent(0);ui();
-  openRoll([...rolls].reverse().find(q=>modeOf(q)===mode));return true}
+  openLast();return true}
 $('delx').onclick=()=>$('delq').close();$('delgo').onclick=()=>{$('delq').close();delRoll(delR);delR=null};
 {const b=$('rollbtn'),m=$('rollmenu'),shut=()=>{m.hidden=true;b.setAttribute('aria-expanded','false')};
   b.onclick=()=>{if(!m.hidden){shut();return}rollMenu();m.hidden=false;b.setAttribute('aria-expanded','true');const r=b.getBoundingClientRect();m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.min(r.bottom+6,innerHeight-m.offsetHeight-8)+'px';m.querySelector('[aria-checked=true]')?.focus()};
   m.addEventListener('click',shut);addEventListener('pointerdown',e=>{if(!m.hidden&&!m.contains(e.target)&&!b.contains(e.target))shut()});addEventListener('keydown',e=>{if(e.key==='Escape')shut()});addEventListener('resize',shut)}
-seg('kind',setMode);
+
 $('aboutb').onclick=()=>{$('about').showModal();$('about').focus()};$('abx').onclick=()=>$('about').close();$('about').addEventListener('click',e=>{if(e.target===$('about'))$('about').close()});
 // While shooting on a phone the strip is put away; the film memo on the camera opens the same roll menu
 $('shmemo').onclick=()=>{const m=$('rollmenu');rollMenu();m.hidden=false;const r=$('shmemo').getBoundingClientRect();m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.min(r.bottom+6,innerHeight-m.offsetHeight-8)+'px';m.querySelector('[aria-checked=true]')?.focus()};
@@ -2669,13 +2679,14 @@ function nrFx(){const c=car.scrollLeft+car.clientWidth/2,S=slides(),P=S.map(s=>{
   car.addEventListener('keydown',e=>{const g=e.target.closest('.ct-pushset'),d={ArrowRight:1,ArrowLeft:-1}[e.key];if(!g||!d)return;e.preventDefault();e.stopPropagation();const r=$$('[role=radio]',g),n=r[(r.indexOf(document.activeElement)+d+r.length)%r.length];n.focus();n.click()},true);
   $('nrk').onclick=e=>{const b=e.target.closest('button');if(b)nrGo(+b.dataset.i)}}
 // 'neg' new negative roll; 'shoot' load a roll to shoot; 'sim' pick photos straight into a new import roll
-function openNew(k){if(k==='sim'){newImp=true;$('file').click();return}if(k==='neg'){if(loads)return;prune();newRoll('neg');openRoll(roll());return}if(!LM){msg('胶片数据没有载入','warn');return}NR.kind=k;$('nrs').hidden=k!=='shoot';$('nrt').textContent=k==='shoot'?'装卷':'新卷';$('nrgo').textContent=k==='shoot'?'去拍':'开始';$('nrimp').hidden=k!=='shoot';$('nrpair').classList.toggle('one',k!=='shoot');$('nr').dataset.k=k;
+function openNew(k){if(k==='sim'){newImp=true;$('file').click();return}if(k==='neg'){if(loads)return;prune();newRoll('neg');openRoll(roll());return}if(!LM){msg('胶片数据没有载入','warn');return}NR.kind=k;$('nrs').hidden=k!=='shoot';$('nrt').textContent=k==='shoot'?'装卷':'新卷';$('nrgo').textContent=k==='shoot'?'去拍':'开始';$('nrimp').hidden=$('nrneg').hidden=k!=='shoot';$('nrpair').classList.toggle('one',k!=='shoot');$('nr').dataset.k=k;
   // Opens on the film used last (and its push setting), so going to shoot is one tap
   if(k==='shoot'){if(!car.children.length)nrBuild();const b=baseOf(SIM.film);NR.push=pushOf(SIM.film);for(const g of $$('.ct-pushset',car))for(const q of g.children)q.setAttribute('aria-checked',String(+q.dataset.v===(g.closest('.slide').dataset.v===b?NR.push:0)));
     $('nr').showModal();nrGo(Math.max(0,NR.ids.indexOf(b)),true)}else $('nr').showModal();$('nr').focus()}
 
 $('nrx').onclick=()=>$('nr').close();for(const d of[$('nr'),$('delq')])d.addEventListener('click',e=>{if(e.target===d)d.close()});
 // Importing from the same sheet: the chosen film (and its paper) become the starting look of the imported photos
+$('nrneg').onclick=()=>{$('nr').close();newImp='neg';$('file').click()};
 $('nrimp').onclick=()=>{SIM.film=NR.film;SIM.paper=paperFor(NR.film)||SIM.paper;$('nr').close();newImp=true;$('file').click()};$('shootb').onclick=()=>openNew('shoot');
 $('nrgo').onclick=async()=>{
   await camStart();   // The page reloads the first time the camera is allowed, so ask for the camera first, then open the roll
@@ -2699,10 +2710,20 @@ async function camStart(){if(cam||camOff)return;try{cam=await navigator.mediaDev
 // A shot frame is just an undeveloped frame on the strip
 function latent(n){const L=$$('.latent',$('thumbs'));while(L.length>n)$('thumbs').removeChild(L.pop());for(let i=L.length;i<n;i++){const d=document.createElement('div');d.className='latent';d.setAttribute('aria-hidden','true');d.innerHTML='<span>▸'+(i+1)+'</span><i></i>';$('rollbtn').after(d)}}
 function stopCam(){if(cam){for(const t of cam.getTracks())t.stop();cam=null;$('vf').srcObject=null}}
-function shootUi(){const r=roll(),on=r.state==='shooting';body.dataset.fmt=r.fmt;body.dataset.shot=!on?'dev':r.shots.length>=r.cap?'ready':'on';$('shfmt').textContent=r.fmt;body.style.setProperty('--sleeve',SLEEVE(r.film));$('shn').textContent=String(r.shots.length).padStart(2,'0');$('shc').textContent=r.cap;$('shfilm').textContent=r.name;latent(r.shots.length);frameUi();$('fl').textContent=(r.fl||35)+'mm';
+function shootUi(){const r=roll(),on=r.state==='shooting';body.dataset.fmt=r.fmt;body.dataset.shot=!on?'dev':r.shots.length>=r.cap?'ready':'on';$('shfmt').textContent=r.fmt;body.style.setProperty('--sleeve',SLEEVE(r.film));$('shn').textContent=String(r.shots.length).padStart(2,'0');$('shc').textContent=r.cap;$('shfilm').textContent=r.name;latent(r.shots.length);frameUi();ecUi();$('fl').textContent=(r.fl||35)+'mm';
   $('shut').disabled=!on||r.shots.length>=r.cap;$('dev').disabled=!on||!r.shots.length;body.dataset.cam=camOff?'off':'on';if(on&&!cam&&!camOff)camStart().then(()=>{if(camOff)body.dataset.cam='off'})}
 // Shots go into the roll without being shown; nothing is visible before developing
-function takeShot(b){const r=roll();if(!r||r.state!=='shooting'||r.shots.length>=r.cap||!b)return;r.shots.push(b);const fd=$('finder');fd.classList.remove('snap');void fd.offsetWidth;fd.classList.add('snap');const c=$('cam');c.classList.remove('adv');void c.offsetWidth;c.classList.add('adv');rollMenu();shootUi()}
+// Exposure compensation: a thumb wheel with seven stops from -1 to +1. It stays where it is set for the roll; each shot remembers its own value,
+// the finder brightens or darkens with it, and developing adds it to the frame's exposure
+const ECS=[-1,-.7,-.3,0,.3,.7,1],ecI=r=>Math.max(0,ECS.indexOf(r&&r.ec||0));
+function ecSet(i){const r=roll();if(!r||r.state!=='shooting')return;i=Math.max(0,Math.min(ECS.length-1,i));r.ec=ECS[i];ecUi()}
+function ecUi(){const r=roll(),v=r&&r.ec||0;$('ecv').textContent=v?(v>0?'+':'−')+Math.abs(v).toFixed(1):'±0';$('ec').setAttribute('aria-valuenow',v);$('ec').setAttribute('aria-valuetext',$('ecv').textContent);$('finder').style.setProperty('--ecb',String(2**(v/2.2)))   /* the filter multiplies gamma-encoded values, so the factor is taken through the gamma */}
+{const e=$('ec'),w=e.querySelector('.wheel'),STEP=16;let d=null,off=0;
+  e.addEventListener('pointerdown',ev=>{const r=roll();if(!r||r.state!=='shooting')return;d={x:ev.clientX,i:ecI(r),off,moved:false,out:ev.target.closest('output')};e.setPointerCapture(ev.pointerId)});
+  e.addEventListener('pointermove',ev=>{if(!d)return;const dx=ev.clientX-d.x;if(Math.abs(dx)>4)d.moved=true;if(!d.moved)return;off=d.off+dx;w.style.backgroundPositionX=off+'px';const i=Math.max(0,Math.min(ECS.length-1,d.i+Math.round(dx/STEP)));if(i!==ecI(roll()))ecSet(i)});
+  const up=()=>{if(d&&!d.moved&&d.out)ecSet(3);d=null};e.addEventListener('pointerup',up);e.addEventListener('pointercancel',()=>{d=null});
+  e.addEventListener('keydown',ev=>{const k=ev.key,s=k==='ArrowRight'||k==='ArrowUp'?1:k==='ArrowLeft'||k==='ArrowDown'?-1:0;if(s){ev.preventDefault();ecSet(ecI(roll())+s)}else if(k==='Home'||k==='0'){ev.preventDefault();ecSet(3)}})}
+function takeShot(b){const r=roll();if(!r||r.state!=='shooting'||r.shots.length>=r.cap||!b)return;b.ec=r.ec||0;r.shots.push(b);const fd=$('finder');fd.classList.remove('snap');void fd.offsetWidth;fd.classList.add('snap');const c=$('cam');c.classList.remove('adv');void c.offsetWidth;c.classList.add('adv');rollMenu();shootUi()}
 $('shut').onclick=()=>{const v=$('vf');if(cam&&v.videoWidth){const w=v.videoWidth,h=v.videoHeight,g=frameOf(roll(),w,h),cw=g.fw,ch=g.fh;   // the part of the live view inside the bright frame
   const c=document.createElement('canvas');c.width=cw;c.height=ch;c.getContext('2d').drawImage(v,(w-cw)/2,(h-ch)/2,cw,ch,0,0,cw,ch);c.toBlob(takeShot,'image/jpeg',.95)}else $('shf').click()};
 $('shf').onchange=e=>{const fs=[...e.target.files];e.target.value='';for(const b of fs)takeShot(b)};
@@ -2710,7 +2731,7 @@ $('shf').onchange=e=>{const fs=[...e.target.files];e.target.value='';for(const b
 async function cropTo(blob,fmt){const im=await createImageBitmap(blob),w=im.width,h=im.height,a=fmt==='120'?1:w>=h?1.5:1/1.5;let cw=w,ch=Math.round(w/a);if(ch>h){ch=h;cw=Math.round(h*a)}
   const s=Math.min(1,4096/Math.max(cw,ch)),c=document.createElement('canvas');c.width=Math.round(cw*s);c.height=Math.round(ch*s);c.getContext('2d').drawImage(im,(w-cw)/2,(h-ch)/2,cw,ch,0,0,c.width,c.height);im.close?.();return new Promise(r=>c.toBlob(r,'image/jpeg',.95))}
 async function develop(){const r=roll();if(!r||r.state!=='shooting'||!r.shots.length)return;stopCam();r.state='developing';loads++;rollMenu();shootUi();const ids=[];let n=0;
-  for(const s of r.shots){$('shmsg').textContent='冲扫 '+(++n)+'/'+r.shots.length;try{const b=await cropTo(s,r.fmt),im=await E.loadPhoto(b),x={...im,blob:b,ref:null,name:r.name.replace(/\s+/g,'')+'_'+String(n).padStart(2,'0'),demo:false,rot:0,rot0:0,flip:false,adj:zero(),stock:'sim', roll:r.id,base:null,gray:null,sim:{film:r.film,paper:r.paper,ev:EV0}};await simLoad(x);ids.push(push(x))}catch(_){}}
+  for(const s of r.shots){$('shmsg').textContent='冲扫 '+(++n)+'/'+r.shots.length;try{const b=await cropTo(s,r.fmt),im=await E.loadPhoto(b),x={...im,blob:b,ref:null,name:r.name.replace(/\s+/g,'')+'_'+String(n).padStart(2,'0'),demo:false,rot:0,rot0:0,flip:false,adj:zero(),stock:'sim', roll:r.id,base:null,gray:null,sim:{film:r.film,paper:r.paper,ev:+Math.max(-2,Math.min(1.5,EV0+(s.ec||0))).toFixed(1)}};await simLoad(x);ids.push(push(x))}catch(_){}}
   r.shots=[];r.state='done';loads--;$('shmsg').textContent='';if(!ids.length){rolls.splice(rolls.indexOf(r),1);cr.digital=null;openRoll(rolls.find(q=>q.kind!=='neg'));return}for(const i of ids)thumb(i);setTab('look');sel(ids[0]);T=START();play()}
 $('dev').onclick=develop;
 // ---------- Export ----------

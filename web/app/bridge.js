@@ -12,8 +12,8 @@ const bridge = {
 
   addFrame: push,
   addRoll(roll) { rolls.push(roll); rid = Math.max(rid, roll.id); },
-  // With no frame selected, so that a refresh while the first one loads can't switch modes.
-  showMode(value) { cur = -1; mode = value; openRoll(roll()); },
+  // With no frame selected, so that a refresh while the first one loads can't switch rolls.
+  showMode(value) { cur = -1; mode = value; if (roll()) openRoll(roll()); else openLast(); },
   isInOpenRoll: inRoll,
 
   solve,
