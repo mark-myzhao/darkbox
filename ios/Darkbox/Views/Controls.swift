@@ -53,18 +53,23 @@ struct PrimaryStyle: ButtonStyle {
 
 /// A large dark key that floats over pictures.
 struct RoundKey: View {
-    var icon: String
+    var icon: String?
+    /// Shown in place of an icon.
+    var title: String?
     var label: String
     var isOn = false
     var action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Image(systemName: icon).font(.system(size: 22, weight: .medium))
-                .foregroundStyle(isOn ? Color.filmBlack : .cream)
-                .frame(width: 56, height: 56)
-                .background(isOn ? AnyShapeStyle(LinearGradient.ivory) : AnyShapeStyle(Color.keyBlack), in: Circle())
-                .shadow(color: .black.opacity(0.35), radius: 6, y: 4)
+            Group {
+                if let icon { Image(systemName: icon).font(.system(size: 22, weight: .medium)) }
+                if let title { Text(title).font(.latin(17, heavy: true)) }
+            }
+            .foregroundStyle(isOn ? Color.filmBlack : .cream)
+            .frame(width: 56, height: 56)
+            .background(isOn ? AnyShapeStyle(LinearGradient.ivory) : AnyShapeStyle(Color.keyBlack), in: Circle())
+            .shadow(color: .black.opacity(0.35), radius: 6, y: 4)
         }
         .buttonStyle(ShutterStyle())
         .accessibilityLabel(label)

@@ -19,9 +19,8 @@ enum Timeline {
         return stops[i] + (stops[i + 1] - stops[i]) * k
     }
 
-    static func stage(at t: Double) -> Int {
-        t >= 0.93 ? 5 : t >= 0.615 ? 4 : t >= 0.52 ? 3 : t >= 0.36 ? 2 : t >= 0.1 ? 1 : 0
-    }
+    /// The nearest stop.
+    static func stage(at time: Double) -> Int { Int((position(of: time) * 5).rounded()) }
 
     /// Engine time for progress 0...1 of a clip. Starting from the negative holds it for 0.3 s first.
     static func clipTime(progress: Double, duration: Double, fromNegative: Bool) -> Double {

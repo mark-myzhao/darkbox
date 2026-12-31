@@ -8,8 +8,8 @@ struct SlidePlace: Codable, Equatable {
     var y: Double
 }
 
-/// Where everything lies on the viewing table: two columns day by day, with free room on both sides.
-/// It has a size of its own, and the screen shows it larger or smaller.
+/// Where everything lies on the viewing table: two columns day by day.
+/// It has a width of its own, which is scaled to that of the screen.
 struct TableLayout: Equatable {
     struct Slide: Equatable {
         var frame: Frame
@@ -22,12 +22,9 @@ struct TableLayout: Equatable {
         var origin: CGPoint
     }
 
-    /// The width of the two columns, which fills the screen at first.
-    static let columns: CGFloat = 400
-    static let side: CGFloat = 300
-    static let width = columns + 2 * side
+    static let width: CGFloat = 400
     static let gap: CGFloat = 14
-    static let cell = (columns - 3 * gap) / 2
+    static let cell = (width - 3 * gap) / 2
     static let headerHeight: CGFloat = 52
 
     var days: [Day] = []
@@ -41,7 +38,7 @@ struct TableLayout: Equatable {
         var y: CGFloat = 0, origins: [UUID: CGPoint] = [:], frames: [UUID: Frame] = [:]
         let moved = Set(places.map(\.frame))
         for day in days {
-            let origin = CGPoint(x: Self.side + Self.gap, y: y)
+            let origin = CGPoint(x: Self.gap, y: y)
             self.days.append(Day(date: day.id, origin: origin))
             // The place of a moved picture stays empty.
             for (i, frame) in day.frames.enumerated() {
@@ -62,14 +59,6 @@ struct TableLayout: Equatable {
     }
 
     func slide(at point: CGPoint) -> Slide? { slides.last { $0.rect.contains(point) } }
-
-    /// The picture at this point, otherwise the one whose middle is closest, if it is not further away than its
-    /// neighbour would be.
-    func nearestSlide(to point: CGPoint) -> Slide? {
-        if let slide = slide(at: point) { return slide }
-        func distance(_ slide: Slide) -> CGFloat { hypot(slide.center.x - point.x, slide.center.y - point.y) }
-        return slides.min { distance($0) < distance($1) }.flatMap { distance($0) <= Self.cell ? $0 : nil }
-    }
 
     /// Keeps the centre of a picture on the table, which can only grow downwards.
     static func clamped(_ center: CGPoint) -> CGPoint {

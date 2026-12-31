@@ -40,10 +40,12 @@ struct PixelBuffer {
         self.init(bytes: data, width: width, height: height)
     }
 
-    func cgImage() -> CGImage? {
+    /// If it is not opaque, the colours have to be multiplied by the opacity already.
+    func cgImage(isOpaque: Bool = true) -> CGImage? {
         guard let provider = CGDataProvider(data: Data(bytes) as CFData) else { return nil }
+        let alpha: CGImageAlphaInfo = isOpaque ? .noneSkipLast : .premultipliedLast
         return CGImage(width: width, height: height, bitsPerComponent: 8, bitsPerPixel: 32, bytesPerRow: width * 4,
-                       space: ImageLoading.sRGB, bitmapInfo: CGBitmapInfo(rawValue: CGImageAlphaInfo.noneSkipLast.rawValue),
+                       space: ImageLoading.sRGB, bitmapInfo: CGBitmapInfo(rawValue: alpha.rawValue),
                        provider: provider, decode: nil, shouldInterpolate: true, intent: .defaultIntent)
     }
 }

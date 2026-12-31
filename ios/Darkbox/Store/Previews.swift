@@ -2,10 +2,13 @@ import CoreGraphics
 import Foundation
 import Observation
 
-/// The small pictures around the table: frames on the strip, the film wall, and the adjustment tiles.
+/// The small pictures around the table: frames on the strip, the stages of the development, the film wall, and the
+/// adjustment tiles.
 @MainActor @Observable
 final class Previews {
     private(set) var thumbnails: [UUID: CGImage] = [:]
+    /// The current picture at each stop of the `Timeline`.
+    private(set) var stages: [Int: CGImage] = [:]
     /// The current photo on every film.
     private(set) var films: [String: CGImage] = [:]
     /// The current negative with each setting turned far down and far up.
@@ -60,19 +63,33 @@ final class Previews {
 
     func clearTiles() {
         pause()
+        stages = [:]
         films = [:]
         adjustments = [:]
     }
 
-    /// Draws the tiles for the picture on the table, one after another.
-    func refreshTiles(for job: RenderJob) {
+    /// Draws the stages and tiles for the picture on the table, one after another. There are no tiles to choose from if
+    /// its film is locked.
+    func refreshTiles(for job: RenderJob, isLocked: Bool) {
         pause()
         drawing = Task {
+            await drawStages(job)
+            if isLocked || Task.isCancelled { return }
             if job.frame.simulation == nil {
                 await drawAdjustments(job)
             } else {
                 await drawFilms(job)
             }
+        }
+    }
+
+    private func drawStages(_ job: RenderJob) async {
+        for (i, time) in Timeline.stops.enumerated() {
+            var stage = job
+            stage.time = time
+            let picture = await draw(stage)
+            if Task.isCancelled { return }
+            stages[i] = picture
         }
     }
 

@@ -70,7 +70,7 @@ enum Lab {
         }
     }
 
-    /// The picture as a piece of film: with its edges, whatever border is chosen for saving.
+    /// The picture as a piece of film on the lamp: with its edges, whatever border is chosen for saving.
     static func slide(_ frame: Frame, label: String, number: Int, longEdge: Int, disk: Disk,
                       renderer: Renderer) throws -> CGImage {
         try autoreleasepool {
@@ -78,7 +78,8 @@ enum Lab {
             let aspect = Geometry.cropAspect(crop: frame.crop, width: image.width, height: image.height), settings = BorderSettings()
             let border = try FilmBorder.make(FilmBorder.strip(for: settings, aspect: aspect), aspect: aspect, label: label.uppercased(),
                                              number: number, face: settings.face, width: settings.width, renderer: renderer)
-            let job = RenderJob(frame: frame, image: try renderer.texture(from: image), border: border, time: frame.finalTime)
+            let job = RenderJob(frame: frame, image: try renderer.texture(from: image), border: border, time: frame.finalTime,
+                                baseOpacity: frame.exposure == nil ? 0.88 : 0.84)
             return try renderer.thumbnail(job, longEdge: longEdge)
         }
     }

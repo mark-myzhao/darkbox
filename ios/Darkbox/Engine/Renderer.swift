@@ -11,6 +11,8 @@ struct RenderJob {
     var wholeScan = false
     var dissolve = false
     var showOriginal = false
+    /// Below 1, light comes through the film around the picture, and freely through its holes.
+    var baseOpacity = 1.0
 
     var geometry: Geometry {
         Geometry(width: image.width, height: image.height, crop: frame.crop, rotation: frame.rotation,
@@ -41,7 +43,7 @@ final class Renderer: @unchecked Sendable {
     /// Has to match `Uniforms` in Shader.swift, field by field.
     private struct Uniforms {
         var row0, row1, d0, slope, offset, base, levels, crop, window, tone, emulsion: SIMD4<Float>
-        var time, lightGain, lutSize: Float
+        var time, lightGain, lutSize, baseOpacity: Float
         var showsWholeScan, hasBorder, runsAcross, dissolves, isSimulation, isScan, isReversal, showsOriginal: Float
     }
 
@@ -180,7 +182,7 @@ final class Renderer: @unchecked Sendable {
             crop: vector(geometry.crop), window: vector(window), tone: vector(tone), emulsion: vector(emulsion),
             time: Float(job.time),
             lightGain: Float(light),
-            lutSize: Float(FilmCatalog.shared.n),
+            lutSize: Float(FilmCatalog.shared.n), baseOpacity: Float(job.baseOpacity),
             showsWholeScan: flag(job.wholeScan), hasBorder: flag(job.border != nil && !job.wholeScan),
             runsAcross: flag(job.border.map { !$0.shape.alongX } ?? false), dissolves: flag(job.dissolve),
             isSimulation: flag(film != nil), isScan: flag(isScan),
@@ -215,7 +217,8 @@ final class Renderer: @unchecked Sendable {
     func thumbnail(_ job: RenderJob, longEdge: Int) throws -> CGImage {
         let a = job.geometry.screenAspect, l = Double(longEdge)
         let w = max(2, Int(a >= 1 ? l : l * a)), h = max(2, Int(a >= 1 ? l / a : l))
-        guard let image = try render(job, width: w, height: h).cgImage() else { throw DarkboxError.cannotRender }
+        let pixels = try render(job, width: w, height: h)
+        guard let image = pixels.cgImage(isOpaque: job.baseOpacity == 1) else { throw DarkboxError.cannotRender }
         return image
     }
 

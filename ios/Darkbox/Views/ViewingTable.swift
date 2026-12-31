@@ -6,18 +6,21 @@ struct ViewingTable: View {
     /// Whether everything but the pictures is hidden.
     @Binding var isPure: Bool
     @State private var hasLoupe = false
+    /// How many times the loupe enlarges. Not among the settings, whose lamp level would lay out the table with every change.
+    @AppStorage("loupeStrength") private var loupeStrength = 3
 
     var body: some View {
         let days = room.viewingDays
         GeometryReader { screen in
             LightTable(layout: TableLayout(days: days, places: room.slidePlaces), hasLoupe: hasLoupe,
+                       loupeStrength: loupeStrength,
                        insets: UIEdgeInsets(top: screen.safeAreaInsets.top + Band.height, left: 0,
                                             bottom: screen.safeAreaInsets.bottom + 84, right: 0),
                        actions: actions)
                 .background(LinearGradient.lamp)
                 .ignoresSafeArea()
         }
-        .overlay { Lamp(isPure: isPure, hasLoupe: $hasLoupe) }
+        .overlay { Lamp(isPure: isPure, hasLoupe: $hasLoupe, loupeStrength: $loupeStrength) }
         .overlay { note(isEmpty: days.isEmpty) }
         .statusBarHidden(isPure)
         .accessibilityAction(.escape) { room.stopViewing() }
@@ -28,7 +31,8 @@ struct ViewingTable: View {
               describe: { "\(room.label(of: $0))，第 \(room.number(of: $0)) 张" + ($0.exposure == nil ? "" : "，还没冲扫") },
               open: { room.view($0) },
               move: { room.lay($0) },
-              tapTable: { withAnimation(.easeInOut(duration: 0.22)) { isPure.toggle() } })
+              tapTable: { withAnimation(.easeInOut(duration: 0.22)) { isPure.toggle() } },
+              showLoupe: { hasLoupe = true })
     }
 
     @ViewBuilder private func note(isEmpty: Bool) -> some View {
@@ -47,6 +51,7 @@ private struct Lamp: View {
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     var isPure: Bool
     @Binding var hasLoupe: Bool
+    @Binding var loupeStrength: Int
     @State private var isLit = false
     /// How dark the table is, 0...1. It darkens the film as well, because all its light comes from the lamp.
     @State private var shade = Self.darkness
@@ -63,18 +68,25 @@ private struct Lamp: View {
 
     /// Large, and at the bottom right where the thumb is.
     private var keys: some View {
-        VStack(alignment: .trailing, spacing: 10) {
-            if room.hasMovedSlides {
-                RoundKey(icon: "square.grid.2x2", label: "摆回原位") { isTidying = true }
-                    .confirmationDialog("把挪动过的照片都摆回原位？", isPresented: $isTidying, titleVisibility: .visible) {
-                        Button("摆回原位") { room.tidyTable() }
+        HStack(alignment: .bottom, spacing: 10) {
+            if isLit { LampSlider(level: level) } else { Spacer() }
+            RoundKey(icon: isLit ? "lightbulb.fill" : "lightbulb", label: isLit ? "关灯" : "开灯") { switchLamp(on: !isLit) }
+            VStack(spacing: 10) {
+                if hasLoupe {
+                    RoundKey(title: "\(loupeStrength)×", label: "放大 \(loupeStrength) 倍") {
+                        loupeStrength = [2, 3, 5].first { $0 > loupeStrength } ?? 2
                     }
-            }
-            HStack(spacing: 10) {
-                if isLit { LampSlider(level: level) } else { Spacer() }
-                RoundKey(icon: isLit ? "lightbulb.fill" : "lightbulb", label: isLit ? "关灯" : "开灯") { switchLamp(on: !isLit) }
+                }
                 RoundKey(icon: "magnifyingglass", label: "放大镜", isOn: hasLoupe) { hasLoupe.toggle() }
-                    .accessibilityHidden(true)      // it only enlarges what can be seen
+            }
+            .accessibilityHidden(true)      // the loupe only enlarges what can be seen
+            VStack(spacing: 10) {
+                if room.hasMovedSlides {
+                    RoundKey(icon: "square.grid.2x2", label: "摆回原位") { isTidying = true }
+                        .confirmationDialog("把挪动过的照片都摆回原位？", isPresented: $isTidying, titleVisibility: .visible) {
+                            Button("摆回原位") { room.tidyTable() }
+                        }
+                }
                 RoundKey(icon: "xmark", label: "离开观片台") { room.stopViewing() }
             }
         }
@@ -89,7 +101,10 @@ private struct Lamp: View {
         }
     }
 
-    /// A cold tube flickers before it burns.
+    /// A cold tube takes three tries before it burns: how dark it is, and for how many milliseconds. Never more than three
+    /// flashes in one second, which could harm people who are sensitive to light.
+    private static let flicker = [(0.88, 100), (0.35, 75), (0.8, 275), (0.25, 100), (0.7, 300), (0.18, 110), (0.45, 290)]
+
     private func switchLamp(on: Bool) {
         lighting?.cancel()
         withAnimation(.easeOut(duration: 0.2)) { isLit = on }
@@ -99,12 +114,12 @@ private struct Lamp: View {
             return
         }
         lighting = Task {
-            for (dark, pause) in [(0.45, 70), (0.85, 90), (0.3, 60), (0.6, 60)] {
-                shade = dark
+            for (dark, pause) in Self.flicker {
+                shade = level + (1 - level) * dark
                 try? await Task.sleep(for: .milliseconds(pause))
                 if Task.isCancelled { return }
             }
-            withAnimation(.easeOut(duration: 0.4)) { shade = level }
+            withAnimation(.easeOut(duration: 0.35)) { shade = level }
         }
     }
 }

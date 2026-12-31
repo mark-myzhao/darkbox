@@ -769,7 +769,7 @@ final class Darkroom {
     }
 
     private func refreshTiles() {
-        guard let frame, let image, !isLocked, !isViewing else { return }
-        previews.refreshTiles(for: RenderJob(frame: frame, image: image))
+        guard let frame, let image, !isViewing else { return }
+        previews.refreshTiles(for: RenderJob(frame: frame, image: image, dissolve: settings.video.dissolve), isLocked: isLocked)
     }
 }

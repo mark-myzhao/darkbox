@@ -169,6 +169,14 @@ final class DarkroomTests: XCTestCase {
         }
     }
 
+    func testDevelopedPictureShowsItsStages() async throws {
+        let room = openDarkroom()
+        _ = try shoot(1, in: room)
+        await room.develop()
+        room.playback.stop()
+        try await wait { room.previews.stages.count == Timeline.stops.count }
+    }
+
     // MARK: The viewing table
 
     func testShotsLieOnTheViewingTableAsNegativesUntilTheyAreDeveloped() async throws {

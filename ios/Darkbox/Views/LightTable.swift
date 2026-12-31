@@ -1,10 +1,11 @@
 import SwiftUI
 import UIKit
 
-/// The viewing table as a surface to move over and to zoom. Pictures can be picked up and laid somewhere else.
+/// The pictures on the viewing table, which scrolls up and down. They can be picked up and laid somewhere else.
 struct LightTable: UIViewRepresentable {
     var layout: TableLayout
     var hasLoupe: Bool
+    var loupeStrength: Int
     /// Space at the top and the bottom that keys may cover.
     var insets: UIEdgeInsets
     var actions: Actions
@@ -15,6 +16,8 @@ struct LightTable: UIViewRepresentable {
         var open: (Frame) -> Void
         var move: (SlidePlace) -> Void
         var tapTable: () -> Void
+        /// Undeveloped pictures are looked at through the loupe.
+        var showLoupe: () -> Void
     }
 
     func makeUIView(context: Context) -> LightTableView { LightTableView(actions: actions) }
@@ -23,6 +26,7 @@ struct LightTable: UIViewRepresentable {
         v.actions = actions
         v.insets = insets
         v.layout = layout
+        v.loupeStrength = loupeStrength
         v.hasLoupe = hasLoupe
     }
 }
@@ -31,6 +35,7 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
     var actions: LightTable.Actions
     var insets = UIEdgeInsets.zero { didSet { if insets != oldValue { scroll.contentInset = insets } } }
     var layout = TableLayout(days: [], places: []) { didSet { if layout != oldValue { placeAll() } } }
+    var loupeStrength = 1 { didSet { if loupeStrength != oldValue { updateLoupe() } } }
     var hasLoupe = false { didSet { if hasLoupe != oldValue { showLoupe() } } }
 
     private let scroll = UIScrollView()
@@ -40,21 +45,15 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
     /// Only the pictures on the screen and just around it.
     private var slides: [UUID: SlideView] = [:]
     private var lifted: (slide: SlideView, grip: CGPoint)?
-    /// The picture between the fingers when they began to zoom.
-    private var pinched: TableLayout.Slide?
     private var fittedSize = CGSize.zero
-    /// The zoom at which the two columns fill the screen.
-    private var normalZoom: CGFloat { bounds.width / TableLayout.columns }
-    /// Zoomed in this far, one picture fills the screen, so it is opened.
-    private let openingZoom: CGFloat = 1.8
+    /// Makes the table as wide as the screen.
+    private var scale: CGFloat { fittedSize.width / TableLayout.width }
 
     init(actions: LightTable.Actions) {
         self.actions = actions
         super.init(frame: .zero)
         scroll.delegate = self
         scroll.contentInsetAdjustmentBehavior = .never
-        scroll.isDirectionalLockEnabled = true
-        scroll.showsHorizontalScrollIndicator = false
         scroll.showsVerticalScrollIndicator = false
         scroll.alwaysBounceVertical = true
         scroll.addSubview(table)
@@ -79,18 +78,16 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
         guard bounds.size != fittedSize, bounds.width > 0 else { return }
         fittedSize = bounds.size
         scroll.frame = bounds
-        scroll.minimumZoomScale = normalZoom * 0.4
-        scroll.maximumZoomScale = normalZoom * 2.2
-        scroll.zoomScale = normalZoom
         loupe.center = CGPoint(x: bounds.midX, y: bounds.midY)
         placeAll()
-        scroll.contentOffset = CGPoint(x: TableLayout.side * normalZoom, y: -insets.top)
+        scroll.contentOffset = CGPoint(x: 0, y: -insets.top)
     }
 
     private func placeAll() {
-        let zoom = scroll.zoomScale
+        guard fittedSize != .zero else { return }
         table.bounds.size = layout.size
-        scroll.contentSize = CGSize(width: layout.size.width * zoom, height: layout.size.height * zoom)
+        table.transform = CGAffineTransform(scaleX: scale, y: scale)
+        scroll.contentSize = CGSize(width: bounds.width, height: layout.size.height * scale)
         table.center = CGPoint(x: scroll.contentSize.width / 2, y: scroll.contentSize.height / 2)
         marks.forEach { $0.removeFromSuperview() }
         marks = layout.days.map { day in
@@ -98,7 +95,7 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
             mark.attributedText = Self.text(for: day.date)
             mark.accessibilityLabel = day.date.formatted(date: .long, time: .omitted)
             mark.accessibilityTraits = .header
-            mark.frame = CGRect(x: day.origin.x, y: day.origin.y + 12, width: TableLayout.columns, height: 32)
+            mark.frame = CGRect(x: day.origin.x, y: day.origin.y + 12, width: TableLayout.width, height: 32)
             table.addSubview(mark)
             return mark
         }
@@ -145,36 +142,19 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
         return view
     }
 
-    // MARK: Moving over the table
-
-    func viewForZooming(in scrollView: UIScrollView) -> UIView? { table }
     func scrollViewDidScroll(_ scrollView: UIScrollView) { showVisibleSlides() }
-    func scrollViewDidZoom(_ scrollView: UIScrollView) { showVisibleSlides() }
-
-    func scrollViewWillBeginZooming(_ scrollView: UIScrollView, with view: UIView?) {
-        pinched = scroll.pinchGestureRecognizer.flatMap { layout.nearestSlide(to: $0.location(in: table)) }
-    }
-
-    func scrollViewDidEndZooming(_ scrollView: UIScrollView, with view: UIView?, atScale scale: CGFloat) {
-        guard scale >= normalZoom * openingZoom, lifted == nil, let slide = pinched else { return }
-        actions.open(slide.frame)
-        // Behind the opened picture, the table goes back to its normal size around it.
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { [weak self] in self?.showNormalSize(around: slide.center) }
-    }
-
-    private func showNormalSize(around point: CGPoint) {
-        scroll.zoomScale = normalZoom
-        let columns = TableLayout.side...(TableLayout.side + TableLayout.columns)
-        let x = columns.contains(point.x) ? TableLayout.side : point.x - TableLayout.columns / 2
-        let lowest = max(-insets.top, scroll.contentSize.height + insets.bottom - bounds.height)
-        scroll.contentOffset = CGPoint(x: min(max(0, x * normalZoom), scroll.contentSize.width - bounds.width),
-                                       y: min(max(-insets.top, point.y * normalZoom - bounds.midY), lowest))
-    }
 
     // MARK: Touching pictures
 
     @objc private func tapped(_ tap: UITapGestureRecognizer) {
-        if let slide = layout.slide(at: tap.location(in: table)) { actions.open(slide.frame) } else { actions.tapTable() }
+        guard let slide = layout.slide(at: tap.location(in: table)) else { return actions.tapTable() }
+        if slide.frame.exposure == nil {
+            actions.open(slide.frame)
+        } else {
+            scroll.scrollRectToVisible(scroll.convert(slide.rect, from: table), animated: false)
+            moveLoupe(to: convert(slide.center, from: table))
+            actions.showLoupe()
+        }
     }
 
     /// A finger that rests on the empty table must not keep it from moving.
@@ -220,16 +200,19 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
     @objc private func loupeMoved(_ pan: UIPanGestureRecognizer) {
         let move = pan.translation(in: self)
         pan.setTranslation(.zero, in: self)
+        moveLoupe(to: CGPoint(x: loupe.center.x + move.x, y: loupe.center.y + move.y))
+    }
+
+    private func moveLoupe(to point: CGPoint) {
         let area = bounds.inset(by: insets)     // never lost under the keys
-        loupe.center = CGPoint(x: min(area.maxX, max(area.minX, loupe.center.x + move.x)),
-                               y: min(area.maxY, max(area.minY, loupe.center.y + move.y)))
+        loupe.center = CGPoint(x: min(area.maxX, max(area.minX, point.x)), y: min(area.maxY, max(area.minY, point.y)))
         updateLoupe()
     }
 
     private func updateLoupe() {
         guard hasLoupe else { return }
         let point = table.convert(loupe.center, from: self)
-        loupe.show(Array(slides.values), around: point, zoom: scroll.zoomScale) { [actions] in await actions.picture($0, true) }
+        loupe.show(Array(slides.values), around: point, scale: scale * CGFloat(loupeStrength)) { [actions] in await actions.picture($0, true) }
     }
 }
 
@@ -247,6 +230,8 @@ final class SlideView: UIView {
         isAccessibilityElement = true
         accessibilityTraits = .button
         film.layer.shadowOpacity = 0.28
+        film.layer.shouldRasterize = true       // the shadow follows the holes in the film, which is slow to draw
+        film.layer.rasterizationScale = 3
         addSubview(film)
         setLifted(false)
     }
@@ -268,7 +253,6 @@ final class SlideView: UIView {
             let isFirst = film.image == nil
             film.image = UIImage(cgImage: new)
             film.frame = Self.fit(new, in: bounds)
-            film.layer.shadowPath = UIBezierPath(rect: film.bounds).cgPath
             onLoad()
             guard isFirst else { return }
             film.alpha = 0
@@ -297,7 +281,6 @@ final class SlideView: UIView {
 /// A round magnifier. It enlarges the pictures below it, and gets the one in its middle in full sharpness.
 private final class LoupeView: UIView {
     private static let diameter: CGFloat = 210
-    private static let magnification: CGFloat = 2.6
     private let glass = UIView()
     /// Holds copies of the slides in the table's coordinates, whose origin lies in the middle of the glass.
     private let copies = UIView()
@@ -333,9 +316,9 @@ private final class LoupeView: UIView {
         hypot(point.x - bounds.midX, point.y - bounds.midY) <= bounds.width / 2
     }
 
-    /// `point` is the middle of the glass on the table.
-    func show(_ slides: [SlideView], around point: CGPoint, zoom: CGFloat, load: @escaping (Frame) async -> CGImage?) {
-        let scale = zoom * Self.magnification, reach = glass.bounds.width / 2 / scale
+    /// `point` is the middle of the glass on the table, and `scale` how much larger than the table it shows the pictures.
+    func show(_ slides: [SlideView], around point: CGPoint, scale: CGFloat, load: @escaping (Frame) async -> CGImage?) {
+        let reach = glass.bounds.width / 2 / scale
         let area = CGRect(x: point.x - reach, y: point.y - reach, width: 2 * reach, height: 2 * reach)
         let below = slides.filter { $0.image != nil && $0.frame.intersects(area) }.sorted { $0.layer.zPosition < $1.layer.zPosition }
         while images.count < below.count {

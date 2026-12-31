@@ -25,7 +25,7 @@ actor Slides {
         let key = frame.id as NSUUID
         if !isSharp, let entry = drawn.object(forKey: key), entry.frame == frame, entry.number == number { return entry.picture }
         guard !Task.isCancelled, let renderer,
-              let picture = try? Lab.slide(frame, label: label, number: number, longEdge: isSharp ? 1800 : 560, disk: disk,
+              let picture = try? Lab.slide(frame, label: label, number: number, longEdge: isSharp ? 2700 : 560, disk: disk,
                                            renderer: renderer) else { return nil }
         if !isSharp { drawn.setObject(Entry(frame, number: number, picture), forKey: key) }
         return picture

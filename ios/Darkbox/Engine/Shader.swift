@@ -15,6 +15,7 @@ enum Shader {
         float time;
         float lightGain;        // for film simulation: exposure, in the scale the tables were made for, or plain for a scan
         float lutSize;
+        float baseOpacity;      // of the film around the picture; below 1, its holes are open
         // Switches, 0 or 1.
         float showsWholeScan, hasBorder, runsAcross, dissolves, isSimulation, isScan, isReversal, showsOriginal;
     };
@@ -164,7 +165,8 @@ enum Shader {
                         smoothstep(0., 1., clamp((printing - .12) / .88 * 1.75 - .75 * sqrt(lum), 0., 1.)));
         x = mix(xp, mix(x, pos, smoothstep(0., 1., printing)), max(U.dissolves, U.isReversal));
         x = mix(x, mix(pos, src, im), U.showsOriginal);
-        return float4(x + (h(fc) - .5) / 255., 1.);
+        float opacity = U.baseOpacity < 1. ? mix(mix(U.baseOpacity, 1., B.r) * (1. - B.g), 1., im) : 1.;
+        return float4((x + (h(fc) - .5) / 255.) * opacity, opacity);
     }
     """
 }

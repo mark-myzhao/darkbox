@@ -144,6 +144,24 @@ final class EngineTests: XCTestCase {
         XCTAssertEqual(m.shape.aspect, w.border120.af, accuracy: 0.003)
     }
 
+    func testLightComesThroughTheEdgesOfFilm() throws {
+        let photo = try Self.image("photo", raw: false), aspect = Double(photo.width) / Double(photo.height)
+        let border = try FilmBorder.make(.film135, aspect: aspect, label: "", number: 1, face: .pixel, width: 1, renderer: renderer)
+        let frame = Frame(roll: UUID(), name: "", file: "", simulation: Simulation(film: "kodak_portra_400"))
+        var job = RenderJob(frame: frame, image: try renderer.texture(from: photo), border: border)
+        let (width, height) = job.outputSize(longEdge: 600)
+        func opacities() throws -> [UInt8] {
+            let bytes = try renderer.render(job, width: width, height: height).bytes
+            return stride(from: 3, to: bytes.count, by: 4).map { bytes[$0] }
+        }
+        XCTAssertEqual(try opacities().min(), 255)
+        job.baseOpacity = 0.5
+        let film = try opacities()
+        XCTAssertEqual(film.min(), 0)                                               // the holes
+        XCTAssertEqual(film[width * height / 2 + width / 2], 255)                   // the picture
+        XCTAssertGreaterThan(film.filter { abs(Int($0) - 128) < 2 }.count, 1000)    // the base
+    }
+
     func testEveryLookupTableIsThere() throws {
         for film in FilmCatalog.shared.films {
             let suffixes = film.isNegative ? FilmCatalog.shared.papers.map(\.id) + ["neg"] : ["scan"]
