@@ -117,18 +117,20 @@ async function makeReferences() {
   // Film simulation
   const catalog = await fetch('luts/luts.json').then(r => r.json());
   const photo = frame(await engine.loadPhoto(await blob(images.photo)));
-  for (const [name, film, paper, ev, time] of [
+  for (const [name, film, paper, ev, time, size = 300] of [
     ['portra400', 'kodak_portra_400', 'kodak_portra_endura', 0.5, 1],
     ['portra400_neg', 'kodak_portra_400', 'kodak_portra_endura', 0.5, 0.51],
     ['vision500t_2383', 'kodak_vision3_500t', 'kodak_2383', -0.7, 1],
     ['velvia', 'fujifilm_velvia_100', null, 0, 1],
+    ['grain', 'kodak_portra_800_push2', 'kodak_portra_endura', 0, 1, 600],     // large enough to show the grain
   ]) {
+    const { base = null, grain, halo } = catalog.films.find(f => f.id === film);
     photo.sim = {
-      ev, n: catalog.n, gain: catalog.gain, base: catalog.films.find(f => f.id === film).base || null,
+      ev, n: catalog.n, gain: catalog.gain, base, grain, halo,
       lp: await engine.lutTex(`luts/${film}__${paper || 'scan'}.png`),
       ln: paper ? await engine.lutTex(`luts/${film}__neg.png`) : null,
     };
-    shoot('sim_' + name, photo, time, 300, 200);
+    shoot('sim_' + name, photo, time, size, size * 2 / 3);
   }
   return { images, numbers };
 }

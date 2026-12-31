@@ -110,6 +110,7 @@ final class EngineTests: XCTestCase {
             ("sim_portra400_neg", "kodak_portra_400", "kodak_portra_endura", 0.5, 0.51),
             ("sim_vision500t_2383", "kodak_vision3_500t", "kodak_2383", -0.7, 1.0),
             ("sim_velvia", "fujifilm_velvia_100", "kodak_portra_endura", 0.0, 1.0),
+            ("sim_grain", "kodak_portra_800_push2", "kodak_portra_endura", 0.0, 1.0),
         ] {
             let f = Frame(roll: UUID(), name: "", file: "", simulation: Simulation(film: film, paper: paper, exposure: ev))
             XCTAssertLessThan(try difference(RenderJob(frame: f, image: texture, time: t), name), 2, name)

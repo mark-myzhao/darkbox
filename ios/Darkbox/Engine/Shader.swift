@@ -11,6 +11,7 @@ enum Shader {
         float4 levels;          // low, high, gamma, gain
         float4 crop, window;
         float4 tone;            // saturation, contrast, window width px, window height px
+        float4 emulsion;        // grain tiles across and down the picture, strength of the halation
         float time;
         float lightGain;        // for film simulation: exposure, in the scale the tables were made for
         float lutSize;
@@ -25,6 +26,7 @@ enum Shader {
     }
 
     constexpr sampler smp(filter::linear, address::clamp_to_edge);
+    constexpr sampler tile(filter::linear, mip_filter::linear, address::repeat);
 
     // Film density of a camera value, undoing the camera's tone curve.
     static float3 dens(float3 c) {
@@ -42,6 +44,41 @@ enum Shader {
         float2 p = float2((.5 + v.r * (n - 1.)) / (n * n), (.5 + v.g * (n - 1.)) / n);
         return mix(k.sample(smp, p + float2(b0 / n, 0.)).rgb, k.sample(smp, p + float2(b1 / n, 0.)).rgb, b - b0);
     }
+    // Linear light of a photo. Highlights are clipped in it; guess that they were up to brightest times brighter.
+    constant float brightest = 16.;
+    // A saturated colour clips one channel without being a light, so the whole colour has to be bright too.
+    static float clipped(float3 c) {
+        return smoothstep(.94, 1., max(c.r, max(c.g, c.b))) * smoothstep(.45, .7, dot(c, float3(.3, .55, .15)));
+    }
+    static float3 light(float3 c, float guess) { return sdec(c) * (1. + (brightest - 1.) * guess * clipped(c)); }
+
+    // Halation, first step: the photo's light, made small. It is stored as a square root to keep the faint part smooth.
+    fragment float4 light_fragment(V in [[stage_in]], constant float2 &pixel [[buffer(0)]], texture2d<float> picture [[texture(0)]]) {
+        // Lamps are small and far brighter than white; a wide bright area is only sky or paper.
+        float dark = 0.;
+        for (float y = -2.; y < 2.5; y++) for (float x = -2.; x < 2.5; x++) {
+            dark += 1. - clipped(picture.sample(smp, in.q + float2(x, y) * .1, level(0)).rgb);
+        }
+        dark /= 25.;
+        float3 sum = 0.;
+        for (float y = -1.5; y < 2.; y++) for (float x = -1.5; x < 2.; x++) {
+            sum += light(picture.sample(smp, in.q + float2(x, y) * .25 * pixel, level(0)).rgb, dark * dark * dark * dark);
+        }
+        return float4(sqrt(sum / 16. / brightest), 1.);
+    }
+    // Second and third step: blurred across, then down. `blur` is the step in x and y, and the radius in pixels.
+    fragment float4 blur_fragment(V in [[stage_in]], constant float3 &blur [[buffer(0)]], texture2d<float> picture [[texture(0)]]) {
+        float3 sum = 0.;
+        float weights = 0.;
+        for (float i = -7.; i < 7.5; i++) {
+            float weight = exp(-i * i / (2. * blur.z * blur.z));
+            float3 c = picture.sample(smp, in.q + i * blur.xy, level(0)).rgb;
+            sum += weight * c * c;
+            weights += weight;
+        }
+        return float4(sqrt(sum / weights), 1.);
+    }
+
     // Random number per point, and smooth noise made from it.
     static float h(float2 p) { return fract(sin(dot(p, float2(12.9898, 78.233))) * 43758.5453); }
     static float vn(float2 p) {
@@ -51,7 +88,8 @@ enum Shader {
 
     fragment float4 picture_fragment(V in [[stage_in]], constant Uniforms &U [[buffer(0)]],
                                      texture2d<float> picture [[texture(0)]], texture2d<float> border [[texture(1)]],
-                                     texture2d<float> printLut [[texture(2)]], texture2d<float> negativeLut [[texture(3)]]) {
+                                     texture2d<float> printLut [[texture(2)]], texture2d<float> negativeLut [[texture(3)]],
+                                     texture2d<float> glow [[texture(4)]], texture2d<float> grain [[texture(5)]]) {
         float2 q = in.q, fc = in.pos.xy;
         float2 wp = U.tone.zw;
         float2 p = float2(dot(U.row0.xyz, float3(q, 1.)), dot(U.row1.xyz, float3(q, 1.)));
@@ -79,7 +117,13 @@ enum Shader {
         float3 src = c;
         float simulatedLight = 0.;
         if (U.isSimulation > .5) {
-            float3 e = senc(min(sdec(c) * U.lightGain, 1.));
+            // Halation: light scattered back from the film base, mostly into the red layer. Only what exceeds the light
+            // already here counts, so even areas keep their colour.
+            float3 scattered = glow.sample(smp, uv, level(0)).rgb;
+            scattered = max(scattered * scattered * brightest - light(c, 1.), 0.) * float3(1., .25, 0.) * U.emulsion.z;
+            // Grain: uneven exposure, so the film's own curve quiets it in deep shadows and highlights.
+            float3 uneven = exp((grain.sample(tile, uv * U.emulsion.xy, bias(-.5)).rgb - .5) * .6);
+            float3 e = senc(min((sdec(c) + scattered) * U.lightGain * uneven, 1.));
             pos = lut(printLut, e, U.lutSize);
             c = mix(lut(negativeLut, e, U.lutSize), pos, U.isReversal);
             simulatedLight = dot(e, float3(.3, .55, .15));

@@ -3,6 +3,10 @@ import Foundation
 struct FilmStock: Codable, Identifiable {
     var id, name, label, type: String
     var base: [Double]?
+    /// Size of the grain in micrometres.
+    var grain: Double
+    /// How much light the film base scatters back into the red layer.
+    var halo: Double
     var isNegative: Bool { type == "neg" }
     /// "Kodak Portra 400" on a small tile is "Portra 400".
     var short: String {

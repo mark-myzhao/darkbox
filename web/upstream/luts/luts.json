@@ -45,7 +45,9 @@
     237,
     156,
     111
-   ]
+   ],
+   "grain": 11.5,
+   "halo": 0.035
   },
   {
    "id": "kodak_ultramax_400",
@@ -56,7 +58,9 @@
     237,
     157,
     105
-   ]
+   ],
+   "grain": 13,
+   "halo": 0.035
   },
   {
    "id": "kodak_portra_160",
@@ -67,7 +71,9 @@
     237,
     143,
     114
-   ]
+   ],
+   "grain": 8,
+   "halo": 0.035
   },
   {
    "id": "kodak_portra_400",
@@ -78,7 +84,9 @@
     237,
     146,
     116
-   ]
+   ],
+   "grain": 10,
+   "halo": 0.035
   },
   {
    "id": "kodak_portra_800",
@@ -89,7 +97,9 @@
     237,
     155,
     103
-   ]
+   ],
+   "grain": 14,
+   "halo": 0.035
   },
   {
    "id": "kodak_portra_800_push1",
@@ -100,7 +110,9 @@
     237,
     155,
     103
-   ]
+   ],
+   "grain": 17,
+   "halo": 0.035
   },
   {
    "id": "kodak_portra_800_push2",
@@ -111,7 +123,9 @@
     237,
     155,
     103
-   ]
+   ],
+   "grain": 20,
+   "halo": 0.035
   },
   {
    "id": "kodak_ektar_100",
@@ -122,7 +136,9 @@
     237,
     152,
     119
-   ]
+   ],
+   "grain": 5.5,
+   "halo": 0.035
   },
   {
    "id": "fujifilm_c200",
@@ -133,7 +149,9 @@
     237,
     156,
     114
-   ]
+   ],
+   "grain": 11.5,
+   "halo": 0.035
   },
   {
    "id": "fujifilm_xtra_400",
@@ -144,7 +162,9 @@
     237,
     161,
     120
-   ]
+   ],
+   "grain": 13,
+   "halo": 0.035
   },
   {
    "id": "fujifilm_pro_400h",
@@ -155,7 +175,9 @@
     237,
     136,
     96
-   ]
+   ],
+   "grain": 10,
+   "halo": 0.035
   },
   {
    "id": "kodak_verita_200d",
@@ -166,7 +188,9 @@
     237,
     143,
     106
-   ]
+   ],
+   "grain": 8,
+   "halo": 0.035
   },
   {
    "id": "kodak_vision3_50d",
@@ -177,7 +201,9 @@
     237,
     152,
     112
-   ]
+   ],
+   "grain": 5.5,
+   "halo": 0.015
   },
   {
    "id": "kodak_vision3_250d",
@@ -188,7 +214,9 @@
     237,
     162,
     115
-   ]
+   ],
+   "grain": 8.5,
+   "halo": 0.015
   },
   {
    "id": "kodak_vision3_200t",
@@ -199,7 +227,9 @@
     237,
     157,
     117
-   ]
+   ],
+   "grain": 8,
+   "halo": 0.015
   },
   {
    "id": "kodak_vision3_500t",
@@ -210,31 +240,41 @@
     237,
     159,
     117
-   ]
+   ],
+   "grain": 11,
+   "halo": 0.015
   },
   {
    "id": "fujifilm_provia_100f",
    "name": "Fujifilm Provia 100F",
    "label": "PROVIA 100F",
-   "type": "pos"
+   "type": "pos",
+   "grain": 5.5,
+   "halo": 0.025
   },
   {
    "id": "fujifilm_velvia_100",
    "name": "Fujifilm Velvia 100",
    "label": "VELVIA 100",
-   "type": "pos"
+   "type": "pos",
+   "grain": 5.5,
+   "halo": 0.025
   },
   {
    "id": "kodak_ektachrome_100",
    "name": "Kodak Ektachrome 100",
    "label": "E100",
-   "type": "pos"
+   "type": "pos",
+   "grain": 5.5,
+   "halo": 0.025
   },
   {
    "id": "kodak_kodachrome_64",
    "name": "Kodak Kodachrome 64",
    "label": "KODACHROME 64",
-   "type": "pos"
+   "type": "pos",
+   "grain": 7,
+   "halo": 0.015
   }
  ]
 }

@@ -203,6 +203,33 @@ test('a photo and its controls fit on an upright phone without scrolling the pag
   }
 });
 
+test('a simulated photo has grain, and only a lamp gets a red halo', async t => {
+  const page = await openApp(await newContext(t));
+  const { grain, lamp, shirt, flower, away } = await page.evaluate(async () => {
+    const scene = Object.assign(document.createElement('canvas'), { width: 1500, height: 1000 }), context = scene.getContext('2d');
+    context.fillStyle = '#555';
+    context.fillRect(0, 0, 1500, 1000);
+    for (const [colour, x] of [['#fff', 300], ['#ebebeb', 700], ['#fa2828', 1100]]) {
+      context.fillStyle = colour;
+      context.fillRect(x, 450, 100, 100);
+    }
+    await __app.addFiles([new File([await new Promise(resolve => scene.toBlob(resolve))], 'lamp.png', { type: 'image/png' })], 'photo');
+    // At 1:1, a patch right of each square and one far from them.
+    __E.draw(__app.F[0], 1, 1500, 1000, false, null);
+    context.drawImage(document.getElementById('cv'), 0, 0);
+    const patch = x => {
+      const { data } = context.getImageData(x, 480, 8, 40), sums = [0, 0, 0], reds = [];
+      for (let i = 0; i < data.length; i += 4) { reds.push(data[i]); sums.forEach((_, k) => { sums[k] += data[i + k]; }); }
+      return { redness: (sums[0] - sums[2]) / reds.length, spread: Math.max(...reds) - Math.min(...reds) };
+    };
+    return { grain: patch(100).spread, lamp: patch(402).redness, shirt: patch(802).redness, flower: patch(1202).redness, away: patch(100).redness };
+  });
+  assert.ok(grain > 5 && grain < 80, `grain spreads over ${grain} steps`);
+  const redness = `lamp ${lamp}, shirt ${shirt}, flower ${flower}, away ${away}`;
+  assert.ok(lamp > away + 10, redness);
+  assert.ok(Math.max(shirt, flower) < lamp / 5, redness);
+});
+
 test('photos and adjustments come back looking the same', async t => {
   const page = await openApp(await newContext(t));
   await addPhotos(page, 2);

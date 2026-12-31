@@ -30,14 +30,17 @@ final class Renderer: @unchecked Sendable {
     let queue: MTLCommandQueue
     private let rgba: MTLRenderPipelineState
     private let bgra: MTLRenderPipelineState
+    private let light: MTLRenderPipelineState
+    private let blur: MTLRenderPipelineState
     private let blank: MTLTexture
+    private let grain: MTLTexture
     private let lock = NSLock()
     private var luts: [String: MTLTexture] = [:]
     private var videoTextures: CVMetalTextureCache?
 
     /// Has to match `Uniforms` in Shader.swift, field by field.
     private struct Uniforms {
-        var row0, row1, d0, slope, offset, base, levels, crop, window, tone: SIMD4<Float>
+        var row0, row1, d0, slope, offset, base, levels, crop, window, tone, emulsion: SIMD4<Float>
         var time, lightGain, lutSize: Float
         var showsWholeScan, hasBorder, runsAcross, dissolves, isSimulation, isReversal, showsOriginal: Float
     }
@@ -47,19 +50,22 @@ final class Renderer: @unchecked Sendable {
         self.device = device
         self.queue = queue
         let library = try device.makeLibrary(source: Shader.source, options: nil)
-        func pipeline(_ format: MTLPixelFormat) throws -> MTLRenderPipelineState {
+        func pipeline(_ fragment: String, _ format: MTLPixelFormat) throws -> MTLRenderPipelineState {
             let d = MTLRenderPipelineDescriptor()
             d.vertexFunction = library.makeFunction(name: "picture_vertex")
-            d.fragmentFunction = library.makeFunction(name: "picture_fragment")
+            d.fragmentFunction = library.makeFunction(name: fragment)
             d.colorAttachments[0].pixelFormat = format
             return try device.makeRenderPipelineState(descriptor: d)
         }
-        rgba = try pipeline(.rgba8Unorm)
-        bgra = try pipeline(.bgra8Unorm)
+        rgba = try pipeline("picture_fragment", .rgba8Unorm)
+        bgra = try pipeline("picture_fragment", .bgra8Unorm)
+        light = try pipeline("light_fragment", .rgba8Unorm)
+        blur = try pipeline("blur_fragment", .rgba8Unorm)
         let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: 1, height: 1, mipmapped: false)
         guard let blank = device.makeTexture(descriptor: d) else { throw DarkboxError.noGPU }
         blank.replace(region: MTLRegionMake2D(0, 0, 1, 1), mipmapLevel: 0, withBytes: [UInt8](arrayLiteral: 0, 0, 0, 255), bytesPerRow: 4)
         self.blank = blank
+        grain = try Emulsion.grainTile(device: device, queue: queue)
         CVMetalTextureCacheCreate(nil, nil, device, nil, &videoTextures)
     }
 
@@ -98,9 +104,10 @@ final class Renderer: @unchecked Sendable {
     // MARK: Drawing
 
     func encode(_ job: RenderJob, into target: MTLTexture, commands: MTLCommandBuffer) throws {
-        var uniforms = uniforms(for: job, width: Double(target.width), height: Double(target.height))
-        var print: MTLTexture = blank, negative: MTLTexture = blank
+        let uniforms = uniforms(for: job, width: Double(target.width), height: Double(target.height))
+        var print: MTLTexture = blank, negative: MTLTexture = blank, glow: MTLTexture = blank
         if let simulation = job.frame.simulation {
+            glow = try halation(of: job.image, commands: commands)
             if FilmCatalog.shared.film(simulation.film).isNegative {
                 print = try lut("\(simulation.film)__\(simulation.paper)")
                 negative = try lut("\(simulation.film)__neg")
@@ -109,16 +116,38 @@ final class Renderer: @unchecked Sendable {
                 negative = print
             }
         }
+        try fill(target, with: target.pixelFormat == .bgra8Unorm ? bgra : rgba, uniforms: uniforms,
+                 textures: [job.image, job.border?.texture ?? blank, print, negative, glow, grain], commands: commands)
+    }
+
+    private func fill<U>(_ target: MTLTexture, with pipeline: MTLRenderPipelineState, uniforms: U, textures: [MTLTexture],
+                         commands: MTLCommandBuffer) throws {
         let pass = MTLRenderPassDescriptor()
         pass.colorAttachments[0].texture = target
         pass.colorAttachments[0].loadAction = .dontCare
         pass.colorAttachments[0].storeAction = .store
         guard let e = commands.makeRenderCommandEncoder(descriptor: pass) else { throw DarkboxError.cannotRender }
-        e.setRenderPipelineState(target.pixelFormat == .bgra8Unorm ? bgra : rgba)
-        e.setFragmentBytes(&uniforms, length: MemoryLayout<Uniforms>.stride, index: 0)
-        e.setFragmentTextures([job.image, job.border?.texture ?? blank, print, negative], range: 0..<4)
+        e.setRenderPipelineState(pipeline)
+        withUnsafeBytes(of: uniforms) { e.setFragmentBytes($0.baseAddress!, length: MemoryLayout<U>.stride, index: 0) }
+        e.setFragmentTextures(textures, range: 0..<textures.count)
         e.drawPrimitives(type: .triangle, vertexStart: 0, vertexCount: 3)
         e.endEncoding()
+    }
+
+    /// The light around bright spots that comes back from the film base: the photo made small and blurred.
+    private func halation(of image: MTLTexture, commands: MTLCommandBuffer) throws -> MTLTexture {
+        let scale = 512 / Double(max(image.width, image.height))
+        let width = Int((Double(image.width) * scale).rounded()), height = Int((Double(image.height) * scale).rounded())
+        let d = MTLTextureDescriptor.texture2DDescriptor(pixelFormat: .rgba8Unorm, width: width, height: height, mipmapped: false)
+        d.usage = [.renderTarget, .shaderRead]
+        d.storageMode = .private
+        guard let a = device.makeTexture(descriptor: d), let b = device.makeTexture(descriptor: d) else { throw DarkboxError.noGPU }
+        let pixel = SIMD2(1 / Float(width), 1 / Float(height))
+        let radius = Float(Emulsion.haloRadius / Emulsion.shortSide(of: image) * Double(min(width, height)))
+        try fill(a, with: light, uniforms: pixel, textures: [image], commands: commands)
+        try fill(b, with: blur, uniforms: SIMD3(pixel.x, 0, radius), textures: [a], commands: commands)
+        try fill(a, with: blur, uniforms: SIMD3(0, pixel.y, radius), textures: [b], commands: commands)
+        return a
     }
 
     private func uniforms(for job: RenderJob, width: Double, height: Double) -> Uniforms {
@@ -132,6 +161,10 @@ final class Renderer: @unchecked Sendable {
         let levels = [solution.low, solution.high, solution.gamma * pow(2, -adjustments.exposure / 110),
                       1 + max(0, adjustments.exposure) / 500]
         let window = geometry.window
+        let emulsion: [Double] = film.map { film in
+            let tiles = Emulsion.shortSide(of: job.image) / film.grain / Double(Emulsion.tileSize * min(job.image.width, job.image.height))
+            return [Double(job.image.width) * tiles, Double(job.image.height) * tiles, film.halo]
+        } ?? [0, 0, 0]
         let tone = [1.15 * (1 + adjustments.saturation / 100), 0.24 + adjustments.contrast / 100 * 0.45,
                     (window[2] - window[0]) * (geometry.swapped ? height : width),
                     (window[3] - window[1]) * (geometry.swapped ? width : height)]
@@ -142,7 +175,7 @@ final class Renderer: @unchecked Sendable {
             row0: vector(geometry.row0), row1: vector(geometry.row1),
             d0: vector(frame.analysis?.d0 ?? [0, 0, 0]), slope: vector(solution.slope), offset: vector(offset),
             base: vector(baseColour(of: frame, film: film)), levels: vector(levels),
-            crop: vector(geometry.crop), window: vector(window), tone: vector(tone),
+            crop: vector(geometry.crop), window: vector(window), tone: vector(tone), emulsion: vector(emulsion),
             time: Float(job.time),
             lightGain: Float(frame.simulation.map { pow(2, $0.exposure) / FilmCatalog.shared.gain } ?? 1),
             lutSize: Float(FilmCatalog.shared.n),

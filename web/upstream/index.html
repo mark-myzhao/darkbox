@@ -2416,7 +2416,7 @@ let LM=null;const SIM={film:'kodak_portra_400',paper:'kodak_portra_endura'},EV0=
 const filmOf=x=>LM.films.find(m=>m.id===x.sim.film);
 async function simLoad(x){const m=filmOf(x),neg=m.type==='neg',key=x.sim.film+'|'+x.sim.paper;
   const[lp,ln]=await Promise.all([E.lutTex('luts/'+m.id+'__'+(neg?x.sim.paper:'scan')+'.png'),neg?E.lutTex('luts/'+m.id+'__neg.png'):null]);
-  if(key===x.sim.film+'|'+x.sim.paper)Object.assign(x.sim,{lp,ln,base:neg?m.base:null,n:LM.n,gain:LM.gain,label:m.label})}
+  if(key===x.sim.film+'|'+x.sim.paper)Object.assign(x.sim,{lp,ln,base:neg?m.base:null,n:LM.n,gain:LM.gain,grain:m.grain,halo:m.halo,label:m.label})}
 
 // ---------- Theme: follows the system until the user picks one, then remembered ----------
 {const root=document.documentElement,btn=$('theme'),mq=matchMedia('(prefers-color-scheme: dark)');let saved=null;try{saved=localStorage.getItem('theme')}catch(_){}
@@ -2521,7 +2521,7 @@ async function previews(){const x=f();if(!x||!x.sim||!x.sim.lp||!LM)return;const
   for(const m of LM.films){let lp;try{lp=await E.lutTex('luts/'+m.id+'__'+(m.type==='neg'?x.sim.paper:'scan')+'.png')}catch(_){continue}
     if(tok!==pvTok||f()!==x||!x.sim)return;if(busy)continue;
     const c=$('films').querySelector('[data-v="'+m.id+'"] canvas'),a=E.aspect(x,false),W=a>=1.5?Math.round(120*a):180,H=Math.round(W/a),keep=x.sim;
-    x.sim={...keep,lp,ln:lp};E.setOrig(0);E.draw(x,1,W,H,false,null);x.sim=keep;c.width=W;c.height=H;c.getContext('2d').drawImage(cv,0,0);draw()}
+    x.sim={...keep,lp,ln:lp,grain:m.grain,halo:m.halo};E.setOrig(0);E.draw(x,1,W,H,false,null);x.sim=keep;c.width=W;c.height=H;c.getContext('2d').drawImage(cv,0,0);draw()}
   pvKey=key}
 slider('sev',(v,done)=>{const x=f();if(!x||!x.sim)return;x.sim.ev=v;dKeys();stop();T=1;draw();if(done){thumb(cur);draw();previews()}});
 const setPick=p=>{pick=pick===p?'':p;stop();if(pick==='base'){full=true;T=NEG}else{full=false;T=1}ui();draw();if(pick)msg(pick==='base'?'点一下片基':'点一下应该是灰色的地方')};

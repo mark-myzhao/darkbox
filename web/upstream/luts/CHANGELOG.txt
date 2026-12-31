@@ -13,3 +13,8 @@ see SPEKTRAFILM_LICENSE.txt). Film modeling powered by spektrafilm.
 - <film>__neg.png: the developed negative itself, scanned (scan_film). Its output is multiplied in linear light
   by one constant per film so the clear film base sits near white, like a negative copied on a light table.
 - luts.json lists the films, papers, the gain, and each negative's base colour taken from its LUT at input black.
+
+2026-12-31
+- luts.json: each film has two numbers that are Darkbox's own and not from spektrafilm. `grain` is the size of its
+  grain in micrometres, relative sizes estimated from the makers' published print grain index or rms granularity
+  where there is one. `halo` is how much light the film base scatters back into the red layer, set by eye.

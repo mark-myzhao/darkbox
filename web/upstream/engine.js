@@ -5,10 +5,15 @@ const P=2.18;                       // Approximate exponent of the highlight sho
 const GOLD=[2.42,1,.51];            // Gold 200: density slopes relative to green, fitted over the whole five-frame sample roll
 const HP=gl.getShaderPrecisionFormat(gl.FRAGMENT_SHADER,gl.HIGH_FLOAT).precision>0?'highp':'mediump';
 const VS='attribute vec2 a;varying vec2 q;void main(){q=a*.5+.5;q.y=1.-q.y;gl_Position=vec4(a,0.,1.);}';
-const FS=`precision ${HP} float;varying vec2 q;uniform sampler2D tx,bt,rt,lp,ln;uniform mat3 m,pm;uniform vec3 d0,s,o,bc;uniform vec4 lv,cr,win,rc;uniform vec2 sc,wp;uniform float t,fl,bd,sw,iw,ur,ib,fm,rv,ex,ls,og;
-vec3 dens(vec3 c){vec3 y=pow(c,vec3(2.2));vec3 x=1.-pow(1.-min(y,vec3(.9985)),vec3(${(1/P).toFixed(5)}));return -log(max(x,vec3(2e-4)))/2.302585;}
-// Film simulation (LUTs baked with spektrafilm): sdec/senc are sRGB decode/encode; lut samples an N*N x N strip texture, interpolating by hand along blue
+// Linear light of a photo. Highlights are clipped in it; guess that they were up to LMAX times brighter
+const LIGHT=`const float LMAX=16.,GRAIN=.6;
 vec3 sdec(vec3 v){return mix(v/12.92,pow((v+.055)/1.055,vec3(2.4)),step(.04045,v));}
+float clipped(vec3 c){return smoothstep(.94,1.,max(c.r,max(c.g,c.b)))*smoothstep(.45,.7,dot(c,vec3(.3,.55,.15)));}   // A saturated colour clips one channel without being a light
+vec3 light(vec3 c,float guess){return sdec(c)*(1.+(LMAX-1.)*guess*clipped(c));}
+`;
+const FS=`precision ${HP} float;varying vec2 q;uniform sampler2D tx,bt,rt,lp,ln,ht,gt;uniform mat3 m,pm;uniform vec3 d0,s,o,bc;uniform vec4 lv,cr,win,rc;uniform vec2 sc,wp,gs;uniform float t,fl,bd,sw,iw,ur,ib,fm,rv,ex,ls,og,ha;
+${LIGHT}vec3 dens(vec3 c){vec3 y=pow(c,vec3(2.2));vec3 x=1.-pow(1.-min(y,vec3(.9985)),vec3(${(1/P).toFixed(5)}));return -log(max(x,vec3(2e-4)))/2.302585;}
+// Film simulation (LUTs baked with spektrafilm): senc is the sRGB encoding; lut samples an N*N x N strip texture, interpolating by hand along blue
 vec3 senc(vec3 v){return mix(v*12.92,1.055*pow(v,vec3(1./2.4))-.055,step(.0031308,v));}
 vec3 lut(sampler2D k,vec3 v){v=clamp(v,0.,1.);float b=v.b*(ls-1.),b0=floor(b),b1=min(b0+1.,ls-1.);vec2 p=vec2((.5+v.r*(ls-1.))/(ls*ls),(.5+v.g*(ls-1.))/ls);
 return mix(texture2D(k,p+vec2(b0/ls,0.)).rgb,texture2D(k,p+vec2(b1/ls,0.)).rgb,b-b0);}
@@ -25,7 +30,9 @@ v=v/(1.+max(v-.85,0.)*.5);vec3 z=2.*clamp(v,0.,1.)-1.;v+=sc.y*(v-.5)*(1.-z*z);
 vec3 pos=clamp(.015+.975*v,0.,1.);if(ur>.5)pos=texture2D(rt,wr).rgb;   // Reference print matched: the end point is the user's image
 if(fl>.5)pos*=smoothstep(.12,.3,c.r);   // When showing the whole capture, the film holder's black surround stays black
 vec3 src=c;float nf=0.;
-if(fm>.5){vec3 e=senc(min(sdec(c)*ex,1.));pos=lut(lp,e);c=mix(lut(ln,e),pos,rv);nf=dot(e,vec3(.3,.55,.15));}   // Digital photo: both the final and the virtual negative come from LUTs; reversal film has no negative
+if(fm>.5){vec3 h=texture2D(ht,uv).rgb;h=max(h*h*LMAX-light(c,1.),0.)*vec3(1.,.25,0.)*ha;   // Halation: light scattered back from the film base, mostly into the red layer. Only what exceeds the light already here, so even areas keep their colour
+vec3 e=(sdec(c)+h)*ex*exp((texture2D(gt,uv*gs,-.5).rgb-.5)*GRAIN);e=senc(min(e,1.));   // Grain: uneven exposure, so the film's own curve quiets it in deep shadows and highlights
+pos=lut(lp,e);c=mix(lut(ln,e),pos,rv);nf=dot(e,vec3(.3,.55,.15));}   // Digital photo: both the final and the virtual negative come from LUTs; reversal film has no negative
 
 float n=mix(clamp((Y-lv.x)/(lv.y-lv.x),0.,1.),nf,fm);float g=h(floor(gl_FragCoord.xy/1.5))-.5;
 vec3 B=texture2D(bt,p).rgb*bd;float hole=B.g*(1.-im);          // Film edge: R = edge print (exposed), G = sprocket holes
@@ -41,12 +48,37 @@ x=mix(xp,mix(x,pos,smoothstep(0.,1.,iv)),max(iw,rv));                    // Diss
 x=mix(x,pos,ib);x=mix(x,mix(pos,src,im),og);                                             // Video opening: fade from the final into the latent image
 gl_FragColor=vec4(x+(h(gl_FragCoord.xy)-.5)/255.,1.);}`;
 const sh=(k,src)=>{const x=gl.createShader(k);gl.shaderSource(x,src);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))throw Error(gl.getShaderInfoLog(x));return x};
-const pr=gl.createProgram();gl.attachShader(pr,sh(gl.VERTEX_SHADER,VS));gl.attachShader(pr,sh(gl.FRAGMENT_SHADER,FS));gl.linkProgram(pr);gl.useProgram(pr);
-gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.bindAttribLocation(pr,0,'a');gl.linkProgram(pr);gl.useProgram(pr);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
-const U={};for(const k of['m','d0','s','o','lv','sc','t','fl','bc','cr','win','wp','bd','sw','iw','pm','ur','ib','rc','fm','rv','ex','ls','og'])U[k]=gl.getUniformLocation(pr,k);
-gl.uniform1i(gl.getUniformLocation(pr,'tx'),0);gl.uniform1i(gl.getUniformLocation(pr,'bt'),1);gl.uniform1i(gl.getUniformLocation(pr,'rt'),2);gl.uniform1i(gl.getUniformLocation(pr,'lp'),3);gl.uniform1i(gl.getUniformLocation(pr,'ln'),4);
+// Every program reads its corners from attribute 0
+const prog=fs=>{const p=gl.createProgram();gl.attachShader(p,sh(gl.VERTEX_SHADER,VS));gl.attachShader(p,sh(gl.FRAGMENT_SHADER,fs));gl.bindAttribLocation(p,0,'a');gl.linkProgram(p);return p};
+const pr=prog(FS);gl.useProgram(pr);
+gl.bindBuffer(gl.ARRAY_BUFFER,gl.createBuffer());gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,3,-1,-1,3]),gl.STATIC_DRAW);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);
+const U={};for(const k of['m','d0','s','o','lv','sc','t','fl','bc','cr','win','wp','bd','sw','iw','pm','ur','ib','rc','fm','rv','ex','ls','og','ha','gs'])U[k]=gl.getUniformLocation(pr,k);
+gl.uniform1i(gl.getUniformLocation(pr,'tx'),0);gl.uniform1i(gl.getUniformLocation(pr,'bt'),1);gl.uniform1i(gl.getUniformLocation(pr,'rt'),2);gl.uniform1i(gl.getUniformLocation(pr,'lp'),3);gl.uniform1i(gl.getUniformLocation(pr,'ln'),4);gl.uniform1i(gl.getUniformLocation(pr,'ht'),5);gl.uniform1i(gl.getUniformLocation(pr,'gt'),6);
 const TP=t=>{for(const[a,b]of[[gl.TEXTURE_MIN_FILTER,gl.LINEAR],[gl.TEXTURE_MAG_FILTER,gl.LINEAR],[gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE],[gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE]])gl.texParameteri(gl.TEXTURE_2D,a,b);return t};
 const blank=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,blank);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,1,1,0,gl.RGB,gl.UNSIGNED_BYTE,new Uint8Array(3));TP();let fv=0,inv=0,orig=0;
+// Grain and halation are sized on the film, in micrometres, so they look the same at every output size.
+// Grain tile: smoothed noise, one channel per dye layer, partly shared between them. Mipmaps average it like a coarser scan would
+const GN=512,grain=gl.createTexture();{let a=1;const rnd=()=>{a=a+0x6D2B79F5|0;let t=Math.imul(a^a>>>15,1|a);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296-.5};
+  const layer=()=>{const v=Float64Array.from({length:GN*GN},rnd),at=(x,y)=>v[(y&GN-1)*GN+(x&GN-1)];return v.map((_,i)=>{const x=i%GN,y=i/GN|0;return(4*at(x,y)+2*(at(x-1,y)+at(x+1,y)+at(x,y-1)+at(x,y+1))+at(x-1,y-1)+at(x+1,y-1)+at(x-1,y+1)+at(x+1,y+1))/16})};
+  const all=layer(),px=new Uint8Array(GN*GN*4).fill(255);for(let k=0;k<3;k++)layer().forEach((v,i)=>{px[4*i+k]=Math.max(0,Math.min(255,Math.round(127.5+390*(.8*all[i]+.6*v))))});
+  gl.bindTexture(gl.TEXTURE_2D,grain);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,GN,GN,0,gl.RGBA,gl.UNSIGNED_BYTE,px);gl.generateMipmap(gl.TEXTURE_2D);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR_MIPMAP_LINEAR)}
+// Halation: the photo's light at HN pixels, blurred across and then down. Stored as a square root to keep the faint part smooth
+const HN=512,HR=180,HFS=`precision ${HP} float;varying vec2 q;uniform sampler2D tx;uniform vec2 d;uniform float sg;
+${LIGHT}void main(){vec2 p=vec2(q.x,1.-q.y);vec3 s=vec3(0.);float n=0.;   // q runs down the screen, a texture row runs up
+if(sg>0.)for(float i=-7.;i<7.5;i++){float w=exp(-i*i/(2.*sg*sg));vec3 c=texture2D(tx,p+i*d).rgb;s+=w*c*c;n+=w;}
+else{float dark=0.;for(float y=-2.;y<2.5;y++)for(float x=-2.;x<2.5;x++)dark+=1.-clipped(texture2D(tx,p+vec2(x,y)*.1).rgb);dark/=25.;   // Lamps are small and far brighter than white; a wide bright area is only sky or paper
+for(float y=-1.5;y<2.;y++)for(float x=-1.5;x<2.;x++){s+=light(texture2D(tx,p+vec2(x,y)*.25*d).rgb,dark*dark*dark*dark)/LMAX;n++;}}
+gl_FragColor=vec4(sqrt(s/n),1.);}`;
+const hp=prog(HFS),HU={d:gl.getUniformLocation(hp,'d'),sg:gl.getUniformLocation(hp,'sg')},halo=[0,1].map(()=>({tex:gl.createTexture(),fb:gl.createFramebuffer(),w:0,h:0}));
+const filmMm=x=>Math.max(x.W/x.H,x.H/x.W)<1.05?56:24;   // Short side of the picture on film: square is 6x6 on 120, anything else is taken as 135, also a 4:3 phone photo
+let lit=null;function halation(x){if(lit===x.tex)return halo[0].tex;lit=x.tex;   // Depends on the photo alone, so it is kept until another one is drawn
+  const k=HN/Math.max(x.W,x.H),w=Math.round(x.W*k),h=Math.round(x.H*k),sg=HR/1e3/filmMm(x)*Math.min(w,h);
+  const pass=(src,to,dx,dy,sg)=>{gl.bindTexture(gl.TEXTURE_2D,to.tex);if(to.w!==w||to.h!==h){gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,w,h,0,gl.RGBA,gl.UNSIGNED_BYTE,null);TP();to.w=w;to.h=h}
+    gl.bindFramebuffer(gl.FRAMEBUFFER,to.fb);gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,to.tex,0);
+    gl.bindTexture(gl.TEXTURE_2D,src);gl.uniform2f(HU.d,dx,dy);gl.uniform1f(HU.sg,sg);gl.drawArrays(gl.TRIANGLES,0,3)};
+  const[a,b]=halo;gl.useProgram(hp);gl.activeTexture(gl.TEXTURE0);gl.viewport(0,0,w,h);
+  pass(x.tex,a,1/w,1/h,0);pass(a.tex,b,1/w,0,sg);pass(b.tex,a,0,1/h,sg);
+  gl.bindFramebuffer(gl.FRAMEBUFFER,null);gl.useProgram(pr);return a.tex}
 const pct=(a,p)=>{const b=Float32Array.from(a).sort();return b[Math.min(b.length-1,Math.max(0,Math.round(p*(b.length-1))))]};
 const LUT=new Float32Array(256);for(let i=0;i<256;i++){const y=Math.min(Math.pow(i/255,2.2),.9985);LUT[i]=-Math.log10(Math.max(1-Math.pow(1-y,1/P),2e-4))}
 const den=v=>{const i=Math.max(0,Math.min(255,v)),a=Math.floor(i),b=Math.min(255,a+1);return LUT[a]+(LUT[b]-LUT[a])*(i-a)};
@@ -143,10 +175,12 @@ function border(x,fmt,label,num,font,wd){const a0=imgA(x),r=Math.max(a0,1/a0);if
     arw(3.2,61.02,1.25);txt(''+num,4.8,61.05,1.5);if(sw>30){arw(sw*.56,61.0,1.1);txt(num+'A',sw*.56+1.4,61.05,1.35)}}
   const tex=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,tex);gl.texImage2D(gl.TEXTURE_2D,0,gl.RGB,gl.RGB,gl.UNSIGNED_BYTE,c);TP();
   const rb=((S.fw-S.hi)/2-c0)/fh;return x._b={key,tex,fmt,alongX,win:[S.mx/sw,rb,1-S.mx/sw,1-rb],af:sw/fh}}
-function draw(x,t,w,h,full,b,ib){gl.uniform1f(U.ib,ib||0);if(full)b=null;if(cv.width!==w)cv.width=w;if(cv.height!==h)cv.height=h;gl.viewport(0,0,w,h);const G=geom(x,full,b),[u,v]=G.rows,S=x.sol,A=x.adj;
+function draw(x,t,w,h,full,b,ib){gl.uniform1f(U.ib,ib||0);if(full)b=null;if(cv.width!==w)cv.width=w;if(cv.height!==h)cv.height=h;const M=x.sim&&x.sim.lp?x.sim:null,glow=M?halation(x):blank;gl.viewport(0,0,w,h);const G=geom(x,full,b),[u,v]=G.rows,S=x.sol,A=x.adj;
   const Rf=!full&&x.ref||null,pm=Rf?Rf.pm:[[1,0,0],[0,1,0]];gl.activeTexture(gl.TEXTURE2);gl.bindTexture(gl.TEXTURE_2D,Rf?Rf.tex:blank);gl.uniform1f(U.ur,Rf?1:0);gl.uniform4fv(U.rc,Rf?RC(x):[0,0,1,1]);gl.uniformMatrix3fv(U.pm,false,[pm[0][0],pm[1][0],0,pm[0][1],pm[1][1],0,pm[0][2],pm[1][2],1]);
-  const M=x.sim&&x.sim.lp?x.sim:null;gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,M?M.lp:blank);gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,M?M.ln||M.lp:blank);
+  gl.activeTexture(gl.TEXTURE3);gl.bindTexture(gl.TEXTURE_2D,M?M.lp:blank);gl.activeTexture(gl.TEXTURE4);gl.bindTexture(gl.TEXTURE_2D,M?M.ln||M.lp:blank);
   gl.uniform1f(U.fm,M?1:0);gl.uniform1f(U.rv,M&&!M.ln?1:0);gl.uniform1f(U.ex,M?Math.pow(2,M.ev)/M.gain:1);gl.uniform1f(U.ls,M?M.n:2);gl.uniform1f(U.og,orig);
+  gl.activeTexture(gl.TEXTURE5);gl.bindTexture(gl.TEXTURE_2D,glow);gl.activeTexture(gl.TEXTURE6);gl.bindTexture(gl.TEXTURE_2D,grain);
+  if(M){const k=filmMm(x)*1e3/M.grain/GN/Math.min(x.W,x.H);gl.uniform2f(U.gs,x.W*k,x.H*k);gl.uniform1f(U.ha,M.halo)}
   gl.activeTexture(gl.TEXTURE1);gl.bindTexture(gl.TEXTURE_2D,b?b.tex:blank);gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,x.tex);
   gl.uniformMatrix3fv(U.m,false,[u[0],v[0],0,u[1],v[1],0,u[2],v[2],1]);gl.uniform4fv(U.cr,G.cr);gl.uniform4fv(U.win,G.win);gl.uniform2f(U.wp,(G.win[2]-G.win[0])*(G.swapped?h:w),(G.win[3]-G.win[1])*(G.swapped?w:h));
   gl.uniform1f(U.iw,inv);gl.uniform1f(U.bd,b?1:0);gl.uniform1f(U.sw,b&&!b.alongX?1:0);gl.uniform3fv(U.bc,M?(M.base?M.base.map(v=>v/255):[.03,.03,.03]):x.base?x.base.map(v=>v/255):x.bc.map((v,i)=>Math.min(v,[.99,.79,.62][i])));   // Film base colour: the measured value if picked, otherwise the thinnest part of the picture, clamped to common orange
