@@ -51,7 +51,7 @@ struct Band: View {
         return room.isShooting ? room.roll?.name ?? "" : room.frame.map(room.label(of:)) ?? ""
     }
     private var count: String {
-        if room.isViewing { return "\(room.viewingDays.reduce(0) { $0 + $1.frames.count }) EXP" }
+        if room.isViewing { return "\(room.viewedRolls.reduce(0) { $0 + $1.frames.count }) EXP" }
         if room.isShooting, let r = room.roll { return "\(r.format.rawValue)-\(r.format.capacity)" }
         return room.frame == nil ? "" : "\(room.strip.count) EXP"
     }

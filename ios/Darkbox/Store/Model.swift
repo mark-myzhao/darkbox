@@ -201,7 +201,6 @@ struct Frame: Codable, Identifiable, Equatable {
     var solution: NegativeMath.Solution?       // nil until the roll was solved
 
     var crop: [Double] { simulation == nil ? analysis?.crop ?? [0, 0, 1, 1] : [0, 0, 1, 1] }
-    var day: Date { Calendar.current.startOfDay(for: date ?? .distantPast) }
     /// Engine time at which this picture is as far as it can get. Undeveloped film shows its negative.
     var finalTime: Double { exposure == nil ? 1 : Timeline.negative }
     var isReversal: Bool { simulation.map { !FilmCatalog.shared.film($0.film).isNegative } ?? false }
@@ -238,8 +237,9 @@ struct Settings: Codable, Equatable {
     var jpegLongEdge = 4096
     /// What a new camera roll or photo starts with.
     var lastFilm = "kodak_portra_400"
-    /// How bright the viewing table is, up to 1. Nil in older libraries.
+    /// How bright the viewing table is, up to 1, in the light and in the dark theme. Nil in older libraries.
     var lampLevel: Double?
+    var darkLampLevel: Double?
 }
 
 /// Everything that is saved, in one file. Libraries of released versions must stay readable: give new fields an

@@ -472,19 +472,17 @@ final class Darkroom {
 
     // MARK: The viewing table
 
-    /// The pictures that were taken on one day.
-    struct Day: Identifiable {
-        var id: Date
+    /// A roll and its pictures, in the order of the film.
+    struct ViewedRoll {
+        var roll: Roll
         var frames: [Frame]
     }
 
-    /// Every picture there is, the latest first. Rolls that are still in the camera lie there as negatives.
-    var viewingDays: [Day] {
-        let all = rolls.flatMap { $0.isDeveloped ? frames(in: $0) : exposedFrames(on: $0) }
-        func date(_ frame: Frame) -> Date { frame.date ?? .distantPast }
-        return Dictionary(grouping: all.reversed(), by: \.day)
-            .map { Day(id: $0, frames: $1.sorted { date($0) > date($1) }) }
-            .sorted { $0.id > $1.id }
+    /// Every roll with pictures, the latest first. Those that are still in the camera lie there as negatives.
+    var viewedRolls: [ViewedRoll] {
+        rolls.reversed()
+            .map { ViewedRoll(roll: $0, frames: $0.isDeveloped ? frames(in: $0) : exposedFrames(on: $0)) }
+            .filter { !$0.frames.isEmpty }
     }
 
     func startViewing() {
@@ -513,6 +511,12 @@ final class Darkroom {
     var lampLevel: Double {
         get { settings.lampLevel ?? 1 }
         set { settings.lampLevel = newValue }
+    }
+
+    /// A bright table dazzles in the dark.
+    var darkLampLevel: Double {
+        get { settings.darkLampLevel ?? 0.5 }
+        set { settings.darkLampLevel = newValue }
     }
 
     /// Lays a picture somewhere else on the viewing table, on top of the others.
@@ -575,7 +579,7 @@ final class Darkroom {
     /// Returns false at the end of the roll.
     @discardableResult
     func step(_ offset: Int) -> Bool {
-        let here = isViewing ? viewingDays.flatMap(\.frames) : strip
+        let here = isViewing ? viewedRolls.flatMap(\.frames) : strip
         guard let i = here.firstIndex(where: { $0.id == frameID }), here.indices.contains(i + offset) else { return false }
         select(here[i + offset])
         return true
