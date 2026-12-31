@@ -84,6 +84,16 @@ async function startRoll(page, shots) {
   }
 }
 
+// Imports film scans through the loading sheet, with the box of the given film chosen.
+async function importFilm(page, film, files) {
+  await page.evaluate(() => __app.openNew('shoot'));
+  await page.evaluate(film => document.querySelector(`#nr .slide[data-v=${film}]`).scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' }), film);
+  await page.waitForFunction(film => document.querySelector('#nr .slide[aria-current]')?.dataset.v === film, film);
+  await page.locator('#nrimp').tap();
+  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#nrneg').tap()]);
+  await chooser.setFiles(files);
+}
+
 // Pairs a positive, 1800 px wide so it can be told apart, with the negative on screen.
 async function pairPositive(page) {
   const jpeg = await page.evaluate(async () => {
@@ -242,10 +252,10 @@ test('photos and adjustments come back looking the same', async t => {
     exposure.dispatchEvent(new Event('change'));
   });
   await addPhotos(page, 2, { negative: true });
-  const before = [await displayed(page, '导入 1'), await displayed(page, '负片 1')].flat();
+  const before = [await displayed(page, '导入 1'), await displayed(page, '底片 1')].flat();
   await relaunch(page);
   assert.equal(await page.evaluate(() => document.body.dataset.kind), 'negative');
-  const after = [await displayed(page, '导入 1'), await displayed(page, '负片 1')].flat();
+  const after = [await displayed(page, '导入 1'), await displayed(page, '底片 1')].flat();
   const difference = Math.max(...after.map((value, i) => Math.abs(value - before[i])));
   assert.ok(difference < 3, `colours moved by ${difference}`);
   assert.equal((await summary(page)).frames, 4);
@@ -396,9 +406,7 @@ test('everything imported as a negative stays one', async t => {
     return pictures;
   }).then(all => all.map((bytes, i) => ({ name: `n${i}.jpg`, mimeType: 'image/jpeg', buffer: Buffer.from(bytes) })));
   const sides = () => page.evaluate(() => __app.F.map(frame => frame.sim ? 'digital' : 'negative'));
-  await click(page, '#shootb');
-  const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#nrneg').tap()]);
-  await chooser.setFiles(files.slice(1));
+  await importFilm(page, 'kodak_portra_400', files.slice(1));
   await page.waitForFunction(() => __app.F.length === 3); await ready(page);
   await page.setInputFiles('#file', files);
   await page.waitForFunction(() => __app.F.length === 7); await ready(page);
@@ -406,6 +414,31 @@ test('everything imported as a negative stays one', async t => {
   await page.waitForFunction(() => __app.F.length === 8); await ready(page);
   assert.deepEqual(await sides(), Array(8).fill('negative'));
   assert.equal(await page.evaluate(() => document.body.dataset.kind), 'negative');
+  assert.deepEqual(page.errors, []);
+});
+
+test('scanned slides keep their own colours, also after a relaunch', async t => {
+  const page = await openApp(await newContext(t));
+  const jpeg = await page.evaluate(async () => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 1500, height: 1000 }), context = canvas.getContext('2d');
+    context.fillStyle = 'rgb(192,57,43)';
+    context.fillRect(0, 0, 1500, 1000);
+    return [...new Uint8Array(await (await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', 1))).arrayBuffer())];
+  });
+  await importFilm(page, 'fujifilm_provia_100f', { name: 'slide.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(jpeg) });
+  await page.waitForFunction(() => __app.F.length === 1); await ready(page);
+  const colour = () => page.evaluate(() => {
+    const context = Object.assign(document.createElement('canvas'), { width: 1, height: 1 }).getContext('2d');
+    __E.draw(__app.F[0], 1, 600, 400, false, null);
+    context.drawImage(document.getElementById('cv'), 300, 200, 1, 1, 0, 0, 1, 1);
+    return [...context.getImageData(0, 0, 1, 1).data.slice(0, 3)];
+  });
+  const isOriginal = shown => shown.every((value, i) => Math.abs(value - [192, 57, 43][i]) <= 4);
+  assert.ok(isOriginal(await colour()), `${await colour()}`);
+  await relaunch(page);
+  await page.waitForFunction(() => Darkbox.isReady(__app.F[0]));
+  assert.ok(isOriginal(await colour()), `${await colour()}`);
+  assert.equal(await page.evaluate(() => __app.rolls[0].film), 'fujifilm_provia_100f');
   assert.deepEqual(page.errors, []);
 });
 
