@@ -338,7 +338,7 @@ test('the viewing table shows every roll, and pictures stay where they were laid
   await page.waitForFunction(() => document.body.dataset.state === 'shoot');
 
   await develop(page);
-  assert.equal(await page.evaluate(() => __app.F.at(-1).tb !== undefined), true, 'the developed picture keeps its place');
+  assert.equal(await page.evaluate(() => __app.F.at(-2).tb !== undefined), true, 'the developed picture keeps its place');
   assert.deepEqual(page.errors, []);
 });
 
