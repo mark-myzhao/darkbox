@@ -235,12 +235,6 @@ async function bigShow(){const x=f(),q=++bseq,wanted=()=>q===bseq;
     find: 'if(tbBack)tbBack.moved=true;sel(i);bigOpen()}',
     replace: 'Darkbox.prepareToSelect(it.x).then(()=>{if(!tbBack||big.open)return;tbBack.moved=true;sel(F.indexOf(it.x));bigOpen()}).catch(console.error)}'
   },
-  // The negative opens on pointerup, so the click of the same tap lands on it: only a press that began there closes it.
-  {
-    name: 'keep a negative open after the tap that opened it',
-    find: "$('tbbig').onclick=tbBigClose;",
-    replace: "let tbBigPressed=false;$('tbbig').onpointerdown=()=>{tbBigPressed=true};$('tbbig').onclick=e=>{if(tbBigPressed||!e.detail)tbBigClose();tbBigPressed=false};"
-  },
   {
     name: 'prepare the open frame again after the viewing table',
     find: 'openRoll(b.roll);else draw();shWin()}',

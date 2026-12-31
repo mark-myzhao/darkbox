@@ -2213,7 +2213,9 @@ html[lang="en"] .cam-r .btn { padding-left: 8px; padding-right: 8px; font-size: 
   body[data-state="shoot"] .cam-r .btn::before { display: none; }
 }
 /* The chosen carton stands out: neighbours sit on the same ground line, smaller and behind */
-#nr .slide { position: relative; transform-origin: 50% 100%; transform: scale(.72); opacity: .6; }
+/* the slide itself is never transformed, so scroll snapping and offsets stay true; the carton inside it is */
+#nr .slide { position: relative; transform: none; opacity: 1; will-change: auto; }
+#nr .slide > .ctn { transform-origin: 50% 100%; transform: scale(.72); opacity: .6; will-change: transform, opacity; }
 /* Push reads as three keys: every choice has its own ring, the chosen one is inked */
 .ct-push { height: 40px; padding: 0 4px 0 10px; gap: 6px; bottom: 41px; font-size: 12px; }
 .ct-pushset { gap: 3px; }
@@ -2228,6 +2230,15 @@ html[lang="en"] .cam-r .btn { padding-left: 8px; padding-right: 8px; font-size: 
 .tb-big canvas { max-width: 100%; max-height: 100%; min-width: 0; min-height: 0; width: auto; height: auto; object-fit: contain; background: #F6F3E8; box-shadow: 0 0 60px 6px rgba(246, 243, 232, .22); }
 @keyframes tb-big-in { from { opacity: 0; } }
 @media (prefers-reduced-motion: reduce) { .tb-big { animation: none; } }
+/* the chosen carton stays inside the carousel layer */
+#nrc { isolation: isolate; }
+/* Accessibility: a spoken-only line, and focus rings for the new keyboard stops */
+.say { position: absolute; width: 1px; height: 1px; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+#nrsc:focus-visible { outline: 2px solid var(--sheet-ink); outline-offset: 6px; border-radius: 4px; }
+.tb-card:focus-visible { outline: 3px solid #FFC800; outline-offset: 3px; }
+#cv:focus-visible { outline: 3px solid var(--ink, currentColor); outline-offset: 3px; }
+/* The tube's two ends glow while it warms up */
+.tb-glow { position: absolute; inset: 0; pointer-events: none; opacity: 0; mix-blend-mode: screen; background: linear-gradient(90deg, rgba(255, 138, 48, .6), rgba(255, 138, 48, .12) 9%, rgba(255, 138, 48, 0) 20%, rgba(255, 138, 48, 0) 80%, rgba(255, 138, 48, .12) 91%, rgba(255, 138, 48, .6)); }
 /*CRAFT2-END*/
 </style>
 </head>
@@ -2522,7 +2533,7 @@ html[lang="en"] .cam-r .btn { padding-left: 8px; padding-right: 8px; font-size: 
     <div class="seg" role="radiogroup" aria-label="画幅" id="nrfm"><button type="button" role="radio" aria-checked="true" data-v="135">135</button><button type="button" role="radio" aria-checked="false" data-v="120">120</button></div>
     <div class="kinds" role="group" aria-label="类型" id="nrk"></div>
     <div class="car" role="group" aria-label="胶卷" id="nrc"></div>
-    <div class="scale" aria-hidden="true" id="nrsc"></div>
+    <div class="scale" id="nrsc" role="slider" tabindex="0" aria-label="胶卷" aria-orientation="horizontal" aria-valuemin="1" aria-valuemax="1" aria-valuenow="1"></div><span class="say" id="nrsay" aria-live="polite"></span>
   </div>
   <div class="pair" id="nrpair"><button class="btn-line" type="button" id="nrimp" aria-haspopup="menu" aria-expanded="false">导入</button><button class="btn" type="button" id="nrgo">开始</button></div>
   <div class="menu nr-im" id="nrim" role="menu" hidden><button type="button" role="menuitem" id="nrph"><svg class="im-ico" viewBox="0 0 20 14" aria-hidden="true"><rect x=".75" y=".75" width="18.5" height="12.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M3.5 10.5 7.5 6l3 3 2-2 4 3.5" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></svg>照片</button><button type="button" role="menuitem" id="nrneg"><svg class="im-ico" viewBox="0 0 20 14" aria-hidden="true"><rect x=".75" y=".75" width="18.5" height="12.5" rx="1.5" fill="none" stroke="currentColor" stroke-width="1.5"/><path d="M4 3.6h1.6M9.2 3.6h1.6M14.4 3.6H16M4 10.4h1.6M9.2 10.4h1.6M14.4 10.4H16" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"/></svg>底片</button></div>
@@ -2532,6 +2543,7 @@ html[lang="en"] .cam-r .btn { padding-left: 8px; padding-right: 8px; font-size: 
   <h2 class="set-t" id="sett">设置</h2>
   <div class="set-row"><span id="l-lang">语言</span><div class="seg" role="radiogroup" aria-labelledby="l-lang" id="setlang"><button type="button" role="radio" aria-checked="true" data-v="zh">中文</button><button type="button" role="radio" aria-checked="false" data-v="en">English</button></div></div>
   <div class="set-row"><span id="l-look">外观</span><div class="seg" role="radiogroup" aria-labelledby="l-look" id="setth"><button type="button" role="radio" aria-checked="true" data-v="auto">跟随系统</button><button type="button" role="radio" aria-checked="false" data-v="light">浅色</button><button type="button" role="radio" aria-checked="false" data-v="dark">深色</button></div></div>
+  <div class="set-row"><span id="l-fl">开灯闪烁</span><div class="seg" role="radiogroup" aria-labelledby="l-fl" id="setfl"><button type="button" role="radio" aria-checked="true" data-v="off">关</button><button type="button" role="radio" aria-checked="false" data-v="on">开</button></div></div>
   <h3 class="ab-h set-ab">关于</h3>
   <div class="ab-head"><b class="wordmark" aria-hidden="true">暗盒</b><h2 id="abt">Darkbox</h2><span id="abver"></span></div>
   <p class="ab-lead">把数码照片冲成胶片的样子。装一卷去拍，拍完一起冲扫；也可以导入照片，或者把翻拍的负片转成正片。</p>
@@ -2546,7 +2558,7 @@ html[lang="en"] .cam-r .btn { padding-left: 8px; padding-right: 8px; font-size: 
 <dialog id="big" aria-label="成片大图" tabindex="-1"><img id="bigi" alt="" draggable="false"><canvas id="bigc" width="2" height="2" aria-hidden="true"></canvas><button class="big-x" type="button" id="bigx" aria-label="返回"></button></dialog>
 <dialog id="tb" aria-label="观片台" tabindex="-1">
   <div class="tb-view" id="tbv"><div class="tb-world" id="tbw"></div><div class="tb-loupe" id="tblp" hidden><div class="tb-glass"><canvas id="tblc" width="2" height="2"></canvas></div><i class="tb-ring" id="tbring"></i><button class="tb-lk" type="button" id="tblx" aria-label="收起观片镜"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M7 7l10 10M17 7 7 17"/></svg></button><button class="tb-lk" type="button" id="tbmag"><b id="tbmagv">3×</b></button></div><p class="tb-none" id="tbn" hidden>还没有照片</p></div>
-  <i class="tb-dark" id="tbd" aria-hidden="true"></i>
+  <i class="tb-dark" id="tbd" aria-hidden="true"></i><i class="tb-glow" id="tbg" aria-hidden="true"></i>
   <div class="tb-keys"><div class="tb-bar"><button class="tb-key" type="button" id="tblamp" aria-label="灯" aria-pressed="true"><svg class="icon" viewBox="0 0 24 24" fill="currentColor"><path d="M12 3a6 6 0 0 0-3.6 10.8c.6.5 1 1.1 1 1.8V16h5.2v-.4c0-.7.4-1.300 1-1.800A6 6 0 0 0 12 3Z"/><rect x="9.6" y="17.6" width="4.8" height="3.200" rx="1.200"/></svg></button><div class="tb-sl" id="tbsl" role="slider" tabindex="0" aria-label="灯光" aria-valuemin="15" aria-valuemax="100" aria-valuenow="100"><i></i><b></b></div><button class="tb-key" type="button" id="tbloupe" aria-label="观片镜" aria-pressed="false"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"><circle cx="10.500" cy="10.500" r="6"/><path d="m15 15 5 5"/></svg></button><button class="tb-key tb-re" type="button" id="tbre" aria-label="摆回原位" hidden><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linejoin="round"><rect x="4" y="4" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="4" width="6.5" height="6.5" rx="1"/><rect x="4" y="13.5" width="6.5" height="6.5" rx="1"/><rect x="13.5" y="13.5" width="6.5" height="6.5" rx="1"/></svg></button><button class="tb-key" type="button" id="tbx" aria-label="返回"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg></button></div></div>
   <button class="tb-big" type="button" id="tbbig" aria-label="返回" hidden><canvas id="tbbigc" width="2" height="2"></canvas></button>
   <div class="tb-ask" id="tbq" hidden><p>全部摆回原位？</p><div class="pair"><button class="btn-line" type="button" id="tbqx">取消</button><button class="btn" type="button" id="tbqgo">摆回</button></div></div>
@@ -2599,6 +2611,8 @@ const msg=(t,tone)=>{$('status').dataset.tone=tone||'info';$('msg').textContent=
 function seg(id,on){const g=$(id);g.addEventListener('click',e=>{const b=e.target.closest('[role=radio]');if(b&&!b.disabled&&g.contains(b))on(b.dataset.v)});
   g.addEventListener('keydown',e=>{const d={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(!d)return;e.preventDefault();const r=$$('[role=radio]',g),n=r[(r.indexOf(document.activeElement)+d+r.length)%r.length];n.focus();n.click()})}
 const setSeg=(id,v)=>{for(const b of $$('[role=radio]',$(id)))b.setAttribute('aria-checked',String(b.dataset.v===String(v)))};
+let tbFlick=false;   // viewing table: the lamp flickers like a tube when it starts (a setting, off by default)
+try{tbFlick=localStorage.getItem('darkbox-flicker')==='1'}catch(_){}setSeg('setfl',tbFlick?'on':'off');seg('setfl',v=>{tbFlick=v==='on';try{tbFlick?localStorage.setItem('darkbox-flicker','1'):localStorage.removeItem('darkbox-flicker')}catch(_){}});
 // Appearance: follows the system until light or dark is chosen in settings
 {const root=document.documentElement,mq=matchMedia('(prefers-color-scheme: dark)');let saved=null;try{saved=localStorage.getItem('theme')}catch(_){}if(saved!=='dark'&&saved!=='light')saved=null;
   const apply=()=>{root.dataset.theme=(saved?saved==='dark':mq.matches)?'dark':'light';setSeg('setth',saved||'auto')};mq.addEventListener('change',apply);
@@ -2607,7 +2621,7 @@ const setSeg=(id,v)=>{for(const b of $$('[role=radio]',$(id)))b.setAttribute('ar
 function paint(inp){const s=inp.closest('.slider'),min=+inp.min,max=+inp.max,def=+s.dataset.default,v=+inp.value,fr=x=>(x-min)/(max-min),fmt=s.dataset.format;
   s.style.setProperty('--a',Math.min(fr(v),fr(def)));s.style.setProperty('--b',Math.max(fr(v),fr(def)));s.style.setProperty('--d',fr(def));
   s.querySelector('output').textContent=fmt==='ev'?(v>0?'+':'')+v.toFixed(1):fmt==='int'?(v>0?'+':'')+v:String(v);s.querySelector('.undo').hidden=v===def}
-function slider(id,on){const inp=$(id),s=inp.closest('.slider'),back=()=>{inp.value=s.dataset.default;paint(inp);on(+inp.value,true)};
+function slider(id,on){const inp=$(id),s=inp.closest('.slider');{const l=s.querySelector('label');if(l&&!inp.hasAttribute('aria-label'))inp.setAttribute('aria-label',l.textContent.trim())}const back=()=>{inp.value=s.dataset.default;paint(inp);on(+inp.value,true)};
   inp.addEventListener('input',()=>{paint(inp);on(+inp.value,false)});inp.addEventListener('change',()=>on(+inp.value,true));inp.addEventListener('dblclick',back);s.querySelector('.undo').onclick=()=>{back();inp.focus()};paint(inp)}
 const setSl=(id,v)=>{$(id).value=v;paint($(id))};
 
@@ -2711,6 +2725,7 @@ async function previews(){const x=f();if(!x||!x.sim||!x.sim.lp||x.sim.raw||!LM)r
 slider('sev',(v,done)=>{const x=f();if(!x||!x.sim)return;x.sim.ev=v;dKeys();stop();T=1;draw();if(done){thumb(cur);draw();previews()}});
 const setPick=p=>{pick=pick===p?'':p;stop();if(pick==='base'){full=true;T=NEG}else{full=false;T=1}ui();draw();if(pick)msg(pick==='base'?'点一下片基':'点一下应该是灰色的地方')};
 $('pbase').onclick=()=>setPick('base');$('pgray').onclick=()=>setPick('gray');
+cv.tabIndex=0;cv.setAttribute('role','button');cv.addEventListener('keydown',e=>{if((e.key==='Enter'||e.key===' ')&&!pick){e.preventDefault();bigOpen()}});
 cv.onclick=e=>{if(!pick){bigOpen();return}const r=cv.getBoundingClientRect(),x=f();const v=E.sample(x,(e.clientX-r.left)/r.width,(e.clientY-r.top)/r.height,full,pick==='base');
   if(pick==='base'&&Math.max(...v)<90){msg('这里是黑边，请点橙色的地方','warn');return}
   x[pick]=v;full=false;pick='';T=1;all()};
@@ -2726,7 +2741,9 @@ seg('bfont',v=>{B.font=v;ui();draw()});seg('bf',v=>{B.fmt=v;ui();draw()});$('bl'
 $('crop').onclick=()=>{full=!full;ui();draw()};
 $('rot').onclick=()=>{f().rot=(f().rot+3)%4;thumb(cur);draw();previews();adjPv()};$('flip').onclick=()=>{f().flip=!f().flip;thumb(cur);draw();previews();adjPv()};
 $('reset').onclick=()=>{const x=f();Object.assign(x,{adj:zero(),base:null,gray:null,flip:false,rot:x.ref?0:x.rot0});if(x.sim)x.sim.ev=x.sim.raw?0:EV0;pick='';full=false;T=1;all()};
-$('rm').onclick=()=>{const x=f();if(!x)return;stop();if(x.ref)dropRef(x);E.free(x);F.splice(cur,1);frames()[cur].remove();{let n=-1;for(let i=cur;i<F.length&&n<0;i++)if(inRoll(F[i]))n=i;for(let i=cur-1;i>=0&&n<0;i--)if(inRoll(F[i]))n=i;cur=n}pick='';full=false;T=1;
+let delF=false;
+$('rm').onclick=()=>{if(!f()||busy)return;delR=null;delF=true;$('delt').textContent='移除这张？';$('delq').showModal();$('delq').focus()};
+const rmNow=()=>{const x=f();if(!x)return;stop();if(x.ref)dropRef(x);E.free(x);F.splice(cur,1);frames()[cur].remove();{let n=-1;for(let i=cur;i<F.length&&n<0;i++)if(inRoll(F[i]))n=i;for(let i=cur-1;i>=0&&n<0;i--)if(inRoll(F[i]))n=i;cur=n}pick='';full=false;T=1;
   {const r=roll();if(cur<0&&r&&r.kind==='shoot'&&!loads){rolls.splice(rolls.indexOf(r),1);cr.digital=null;solve();openLast();return}}all()};
 // Matching a reference print: once aligned, the animation ends on the user's own image
 function attach(x,R,blob,A){if(x.ref)dropUrl(x),E.freeRef(x);else{x.rotN=x.rot;x.flipN=x.flip}x.ref={...R,blob,url:URL.createObjectURL(blob),pm:A.pm,rc:E.refCrop(R),on:true};x.rot=0;x.flip=false;x.warn2=A.score<.4?'成片和底片对不上':''}
@@ -2778,12 +2795,12 @@ function rollMenu(){const r=roll();$('rolln').textContent=r?r.name:'新卷';cons
   // Deleting the current roll: not while it is being developed, a load is running or an export is running
   if(r&&r.state!=='developing'&&!loads&&!busy){const d=document.createElement('button');d.type='button';d.setAttribute('role','menuitem');d.className='new del';d.innerHTML='<i class="rm-ico bin"></i>删除这一卷';d.onclick=()=>askDel(r);m.append(d)}}
 // Confirmation first: a deleted roll cannot be brought back
-let delR=null;function askDel(r){delR=r;const n=nOf(r)+r.shots.length;$('delt').textContent='删除「'+r.name+'」和里面的 '+n+' 张？';$('delq').showModal();$('delq').focus()}
+let delR=null;function askDel(r){delF=false;delR=r;const n=nOf(r)+r.shots.length;$('delt').textContent='删除「'+r.name+'」和里面的 '+n+' 张？';$('delq').showModal();$('delq').focus()}
 function delRoll(r){if(!r||!rolls.includes(r)||r.state==='developing'||loads||busy)return false;stop();if(roll()===r&&r.state==='shooting')stopCam();
   for(let i=F.length-1;i>=0;i--)if(F[i].roll===r.id){const x=F[i];if(x.ref)dropRef(x);E.free(x);frames()[i].remove();F.splice(i,1)}
   r.shots=[];rolls.splice(rolls.indexOf(r),1);for(const k in cr)if(cr[k]===r)cr[k]=null;cur=-1;pick='';full=false;T=1;solve();latent(0);ui();
   const o=[...rolls].reverse().find(q=>q.state==='done'&&q.name!=='示例卷'&&nOf(q));if(o)openRoll(o);else{mode='digital';cr[mode]=null;openRoll(null)}return true}
-$('delx').onclick=()=>$('delq').close();$('delgo').onclick=()=>{$('delq').close();delRoll(delR);delR=null};
+$('delx').onclick=()=>$('delq').close();$('delgo').onclick=()=>{$('delq').close();if(delF){delF=false;rmNow()}else delRoll(delR);delR=null};
 {const b=$('rollbtn'),m=$('rollmenu'),shut=()=>{m.hidden=true;b.setAttribute('aria-expanded','false')};
   b.onclick=()=>{if(!m.hidden){shut();return}rollMenu();m.hidden=false;b.setAttribute('aria-expanded','true');const r=b.getBoundingClientRect();m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.min(r.bottom+6,innerHeight-m.offsetHeight-8)+'px';m.querySelector('[aria-checked=true]')?.focus()};
   m.addEventListener('click',shut);addEventListener('pointerdown',e=>{if(!m.hidden&&!m.contains(e.target)&&!b.contains(e.target))shut()});addEventListener('keydown',e=>{if(e.key==='Escape')shut()});addEventListener('resize',shut)}
@@ -2827,7 +2844,7 @@ function carton(id,fmt){const m=FM(id),neg=m.type==='neg',nm=TWO[id]||[m.name.re
     '<div class="ct-front"><span class="ct-top"><i>ISO '+iso+'/'+din+'°</i><svg class="ct-bal" viewBox="0 0 16 16" role="img" aria-label="'+(tung?'灯光型':'日光型')+'">'+
       (tung?'<path d="M5.2 9.6a4 4 0 1 1 5.6 0c-.5.5-.8 1-.8 1.700H6c0-.7-.3-1.200-.8-1.700zM6.300 13.300h3.400M7 15h2"/>':'<circle cx="8" cy="8" r="2.800"/><path d="M8 1.200v2M8 12.800v2M1.200 8h2M12.800 8h2M3.200 3.200l1.400 1.400M11.400 11.400l1.400 1.400M3.200 12.800l1.400-1.400M11.400 4.600l1.400-1.400"/>')+'</svg></span>'+
       '<span class="ct-name'+(t.length>8?' l2':t.length>6?' l1':'')+'"><b>'+t+'</b><i>'+nm[1]+'</i></span>'+
-      (pu?'<span class="ct-push"><span id="l-push-'+id+'">增感</span><span class="ct-pushset" role="radiogroup" aria-labelledby="l-push-'+id+'">'+pu.map(n=>'<button type="button" role="radio" aria-checked="'+(n===0)+'" data-v="'+n+'">'+(n?'+'+n:'0')+'</button>').join('')+'</span></span>':'')+
+      (pu?'<span class="ct-push"><span id="l-push-'+id+'">增感</span><span class="ct-pushset" role="radiogroup" aria-labelledby="l-push-'+id+'">'+pu.map(n=>'<button type="button" role="radio" aria-checked="'+(n===0)+'" aria-label="'+(n?'增感 '+n+' 档':'不增感')+'" data-v="'+n+'">'+(n?'+'+n:'0')+'</button>').join('')+'</span></span>':'')+
       '<span class="ct-band"><i>'+kind+'</i><i class="ct-proc">'+proc+'</i>'+barcode(id)+'</span><i class="ct-notch" aria-hidden="true"></i></div></div>'}
 // Loading sheet: a carousel of cartons (scroll-snap). NR.i is the carton in the middle; NR.push the push setting; NR.film the resulting film id
 const NR={kind:'shoot',fmt:'135',film:'',i:0,push:0,ids:[]},car=$('nrc'),slides=()=>[...car.children],calm=()=>matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -2846,13 +2863,13 @@ seg('nrfm',nrFmt);
 function nrSet(i){i=Math.max(0,Math.min(NR.ids.length-1,i));NR.i=i;const id=NR.ids[i];NR.film=pushId(id,NR.push);$('nr').style.setProperty('--c',SLEEVE(id));setSeg('nrfm',fmtFor(id));$('nrfm').lastElementChild.disabled=!has120(id);
   slides().forEach((s,q)=>{s.inert=q!==i;q===i?s.setAttribute('aria-current','true'):s.removeAttribute('aria-current')});
   for(const b of $('nrk').children){const on=NR.kinds[+b.dataset.i]===NR.kinds[i];on?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current')}
-  [...$('nrsc').children].forEach((t,q)=>t.classList.toggle('on',q===i));nrFx()}
+  [...$('nrsc').children].forEach((t,q)=>t.classList.toggle('on',q===i));{const s=$('nrsc'),nm=FM(NR.film).name;s.setAttribute('aria-valuemax',String(NR.ids.length));s.setAttribute('aria-valuenow',String(i+1));s.setAttribute('aria-valuetext',nm);if($('nrsay').textContent!==nm)$('nrsay').textContent=nm}nrFx()}
 function nrGo(i,jump){i=Math.max(0,Math.min(NR.ids.length-1,i));const s=slides()[i];if(!s)return;car.scrollTo({left:s.offsetLeft-(car.clientWidth-s.offsetWidth)/2,behavior:jump||calm()?'instant':'smooth'});if(jump||calm())nrSet(i)}
 // Each carton's size and light follow its distance from the middle continuously (p: 1 in the middle, 0 one carton away), so nothing jumps when the choice changes.
 // Transform and opacity are set directly, not through a custom property, so only the compositor has work to do
 function nrFx(){const c=car.scrollLeft+car.clientWidth/2,S=slides(),P=S.map(s=>{const p=Math.max(0,1-Math.abs(s.offsetLeft+s.offsetWidth/2-c)/(s.offsetWidth+26));return p>.99?1:+p.toFixed(3)});
   // the carton in the middle is full size and in front; its neighbours are clearly smaller, dimmer and tucked in behind it, all following the scroll position
-  S.forEach((s,q)=>{const v=P[q];if(s._p!==v||s._q!==q-NR.i){s._p=v;s._q=q-NR.i;const side=Math.sign(s.offsetLeft+s.offsetWidth/2-c);s.style.transform='translateX('+(-side*(1-v)*84).toFixed(1)+'px) scale('+(.72+.28*v).toFixed(4)+')';s.style.opacity=(.6+.4*v).toFixed(3);s.style.zIndex=String(Math.round(v*10))}})}
+  S.forEach((s,q)=>{const v=P[q];if(s._p!==v||s._q!==q-NR.i){s._p=v;s._q=q-NR.i;const side=Math.sign(s.offsetLeft+s.offsetWidth/2-c);const b=s.firstElementChild;b.style.transform='translateX('+(-side*(1-v)*84).toFixed(1)+'px) scale('+(.72+.28*v).toFixed(4)+')';b.style.opacity=(.6+.4*v).toFixed(3);s.style.zIndex=String(Math.round(v*10))}})}
 {let raf=0;car.addEventListener('scroll',()=>{if(raf)return;raf=requestAnimationFrame(()=>{raf=0;nrFx();const c=car.scrollLeft+car.clientWidth/2;let b=0,d=1e9;slides().forEach((s,q)=>{const v=Math.abs(s.offsetLeft+s.offsetWidth/2-c);if(v<d){d=v;b=q}});if(b!==NR.i)nrSet(b)})},{passive:true});
   $('nr').addEventListener('keydown',e=>{const d={ArrowRight:1,ArrowLeft:-1}[e.key];if(!d||NR.kind!=='shoot'||e.target.closest('[role=radiogroup]'))return;e.preventDefault();nrGo(NR.i+d)});
   car.addEventListener('click',e=>{const fl=e.target.closest('.ct-end'),pb=e.target.closest('.ct-push [role=radio]');
@@ -2860,7 +2877,8 @@ function nrFx(){const c=car.scrollLeft+car.clientWidth/2,S=slides(),P=S.map(s=>{
     if(fl){if(has120(NR.film))nrFmt(NR.fmt==='135'?'120':'135');return}
     if(pb){NR.push=+pb.dataset.v;for(const b of pb.parentNode.children)b.setAttribute('aria-checked',String(b===pb));nrSet(NR.i);return}
     if(e.target.closest('.slide[aria-current]'))return;const r=slides()[NR.i].getBoundingClientRect();nrGo(NR.i+(e.clientX<r.left?-1:e.clientX>r.right?1:0))});
-  car.addEventListener('keydown',e=>{const g=e.target.closest('.ct-pushset'),d={ArrowRight:1,ArrowLeft:-1}[e.key];if(!g||!d)return;e.preventDefault();e.stopPropagation();const r=$$('[role=radio]',g),n=r[(r.indexOf(document.activeElement)+d+r.length)%r.length];n.focus();n.click()},true);
+  $('nrsc').addEventListener('keydown',e=>{const d={ArrowUp:1,ArrowDown:-1,Home:-1e3,End:1e3,PageUp:3,PageDown:-3}[e.key];if(!d)return;e.preventDefault();nrGo(NR.i+d)});
+car.addEventListener('keydown',e=>{const g=e.target.closest('.ct-pushset'),d={ArrowRight:1,ArrowLeft:-1}[e.key];if(!g||!d)return;e.preventDefault();e.stopPropagation();const r=$$('[role=radio]',g),n=r[(r.indexOf(document.activeElement)+d+r.length)%r.length];n.focus();n.click()},true);
   $('nrk').onclick=e=>{const b=e.target.closest('button');if(b)nrGo(+b.dataset.i)}}
 // 'neg' new negative roll; 'shoot' load a roll to shoot; 'sim' pick photos straight into a new import roll
 function openNew(k){if(k==='sim'){newImp=true;$('file').click();return}if(k==='neg'){if(loads)return;prune();newRoll('neg');openRoll(roll());return}if(!LM){msg('胶片数据没有载入','warn');return}NR.kind=k;$('nrs').hidden=k!=='shoot';$('nrt').textContent=k==='shoot'?'装卷':'新卷';$('nrgo').textContent=k==='shoot'?'去拍':'开始';$('nrimp').hidden=k!=='shoot';imMenu(false);$('nrpair').classList.toggle('one',k!=='shoot');$('nr').dataset.k=k;
@@ -3005,13 +3023,14 @@ const tbKeep=()=>{if(tbDk)tbLevD=tbLevel;else tbLevL=tbLevel;try{localStorage.se
 const tbNorm=()=>Math.min(tbv.clientWidth/400,1.6);
 // Items: frames, and the shots of rolls not yet developed. Newest roll first; inside a roll, in the order of the film
 function tbItems(){const L=[],ord=new Map(rolls.map((r,i)=>[r.id,i]));F.forEach((x,i)=>L.push({x,rid:x.roll,o:i,get tb(){return x.tb},set tb(v){v?x.tb=v:delete x.tb}}));
-  for(const r of rolls)if(r.state!=='done')r.shots.forEach((s,i)=>L.push({s,r,i,rid:r.id,o:1e6+i,get tb(){return(r.tbs||[])[i]},set tb(v){(r.tbs=r.tbs||[])[i]=v||null}}));
+  // shots of a roll that is still being shot stay hidden; a full roll shows its negatives until it is developed
+  for(const r of rolls)if(r.state!=='done'&&r.shots.length>=r.cap)r.shots.forEach((s,i)=>L.push({s,r,i,rid:r.id,o:1e6+i,get tb(){return(r.tbs||[])[i]},set tb(v){(r.tbs=r.tbs||[])[i]=v||null}}));
   const at=id=>{const r=rolls.find(q=>q.id===id);return r&&r.at||0};return L.sort((p,q)=>p.rid===q.rid?p.o-q.o:(at(q.rid)-at(p.rid))||((ord.get(q.rid)||0)-(ord.get(p.rid)||0)))}
 function tbBuild(){for(const it of tbI){if(it.cv)it.cv.width=0;if(it.hi)it.hi.width=0}tbI=tbItems();for(const it of tbI)if(it.tb&&it.tb.z>tbTop)tbTop=it.tb.z;tbw.innerHTML='';let y=0,day=null,k=0,top=0;const days=[];
   for(const it of tbI){const d=it.rid;if(d!==day){if(day!==null)y+=Math.ceil(k/2)*(TB.CELL+TB.GAP);day=d;k=0;top=y;y+=TB.HEAD;const h=document.createElement('p');h.className='tb-day';h.style.top=top+'px';
       {const r=rolls.find(q=>q.id===d),nb=document.createElement('b'),ns=document.createElement('span');nb.textContent=r&&r.name||'';if(r&&r.at){const t=new Date(r.at);ns.textContent=(t.getMonth()+1)+'.'+String(t.getDate()).padStart(2,'0')}h.append(nb,ns)}tbw.append(h);days.push(h)}
     it.dy=top;it.hx=TB.X0+TB.GAP+(k%2)*(TB.CELL+TB.GAP);it.hy=y+Math.floor(k/2)*(TB.CELL+TB.GAP);k++;
-    const e=document.createElement('div');e.className='tb-card';it.el=e;e._it=it;tbPlace(it);tbw.append(e)}
+    const e=document.createElement('div');e.className='tb-card';e.tabIndex=0;e.setAttribute('role','button');{const r=it.r||rolls.find(q=>q.id===it.rid),n=it.s?it.i+1:1+F.filter(y=>y.roll===it.rid).indexOf(it.x);e.setAttribute('aria-label',(r?r.name:'')+'，第 '+n+' 张'+(it.s?'，还没冲扫':''))}it.el=e;e._it=it;tbPlace(it);tbw.append(e)}
   if(day!==null)y+=Math.ceil(k/2)*(TB.CELL+TB.GAP);tbH=y+TB.GAP;for(const it of tbI)if(it.tb)tbH=Math.max(tbH,it.dy+it.tb.y+TB.CELL+TB.GAP);tbw.style.height=tbH+'px';
   $('tbn').hidden=!!tbI.length;$('tbre').hidden=!tbI.some(it=>it.tb);tbPaint()}
 const tbClampX=x=>{const lo=Math.max(0,-tbX/tbS),hi=Math.min(TB.W,(tbv.clientWidth-tbX)/tbS)-TB.CELL;return Math.max(lo,Math.min(Math.max(lo,hi),x))};
@@ -3027,10 +3046,15 @@ function tbView(){const S=tbS=tbNorm()*tbZ,w=tbVW=tbv.clientWidth,h=tbVH=tbv.cli
 // The light: one black layer over table and pictures, so both darken alike. Switching the lamp on flickers like a tube; the flashes stay below the level it settles at, so a dark page is not dazzled
 function tbLight(flick){const o=tbLamp?1-tbLevel:.93;$('tblamp').setAttribute('aria-pressed',String(tbLamp));$('tbsl').hidden=!tbLamp;$('tbsl').style.setProperty('--v',String((tbLevel-.15)/.85));$('tbsl').setAttribute('aria-valuenow',String(Math.round(tbLevel*100)));
   tbd.getAnimations().forEach(a=>a.cancel());const from=getComputedStyle(tbd).opacity;tbd.style.opacity=String(o);
-  if(calm()||!flick||!tbLamp)tbd.animate([{opacity:from},{opacity:o}],{duration:250,easing:'ease-out'});
-  else{// A tube that takes a few tries to catch: three short flashes, each a little longer, then it stays on. At most three flashes in any second.
-    const v=f=>o+(1-o)*f,K=[[0,.88],[.0625,.88],[.064,.35],[.11,.35],[.113,.8],[.281,.8],[.283,.25],[.344,.25],[.346,.7],[.531,.7],[.533,.18],[.6,.18],[.602,.45],[.781,.45]];
-    tbd.animate([...K.map(([t,f])=>({opacity:v(f),offset:t})),{opacity:o,offset:1,easing:'ease-out'}],{duration:1600})}}
+  const tbg=$('tbg');tbg.getAnimations().forEach(a=>a.cancel());
+  if(!flick||!tbLamp)tbd.animate([{opacity:from},{opacity:o}],{duration:250,easing:'ease-out'});
+  else if(calm()||!tbFlick)tbd.animate([{opacity:.93},{opacity:o}],{duration:calm()?250:900,easing:'cubic-bezier(.3,.5,.3,1)'});   // the lamp comes up softly
+  else{// A preheat tube with a glow starter: the ends glow orange while the electrodes warm, the starter strikes twice without catching
+    // (the second strike a little longer and brighter), then the tube catches below full light, wavers slightly and warms up to its level.
+    // Two flashes, half a second apart, so never more than three in any second.
+    const v=f=>o+(1-o)*f,D=.93,K=[[0,D],[.2,D],[.203,.5],[.232,.5],[.236,D],[.385,D],[.388,.36],[.43,.36],[.434,D],[.556,D],[.56,.4],[.6,.46],[.64,.39],[.69,.43],[.74,.36]];
+    tbd.animate([...K.map(([t,f])=>({opacity:v(f),offset:t})),{opacity:o,offset:1,easing:'ease-out'}],{duration:2600});
+    tbg.animate([{opacity:0,offset:0},{opacity:1,offset:.1},{opacity:1,offset:.556},{opacity:.5,offset:.6},{opacity:0,offset:.75},{opacity:0,offset:1}],{duration:2600})}}
 function tableOpen(){if(busy||tb.open||rolls.some(r=>r.state==='developing'))return;tbBack={roll:roll(),moved:false};tb.showModal();tb.focus();tbZ=1;tbS=tbNorm();delete tb.dataset.bare;$('tblp').hidden=true;$('tbloupe').setAttribute('aria-pressed','false');tbMagUi();tbX=tbv.clientWidth/2-TB.W/2*tbS;tbY=0;tbDk=tbDim();tbLevel=tbDk?tbLevD:tbLevL;tbBuild();tbView();tbLight(true)}
 function tableClose(){if(!tb.open)return;tbSeq++;$('tbq').hidden=true;tbBigClose();tb.close();for(const it of tbI){if(it.cv)it.cv.width=0;if(it.hi)it.hi.width=0}tbI=[];tbw.innerHTML='';
   const b=tbBack;tbBack=null;if(b&&b.moved&&b.roll&&rolls.includes(b.roll)&&roll()!==b.roll)openRoll(b.roll);else draw();shWin()}
@@ -3039,9 +3063,11 @@ function tbOpen(it){if(it.x){const i=F.indexOf(it.x);if(i<0)return;if(tbBack)tbB
 // An undeveloped shot opens large on the table, still as a negative: first the small picture stretched, then a sharp one
 let tbBigQ=0;
 async function tbBig(it){const o=$('tbbig'),c=$('tbbigc'),q=++tbBigQ,put=s=>{c.width=s.width;c.height=s.height;c.getContext('2d').drawImage(s,0,0)};if(it.cv&&it.cv.width>2)put(it.cv);else c.width=c.height=2;o.hidden=false;
-  try{const s=await tableShot(it.s,it.r,it.i,Math.min(2000,Math.round(Math.max(tbv.clientWidth,tbv.clientHeight)*Math.min(devicePixelRatio||1,2))));if(q===tbBigQ&&!o.hidden&&tb.open)put(s);s.width=0}catch(e){console.error(e)}}
+  try{const s=await tableShot(it.s,it.r,it.i,Math.min(2000,Math.round(Math.max(tbv.clientWidth,tbv.clientHeight)*Math.min(devicePixelRatio||1,2))));if(q===tbBigQ&&!o.hidden&&tb.open)put(s);s.width=0}catch(e){console.error(e)}finally{if(!tb.open)draw()}}   // tableShot drew on the shared canvas: put the stage's own picture back
+tbv.addEventListener('keydown',e=>{const c=e.target.closest&&e.target.closest('.tb-card');if(c&&c._it&&(e.key==='Enter'||e.key===' ')){e.preventDefault();tbOpen(c._it)}});
 function tbBigClose(){tbBigQ++;$('tbbig').hidden=true;$('tbbigc').width=2}
-$('tbbig').onclick=tbBigClose;
+// the tap that opened it must not close it: only a press that began on it, or the keyboard, closes
+{const o=$('tbbig');let own=false;o.addEventListener('pointerdown',()=>{own=true});o.addEventListener('click',e=>{if(own||e.detail===0)tbBigClose();own=false})}
 const tbNear=(sx,sy)=>{const wx=(sx-tbX)/tbS,wy=(sy-tbY)/tbS;let b=null,d=TB.CELL;for(const it of tbI){const v=Math.hypot(it.px+TB.CELL/2-wx,it.py+TB.CELL/2-wy);if(v<d){d=v;b=it}}return b};
 // Loupe: 2 to 5 times, set by turning the ring of its barrel (the key on it steps 2, 3, 5), where a second key puts it away; the picture under it is drawn again large once the loupe rests
 let tbLx=0,tbLy=0,tbLt=0,tbHi=null,tbMag=3;const TBM=[2,3,5];
@@ -3076,14 +3102,15 @@ function tbLoupe(on){const lp=$('tblp');lp.hidden=!on;$('tbloupe').setAttribute(
   const sl=$('tbsl');let sd=false;const setL=e=>{const r=sl.getBoundingClientRect(),pad=10,v=Math.max(0,Math.min(1,(e.clientX-r.left-pad)/(r.width-2*pad)));tbLevel=+(.15+.85*v).toFixed(3);sl.style.setProperty('--v',String(v));sl.setAttribute('aria-valuenow',String(Math.round(tbLevel*100)));tbd.getAnimations().forEach(a=>a.cancel());tbd.style.opacity=String(1-tbLevel)};
   sl.addEventListener('pointerdown',e=>{sd=true;try{sl.setPointerCapture(e.pointerId)}catch(_){}setL(e)});sl.addEventListener('pointermove',e=>{if(sd)setL(e)});for(const t of['pointerup','pointercancel'])sl.addEventListener(t,()=>{if(sd){sd=false;tbKeep()}});
   sl.addEventListener('keydown',e=>{const s=e.key==='ArrowRight'||e.key==='ArrowUp'?.05:e.key==='ArrowLeft'||e.key==='ArrowDown'?-.05:0;if(!s)return;e.preventDefault();tbLevel=+Math.max(.15,Math.min(1,tbLevel+s)).toFixed(3);tbLight(false);tbKeep()})}
-$('tbb').onclick=tableOpen;$('tbx').onclick=tableClose;tb.addEventListener('cancel',e=>{e.preventDefault();tableClose()});
+$('tbb').onclick=tableOpen;$('tbx').onclick=tableClose;tb.addEventListener('cancel',e=>{e.preventDefault();if(!$('tbbig').hidden)tbBigClose();else tableClose()});
 $('tblamp').onclick=()=>{tbLamp=!tbLamp;tbLight(tbLamp);tbKeep()};$('tbloupe').onclick=()=>tbLoupe($('tblp').hidden);tbMag=tbMagSaved;const tbLk=el=>{if(el.id==='tblx')tbLoupe(false);else{tbMag=TBM.find(v=>v>tbMag+.05)||TBM[0];tbMagUi();tbKeep();tbLens()}};for(const k of[$('tbmag'),$('tblx')])k.addEventListener('click',e=>{if(e.detail===0)tbLk(k)});
 // Laying everything back asks first: places cannot be brought back
 $('tbre').onclick=()=>{$('tbq').hidden=false};$('tbqx').onclick=()=>{$('tbq').hidden=true};$('tbqgo').onclick=()=>{$('tbq').hidden=true;for(const it of tbI)if(it.tb)it.tb=null;for(const r of rolls)delete r.tbs;tbBuild();tbView()};
 // Turning the screen keeps the same height of the table in the middle
 let tbVW=0,tbVH=0;addEventListener('resize',()=>{if(!tb.open)return;const wy=(tbVH/2-tbY)/tbS,S=tbNorm()*tbZ;tbY=tbv.clientHeight/2-wy*S;tbView();for(const it of tbI)if(it.el)tbPlace(it)});
 // The camera's light window: the last shot as a negative, or the table's sign when the roll is empty
-async function shWin(){const w=$('shtb'),r=roll(),n=r&&r.state==='shooting'?r.shots.length:0,old=w.querySelector('canvas');const key=n?r.id+':'+n:'0';if(!n){if(old){old.width=0;old.remove()}w.dataset.n='0';return}if(w.dataset.n===key&&old)return;w.dataset.n=key;
+// Nothing is shown before developing: the light window stays empty until the roll is full
+async function shWin(){const w=$('shtb'),r=roll(),n=r&&r.state==='shooting'&&r.shots.length>=r.cap?r.shots.length:0,old=w.querySelector('canvas');const key=n?r.id+':'+n:'0';if(!n){if(old){old.width=0;old.remove()}w.dataset.n='0';return}if(w.dataset.n===key&&old)return;w.dataset.n=key;
   try{const c=await tableShot(r.shots[n-1],r,n-1,160);draw();if(w.dataset.n!==key){c.width=0;return}c.className='in';w.append(c);if(old){old.className='out';setTimeout(()=>{old.width=0;old.remove()},calm()?0:360)}}catch(err){console.error('light window',err);draw()}}
 $('shtb').onclick=tableOpen;
 
@@ -3097,13 +3124,13 @@ const EN={'设置':'Settings','语言':'Language','外观':'Appearance','跟随�
 '无边':'None','时长':'Length','显影':'Develop','显影进度':'Developing progress','显示整张翻拍':'Show the whole scan','曝光':'Exposure','曝光补偿':'Exposure compensation','更多':'More','松手':'Drop here','正在保存':'Saving','正在载入示例':'Loading samples','添加图片':'Add pictures','溶解':'Dissolve','漂定':'Fix','潜影':'Latent','灯':'Lamp','灯光':'Brightness','点阵字':'Dot matrix','焦距':'Focal length','照片':'Photos',
 '照片只在这台设备上处理，不会上传。':'Photos are processed on this device only and are never uploaded.','片基':'Film base','片边':'Border','片边字':'Edge text','用了自己的成片，这张不加片边':'This one uses your own print, so it gets no border','用我的成片':'Use my print','由 Darkbox 改自 Andrea Volpato 的':'Adapted by Darkbox from Andrea Volpato\u2019s','，以':', under','授权，':'licence, ',
 'Michroma、Silkscreen、ZCOOL QingKe HuangYou、Bricolage Grotesque、Noto Sans SC，SIL OFL 1.1':'Michroma, Silkscreen, ZCOOL QingKe HuangYou, Bricolage Grotesque, Noto Sans SC; SIL OFL 1.1',
-'画幅':'Format','相纸':'Paper','秒':'s','移到数码':'Move to photos','移到负片':'Move to negatives','移除':'Remove','移除这张':'Remove this one','类型':'Type','细黑边':'Thin','胶卷':'Film','胶片':'Film','胶片数据':'Film data','胶片片边':'Film','自动':'Auto','装一卷':'Load a roll','装卷':'Load a roll','观片台':'Light table','观片镜':'Loupe','视频':'Video','许可':'Licences','调整项':'Adjustments','调色':'Colour','负片':'Negative','返回':'Back','还没有照片':'No pictures yet','这张单独校色':'Balance this one alone','这张图片':'This picture','镜像':'Mirror',
+'画幅':'Format','相纸':'Paper','秒':'s','移到数码':'Move to photos','移到负片':'Move to negatives','移除':'Remove','移除这张':'Remove this one','类型':'Type','细黑边':'Thin','胶卷':'Film','胶片':'Film','胶片数据':'Film data','胶片片边':'Film','自动':'Auto','装一卷':'Load a roll','装卷':'Load a roll','观片台':'Light table','观片镜':'Loupe','视频':'Video','许可':'Licences','调整项':'Adjustments','调色':'Colour','负片':'Negative','返回':'Back','移除这张？':'Remove this picture?','开灯闪烁':'Lamp flicker','关':'Off','开':'On','不增感':'No push','还没有照片':'No pictures yet','这张单独校色':'Balance this one alone','这张图片':'This picture','镜像':'Mirror',
 '人像':'Portrait','日常':'Everyday','风景':'Landscape','电影':'Cinema','冲扫中':'Developing','冷暖':'Warmth','绿品':'Tint','饱和':'Saturation','反差':'Contrast','校色':'Balance','删除这一卷':'Delete this roll','去拍':'Shoot','反转片':'Slide','增感':'Push','对调失败':'Swap failed','已取消':'Cancelled','已锁定':'Locked','彩色反转片':'Colour slide','彩色负片':'Colour negative','电影负片':'Cinema negative','待冲扫':'To develop',
 '成片和底片对不上':'The print and the negative do not match','打不开这张成片':'This print cannot be opened','拷贝片':'Print film','换不过来，请重新添加这一张':'Could not switch. Add this one again','暂停':'Pause','正在对调':'Swapping','正在对齐成片':'Aligning the print','正在重新载入':'Loading again','没有保存成功，可以再试一次':'Not saved. Try again','灯光型':'Tungsten','日光型':'Daylight',
 '点一下应该是灰色的地方':'Tap something that should be grey','点一下片基':'Tap the film base','示例卷':'Sample roll','示例载入失败，可以直接添加自己的图片':'The samples did not load. Add your own pictures','胶片数据没有载入':'The film data did not load','胶片数据没有载入，暂时不能添加照片':'The film data did not load, so photos cannot be added yet','新卷':'New roll',
 '这个浏览器不支持 WebGL，无法显影':'This browser has no WebGL, so nothing can be developed','这个浏览器不能录制视频':'This browser cannot record video','这个环境不能保存，请在 Claude 里打开本页':'Saving does not work here. Open this page in Claude','这款相纸的数据没有载入，请再选一次':'This paper\u2019s data did not load. Choose it again','这款胶卷的数据没有载入，请再选一次':'This film\u2019s data did not load. Choose it again','这里是黑边，请点橙色的地方':'That is the black edge. Tap the orange part'};
 const tr1=k=>{if(k in EN)return EN[k];for(const[re,fn]of ENR){const m=k.match(re);if(m)return fn(m)}return null},trs=k=>{const v=tr1(k);return v===null?k:v};
-const ENR=[[/^冲扫 (\d+)\/(\d+)$/,m=>'Developing '+m[1]+'/'+m[2]],[/^继续拍 (.+)$/,m=>'Continue '+m[1]],[/^已保存 (.+?)(?:（(.+)）)?$/,m=>'Saved '+m[1]+(m[2]?' ('+(trText(m[2])??m[2])+')':'')],[/^这台设备录不了所选尺寸，已改用长边 (.+)$/,m=>'this device cannot record that size, long edge '+m[1]+' used'],[/^正在分析 (.+)$/,m=>'Reading '+m[1]],[/^正在载入示例 (.+)$/,m=>'Loading samples '+m[1]],[/^正在载入 (.+)$/,m=>'Loading '+m[1]],[/^打不开 (.+)$/,m=>'Cannot open '+m[1]],
+const ENR=[[/^冲扫 (\d+)\/(\d+)$/,m=>'Developing '+m[1]+'/'+m[2]],[/^继续拍 (.+)$/,m=>'Continue '+m[1]],[/^(.+)，第 (\d+) 张(，还没冲扫)?$/,m=>(tr1(m[1])??m[1])+', frame '+m[2]+(m[3]?', not developed':'')],[/^增感 (\d) 档$/,m=>'Push '+m[1]+(m[1]==='1'?' stop':' stops')],[/^已保存 (.+?)(?:（(.+)）)?$/,m=>'Saved '+m[1]+(m[2]?' ('+(trText(m[2])??m[2])+')':'')],[/^这台设备录不了所选尺寸，已改用长边 (.+)$/,m=>'this device cannot record that size, long edge '+m[1]+' used'],[/^正在分析 (.+)$/,m=>'Reading '+m[1]],[/^正在载入示例 (.+)$/,m=>'Loading samples '+m[1]],[/^正在载入 (.+)$/,m=>'Loading '+m[1]],[/^打不开 (.+)$/,m=>'Cannot open '+m[1]],
   [/^这台设备录不了所选尺寸，已改用长边 (\d+)$/,m=>'This device cannot record the chosen size. Using '+m[1]+' on the long side'],[/^删除「(.+)」和里面的 (\d+) 张？$/,m=>'Delete \u201c'+trs(m[1])+'\u201d and its '+m[2]+(m[2]==='1'?' picture?':' pictures?')],[/^(\d+) 张$/,m=>m[1]],[/^画幅 (\d+)，(\d+) 张$/,m=>'Format '+m[1]+', '+m[2]+' frames'],
   [/^放大 ([\d.]+) 倍$/,m=>'Magnify '+m[1]+' times'],[/^导入 (\d+)$/,m=>'Import '+m[1]],[/^底片 (\d+)$/,m=>'Scans '+m[1]],[/^数码照片 (.+)$/,m=>'Photo '+m[1]],[/^负片 (.+)$/,m=>'Negative '+m[1]],[/^旋转 90°?$/,()=>'Rotate 90°'],[/^(\d+) 秒$/,m=>m[1]+' s'],[/^(.+)（电影拷贝片）$/,m=>m[1]+' (cinema print film)'],[/^(.+) 相纸$/,m=>m[1]+' paper'],[/^(.+) 拷贝片$/,m=>m[1]+' print film'],[/^复原(.+)$/,m=>'Reset '+trs(m[1]).toLowerCase()]];
 let lang='zh';const I18T=new WeakMap(),I18A=new WeakMap(),I18N=['aria-label','title','placeholder','alt','data-tip'];

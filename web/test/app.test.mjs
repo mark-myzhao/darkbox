@@ -84,6 +84,11 @@ async function startRoll(page, shots) {
   }
 }
 
+async function removeOpenPhoto(page) {
+  await click(page, '#rm');
+  await click(page, '#delgo');
+}
+
 // Imports film scans through the loading sheet, with the box of the given film chosen.
 async function importFilm(page, film, files) {
   await page.evaluate(() => __app.openNew('shoot'));
@@ -306,7 +311,10 @@ test('an undeveloped roll survives and can be developed later', async t => {
 test('the viewing table shows every roll, and pictures stay where they were laid', async t => {
   const page = await openApp(await newContext(t));
   await addPhotos(page, 6);
-  await startRoll(page, 2);
+  await startRoll(page, 1);
+  await page.evaluate(() => { __app.rolls.at(-1).cap = 2; });   // the next shot fills the roll, only then its negatives show
+  await click(page, '#shut');
+  await page.waitForFunction(() => document.querySelector('#shtb canvas'));
   const isPainted = () => page.waitForFunction(() => __app.tbI.length === 8 && __app.tbI.every(item => item.cv));
   const isAt = (actual, expected) => assert.ok(Math.hypot(actual.x - expected.x, actual.y - expected.y) < 2, JSON.stringify([actual, expected]));
   const card = n => page.evaluate(n => { const { x, y, width } = __app.tbI[n].el.getBoundingClientRect(); return { x: x + width / 2, y: y + width / 2 }; }, n);
@@ -350,6 +358,22 @@ test('the viewing table shows every roll, and pictures stay where they were laid
   await develop(page);
   assert.equal(await page.evaluate(() => __app.F.at(-2).tb !== undefined), true, 'the developed picture keeps its place');
   assert.deepEqual(page.errors, []);
+});
+
+test('a tapped film box comes to rest in the middle', async t => {
+  const page = await openApp(await newContext(t, { reducedMotion: 'no-preference' }));
+  await page.evaluate(() => __app.openNew('shoot'));
+  const chosen = () => page.evaluate(() => document.querySelector('#nr .slide[aria-current]').dataset.v);
+  for (let n = 0; n < 3; n++) {
+    const before = await chosen();
+    const edge = await page.locator('#nrc').boundingBox();
+    await page.touchscreen.tap(edge.x + edge.width - 12, edge.y + edge.height * .7);
+    await page.waitForFunction(before => document.querySelector('#nr .slide[aria-current]').dataset.v !== before, before);
+    await page.waitForFunction(() => {
+      const middle = element => { const { left, width } = element.getBoundingClientRect(); return left + width / 2; };
+      return Math.abs(middle(document.querySelector('#nr .slide[aria-current] .ctn')) - middle(document.getElementById('nrc'))) < 2;
+    });
+  }
 });
 
 test('a touch that stops the gliding viewing table opens nothing', async t => {
@@ -672,7 +696,7 @@ test('removed photos are cleaned up', async t => {
   await addPhotos(page, 2);
   await relaunch(page);
   const stored = await storedCount(page);
-  await click(page, '#rm');
+  await removeOpenPhoto(page);
   await relaunch(page);
   await click(page, '#rot');
   await flush(page);
@@ -749,6 +773,7 @@ test('a half-shot roll can be left, and taken up again after a relaunch', async 
     await leave();
     assert.equal(await page.locator('#shootl').textContent(), '继续拍 2/36');
     assert.equal(await page.evaluate(() => document.body.dataset.state), 'empty');
+    assert.equal(await page.evaluate(() => { __app.tableOpen(); const { length } = __app.tbI; __app.tableClose(); return length; }), 0, 'its pictures stay hidden');
   }
   await page.locator('#shootb').tap();
   await page.waitForFunction(() => document.body.dataset.state === 'shoot' && document.getElementById('vf').videoWidth > 0);
@@ -974,7 +999,7 @@ test('an unreadable photo can be removed and does not hide the others', async t 
   await page.waitForFunction(() => !document.getElementById('big').open);
   assert.match(await message(), /读不出来/);
   assert.deepEqual(page.errors, []);
-  await click(page, '#rm');
+  await removeOpenPhoto(page);
   await relaunch(page);
   assert.equal((await summary(page)).frames, 1);
 });
