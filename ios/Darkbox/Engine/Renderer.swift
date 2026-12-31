@@ -30,17 +30,18 @@ struct FinderLook {
     var visible: SIMD2<Float>
     var aspect: Float
     var shift: Float
-    var hasMicroprisms: Float
+    var hasMicroprisms, isBlind: Float
 
     /// - magnification: how much the finder enlarges the largest crop that has its shape.
-    /// - defocus: from the lens to its right position, on the scale of 0...1 that iOS uses.
-    init(screen: FocusScreen, defocus: Double, finder: CGSize, picture: CGSize, magnification: Double) {
+    /// - defocus: from the lens to its right position, on the scale of 0...1 that iOS uses. Nil if not known.
+    init(screen: FocusScreen, defocus: Double?, finder: CGSize, picture: CGSize, magnification: Double) {
         let shape = finder.width / finder.height, pictureShape = picture.width / picture.height
         visible = SIMD2(Float(min(1, shape / pictureShape) / magnification), Float(min(1, pictureShape / shape) / magnification))
         aspect = Float(shape)
         // A phone's lens is so short that the true shift could not be seen, so it is enlarged. It stays inside the prisms.
-        shift = Float(min(0.1, max(-0.1, defocus * 0.3)))
+        shift = Float(min(0.1, max(-0.1, (defocus ?? 0) * 0.3)))
         hasMicroprisms = screen == .prism ? 1 : 0
+        isBlind = defocus == nil ? 1 : 0
     }
 }
 

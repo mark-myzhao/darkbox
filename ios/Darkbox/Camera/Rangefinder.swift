@@ -5,7 +5,7 @@ import AVFoundation
 @MainActor
 final class Rangefinder: NSObject {
     var scale = FocusScale()
-    /// In metres.
+    /// In metres. Nil where nothing can be measured, for example behind glass.
     private(set) var distance: Double?
     var showPicture: ((CVPixelBuffer) -> Void)?
 
@@ -16,6 +16,9 @@ final class Rangefinder: NSObject {
     override init() {
         super.init()
         video.videoSettings = [kCVPixelBufferPixelFormatTypeKey as String: kCVPixelFormatType_32BGRA]
+        // As large as the screen. Buffers as large as the photos would be some 50 MB each.
+        video.automaticallyConfiguresOutputBufferDimensions = false
+        video.deliversPreviewSizedOutputBuffers = true
         video.setSampleBufferDelegate(self, queue: .main)
         depth.isFilteringEnabled = true
         depth.setDelegate(self, callbackQueue: .main)
@@ -67,7 +70,7 @@ extension Rangefinder: AVCaptureVideoDataOutputSampleBufferDelegate, AVCaptureDe
     nonisolated func depthDataOutput(_ output: AVCaptureDepthDataOutput, didOutput depth: AVDepthData, timestamp: CMTime,
                                      connection: AVCaptureConnection) {
         let map = depth.converting(toDepthDataType: kCVPixelFormatType_DepthFloat32).depthDataMap
-        guard let new = Self.middle(of: map) else { return }
+        let new = Self.middle(of: map)
         MainActor.assumeIsolated { distance = new }
     }
 }

@@ -174,7 +174,9 @@ enum Shader {
         float2 visible;         // part of the live picture that the finder shows
         float aspect;           // width by height of the finder
         float shift;            // how far the prisms move the picture, in finder widths
-        float hasMicroprisms;   // 0 or 1
+        // Switches, 0 or 1.
+        float hasMicroprisms;
+        float isBlind;          // the distance is not known
     };
     // Like a real focusing screen: prisms in the middle move the picture sideways as long as it is out of focus. A split
     // image has two, one above the other; a microprism field has many small pyramids, which break the picture up.
@@ -194,6 +196,7 @@ enum Shader {
             }
         }
         float3 c = picture.sample(smp, .5 + (p + move) * float2(1., F.aspect) * F.visible).rgb;
+        if (edge < 0.) c *= 1. - .6 * F.isBlind;        // real prisms also turn dark when they cannot be used
         return float4(mix(c, float3(1.), .5 * (1. - smoothstep(.001, .003, abs(edge)))), 1.);
     }
     """

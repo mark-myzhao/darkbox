@@ -1,5 +1,6 @@
 import AVFoundation
 import Observation
+import OSLog
 import UIKit
 
 /// The back camera. Pictures go straight to the roll; only the negative is shown until the roll is developed.
@@ -13,7 +14,9 @@ final class Camera: NSObject {
     private(set) var sensorAspect = 4.0 / 3
     /// Focusing by hand needs a distance to compare the lens with. Only the LiDAR scanner of the Pro phones measures one.
     private(set) var canFocusByHand = Camera.hasLiDAR
-    /// Where the focus ring stands, from 0 (nearest) to 1. Nil while the camera focuses by itself.
+    /// Whether the camera now in use is focused by hand.
+    private(set) var hasFocusRing = false
+    /// Where the focus ring stands, from 0 (nearest) to 1. Nil until autofocus has found its starting place.
     private(set) var ring: Double?
 
     /// 24 megapixels. Files of 48 are twice as large, and the app shows and exports at most 4096 pixels anyway.
@@ -45,6 +48,7 @@ final class Camera: NSObject {
             state = .denied
             return
         }
+        guard isWanted, isByHand == byHand else { return }
         if device != camera { state = .idle }
         let session = session, extras = byHand ? rangefinder.outputs : []
         let output = await withCheckedContinuation { done in
@@ -56,7 +60,12 @@ final class Camera: NSObject {
         }
         guard isByHand == byHand else { return }        // changed meanwhile, and starting again
         guard let output else {
-            if byHand { canFocusByHand = false } else { state = .unavailable }
+            if byHand {
+                Logger().error("Cannot focus by hand with \(camera.activeFormat)")
+                canFocusByHand = false
+            } else {
+                state = .unavailable
+            }
             return
         }
         if self.output !== output { adopt(camera, output) }
@@ -97,6 +106,8 @@ final class Camera: NSObject {
         rotation = AVCaptureDevice.RotationCoordinator(device: camera, previewLayer: nil)
         device = camera
         self.output = output
+        hasFocusRing = isByHand
+        focus(at: Self.centre)      // the ring may have left the lens anywhere
     }
 
     /// Autofocus finds the subject once. The ring starts there, and the scale learns which position belongs to that distance.
@@ -125,8 +136,9 @@ final class Camera: NSObject {
     }
 
     /// How far the lens is from where it should be for the middle of the finder. 0 is sharp, negative is focused too near.
-    var defocus: Double {
-        guard let ring, let distance = rangefinder.distance else { return 0 }
+    /// Nil if the distance is not known.
+    var defocus: Double? {
+        guard let ring, let distance = rangefinder.distance else { return nil }
         return ring - rangefinder.scale.position(for: distance)
     }
 

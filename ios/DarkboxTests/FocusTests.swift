@@ -35,6 +35,12 @@ final class FocusTests: XCTestCase {
         XCTAssertEqual(line(near, y: 200), 200, accuracy: 1)        // outside the prisms
     }
 
+    func testPrismsTurnDarkWithoutADistance() throws {
+        let pixels = try finder(.split, defocus: nil)
+        XCTAssertEqual(Int(pixels[(280 * 400 + 200) * 4]), 102, accuracy: 3)
+        XCTAssertEqual(pixels[(200 * 400 + 200) * 4], 255)
+    }
+
     func testMicroprismsBreakTheLineUp() throws {
         func brightness(_ p: [UInt8]) -> Int { (260..<340).reduce(0) { $0 + Int(p[($1 * 400 + 200) * 4]) } / 80 }
         XCTAssertGreaterThan(brightness(try finder(.prism, defocus: 0)), 250)
@@ -43,7 +49,7 @@ final class FocusTests: XCTestCase {
 
     // MARK: Helpers
 
-    private func finder(_ screen: FocusScreen, defocus: Double) throws -> [UInt8] {
+    private func finder(_ screen: FocusScreen, defocus: Double?) throws -> [UInt8] {
         let renderer = try XCTUnwrap(Renderer.shared, "no Metal device")
         let picture = try buffer(600, 800, kCVPixelFormatType_32BGRA) { x, _ -> UInt32 in abs(x - 300) < 5 ? 0xFFFF_FFFF : 0xFF00_0000 }
         let look = FinderLook(screen: screen, defocus: defocus, finder: CGSize(width: 400, height: 600),

@@ -20,7 +20,7 @@ struct ShootView: View {
                 VStack(spacing: 14) {
                     top(roll)
                     finder(roll).frame(maxHeight: .infinity)
-                    if isByHand { FocusRing(camera: camera).disabled(roll.isFull || room.isBusy) }
+                    if camera.hasFocusRing { FocusRing(camera: camera).disabled(roll.isFull || room.isBusy) }
                     bottom(roll)
                 }
                 .padding(14)
@@ -51,6 +51,7 @@ struct ShootView: View {
 
     private func needsCamera(_ roll: Roll) -> Bool { phase == .active && !roll.isFull && !room.isBusy }
 
+    /// What is asked for. The camera follows a moment later.
     private var isByHand: Bool { focusScreen != .auto && camera.canFocusByHand }
 
     private func top(_ roll: Roll) -> some View {
@@ -98,7 +99,7 @@ struct ShootView: View {
                     livePicture(magnification: 1 / (scale ?? 1))
                         .overlay { compensationLight(roll.compensation ?? 0) }
                         .opacity(roll.isFull ? 0.25 : 1)
-                    if !isByHand {
+                    if !camera.hasFocusRing {
                         Circle().strokeBorder(.white.opacity(0.6), lineWidth: 1.5).frame(width: 22).allowsHitTesting(false)
                     }
                     if scale != nil { lensKey(roll) }
@@ -129,7 +130,7 @@ struct ShootView: View {
 
     /// The system's preview, or the app's own drawing when it has to show prisms: the preview layer can hold up the depth data.
     @ViewBuilder private func livePicture(magnification: Double) -> some View {
-        if isByHand, let renderer = room.renderer {
+        if camera.hasFocusRing, let renderer = room.renderer {
             FocusFinder(camera: camera, renderer: renderer, screen: focusScreen, magnification: magnification)
         } else {
             CameraPreview(session: camera.session, magnification: magnification) { camera.focus(at: $0) }
