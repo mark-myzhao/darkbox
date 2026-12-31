@@ -9,12 +9,16 @@ struct LoadFilmSheet: View {
     @State private var isImportMenuOpen = false
     /// The box in the middle. Set once the shelf is there, because it does not scroll before that.
     @State private var box: String?
+    /// The box that is drawn over the others. It changes halfway, where two boxes look the same.
+    @State private var front: String?
     private let firstBox: String
     @State private var push: Int
     /// What was chosen last. Films that do not come in it are loaded as 135, and the choice stays for the next one.
     @State private var wantedFormat = FilmFormat.f135
     private let boxes = FilmCatalog.shared.boxes
     private nonisolated static let spacing = 26.0
+    /// From the middle of the chosen box to that of the next, on every width of screen.
+    private nonisolated static let neighbourDistance = 243.0
 
     init(last: String, importPictures: @escaping (_ kind: Roll.Kind, _ choice: FilmChoice) -> Void) {
         let film = FilmCatalog.shared.film(last)
@@ -33,25 +37,28 @@ struct LoadFilmSheet: View {
     var body: some View {
         VStack(spacing: 0) {
             HStack {
-                Text("装卷").font(.system(size: 17, weight: .bold))
+                Text(tr("装卷")).font(.system(size: 17, weight: .bold))
                 Spacer()
                 Segments(options: FilmFormat.allCases.map { ($0, $0.rawValue) },
                          selection: Binding { format(of: film) } set: { wantedFormat = $0 },
                          unavailable: Set(FilmFormat.allCases).subtracting(film.formats))
                     .frame(width: 128)
-                    .accessibilityElement(children: .contain).accessibilityLabel("画幅")
+                    .accessibilityElement(children: .contain).accessibilityLabel(tr("画幅"))
                 Button { dismiss() } label: {
                     Image(systemName: "xmark").font(.system(size: 16, weight: .medium)).foregroundStyle(Color.mute)
                         .frame(width: 44, height: 44).contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
-                .accessibilityLabel("关闭")
+                .accessibilityLabel(tr("关闭"))
             }
             .padding(.leading, 20).padding(.trailing, 8)
             HStack(spacing: 0) {
                 ForEach(FilmStock.Use.allCases, id: \.self) { use in
                     UnderlinedTab(title: use.title, isOn: film.use == use) {
-                        if let first = boxes.first(where: { $0.use == use }) { show(first) }
+                        if let first = boxes.first(where: { $0.use == use }) {
+                            show(first)
+                            AccessibilityNotification.Announcement(first.name).post()
+                        }
                     }
                 }
                 Spacer()
@@ -60,13 +67,13 @@ struct LoadFilmSheet: View {
             shelf
             ticks.padding(.bottom, 22)
             HStack(spacing: 8) {
-                Button("导入") { isImportMenuOpen.toggle() }
+                Button(tr("导入")) { isImportMenuOpen.toggle() }
                     .buttonStyle(PrimaryStyle(isFilled: false, isOpen: isImportMenuOpen))
-                    .accessibilityValue(isImportMenuOpen ? "已展开" : "已收起")
+                    .accessibilityValue(isImportMenuOpen ? tr("已展开") : tr("已收起"))
                     .overlay(alignment: .bottom) {
                         if isImportMenuOpen { importMenu.padding(.bottom, PrimaryStyle.height + 8) }
                     }
-                Button("去拍") {
+                Button(tr("去拍")) {
                     room.loadCamera(film: film.id, format: format(of: film))
                     dismiss()
                 }
@@ -86,6 +93,7 @@ struct LoadFilmSheet: View {
         .frame(maxHeight: .infinity, alignment: .top)
         .foregroundStyle(Color.ink)
         .background { SheetPaper() }
+        .dynamicTypeSize(.large)        // it is as full as a box
         .presentationDetents([.height(480)])
         .presentationCornerRadius(20)
         .sensoryFeedback(.selection, trigger: box)
@@ -94,8 +102,8 @@ struct LoadFilmSheet: View {
     private var importMenu: some View {
         let shape = RoundedRectangle(cornerRadius: 9), choice = FilmChoice(film: film.id, format: format(of: film))
         return VStack(spacing: 0) {
-            importRow("照片", icon: "photo") { importPictures(.imported, choice) }
-            importRow("底片", icon: "film") { importPictures(film.isNegative ? .negative : .reversal, choice) }
+            importRow(tr("照片"), icon: "photo") { importPictures(.imported, choice) }
+            importRow(tr("底片"), icon: "film") { importPictures(film.isNegative ? .negative : .reversal, choice) }
         }
         .background(Color.card, in: shape)
         .overlay(shape.strokeBorder(Color.edge, lineWidth: 1))
@@ -134,11 +142,16 @@ struct LoadFilmSheet: View {
                         if film.id != box { Color.clear.contentShape(Rectangle()).onTapGesture { show(film) } }
                     }
                     .visualEffect { content, box in
-                        let distance = Self.distance(of: box)
-                        return content.scaleEffect(1 - 0.06 * distance).opacity(1 - 0.18 * distance)
+                        // The neighbours stand further back on the same ground, partly behind the chosen box.
+                        let place = Self.place(of: box), distance = abs(place)
+                        return content.scaleEffect(1 - 0.28 * distance, anchor: .bottom).opacity(1 - 0.4 * distance)
+                            .offset(x: (Self.neighbourDistance - box.size.width - Self.spacing) * place)
                     }
+                    .onGeometryChange(for: Bool.self) { abs(Self.place(of: $0)) < 0.5 } action: { if $0 { front = film.id } }
+                    .zIndex(film.id == front ? 1 : 0)
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel(film.name)
+                    .accessibilityHidden(film.id != (box ?? firstBox))
                 }
             }
             .scrollTargetLayout()
@@ -152,14 +165,15 @@ struct LoadFilmSheet: View {
         .frame(height: Carton.height + 64)
     }
 
-    /// How far a box is from the middle of the shelf: 0 in the middle, 1 where its neighbour rests and beyond.
+    /// Where a box is on the shelf: 0 in the middle, -1 and 1 where its neighbours rest and beyond.
     /// It follows the finger, so the look of a box never jumps.
-    private nonisolated static func distance(of box: GeometryProxy) -> Double {
+    private nonisolated static func place(of box: GeometryProxy) -> Double {
         guard let shelf = box.bounds(of: .scrollView(axis: .horizontal)) else { return 0 }
-        return min(1, abs(shelf.midX - box.size.width / 2) / (box.size.width + spacing))
+        return max(-1, min(1, (box.size.width / 2 - shelf.midX) / (box.size.width + spacing)))
     }
 
     /// One tick per film, with a gap between kinds. The current one is long.
+    /// For VoiceOver they are one control, which changes the film like a slider.
     private var ticks: some View {
         HStack(alignment: .bottom, spacing: 16) {
             ForEach(FilmStock.Use.allCases, id: \.self) { use in
@@ -173,17 +187,26 @@ struct LoadFilmSheet: View {
         }
         .frame(height: 12, alignment: .bottom)
         .animation(.easeOut(duration: 0.15), value: box)
-        .accessibilityHidden(true)
+        .padding(.vertical, 16)     // easier to find by touch
+        .accessibilityElement()
+        .accessibilityLabel(tr("胶片"))
+        .accessibilityValue(film.name)
+        .accessibilityAdjustableAction { direction in
+            guard let i = boxes.firstIndex(where: { $0.id == film.box.id }) else { return }
+            let next = direction == .increment ? i + 1 : i - 1
+            if boxes.indices.contains(next) { show(boxes[next]) }
+        }
+        .padding(.vertical, -16)
     }
 }
 
 private extension FilmStock.Use {
     var title: String {
         switch self {
-        case .everyday: "日常"
-        case .portrait: "人像"
-        case .landscape: "风景"
-        case .cinema: "电影"
+        case .everyday: tr("日常")
+        case .portrait: tr("人像")
+        case .landscape: tr("风景")
+        case .cinema: tr("电影")
         }
     }
 }

@@ -34,7 +34,8 @@ struct PrimaryStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
         let shape = RoundedRectangle(cornerRadius: 7)
         configuration.label
-            .font(.system(size: 16, weight: .bold))
+            .scaledFont(16) { .system(size: $0, weight: .bold) }
+            .multilineTextAlignment(.center)
             .frame(maxWidth: .infinity, minHeight: Self.height)
             .foregroundStyle(isFilled ? Color.card : Color.ink)
             .background {
@@ -53,27 +54,20 @@ struct PrimaryStyle: ButtonStyle {
 
 /// A large dark key that floats over pictures.
 struct RoundKey: View {
-    var icon: String?
-    /// Shown in place of an icon.
-    var title: String?
+    var icon: String
     var label: String
-    var isOn = false
     var action: () -> Void
 
     var body: some View {
         Button(action: action) {
-            Group {
-                if let icon { Image(systemName: icon).font(.system(size: 22, weight: .medium)) }
-                if let title { Text(title).font(.latin(17, heavy: true)) }
-            }
-            .foregroundStyle(isOn ? Color.filmBlack : .cream)
-            .frame(width: 56, height: 56)
-            .background(isOn ? AnyShapeStyle(LinearGradient.ivory) : AnyShapeStyle(Color.keyBlack), in: Circle())
-            .shadow(color: .black.opacity(0.35), radius: 6, y: 4)
+            Image(systemName: icon).font(.system(size: 22, weight: .medium))
+                .foregroundStyle(Color.cream)
+                .frame(width: 56, height: 56)
+                .background(Color.keyBlack, in: Circle())
+                .shadow(color: .black.opacity(0.35), radius: 6, y: 4)
         }
         .buttonStyle(ShutterStyle())
         .accessibilityLabel(label)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 
@@ -90,8 +84,8 @@ struct Segments<Value: Hashable>: View {
                 let on = option.value == selection, shape = RoundedRectangle(cornerRadius: 6)
                 Button { selection = option.value } label: {
                     Text(option.title)
-                        .font(.latin(15, heavy: on))
-                        .lineLimit(1).minimumScaleFactor(0.7)
+                        .scaledFont(15) { .latin($0, heavy: on) }
+                        .lineLimit(1).minimumScaleFactor(0.6)
                         .frame(maxWidth: .infinity, minHeight: 36)
                         .foregroundStyle(on ? Color.ink : Color.mute)
                         .background { if on { shape.fill(LinearGradient.key).raised(shape, isPressed: true) } }
@@ -119,7 +113,7 @@ struct UnderlinedTab: View {
 
     var body: some View {
         Button(action: action) {
-            Text(title).font(.system(size: 16, weight: isOn ? .bold : .medium))
+            Text(title).scaledFont(16) { .system(size: $0, weight: isOn ? .bold : .medium) }.lineLimit(1).minimumScaleFactor(0.8)
                 .foregroundStyle(isOn ? Color.ink : Color.mute)
                 .padding(.vertical, 12)
                 .overlay(alignment: .bottom) { Capsule().frame(height: 2).scaleEffect(x: isOn ? 1 : 0).padding(.bottom, 6) }
@@ -134,6 +128,11 @@ struct UnderlinedTab: View {
 }
 
 extension View {
+    /// Takes touches this far above and below as well, without taking more room.
+    func tallerTouchArea(_ extra: CGFloat) -> some View {
+        padding(.vertical, extra).contentShape(Rectangle()).padding(.vertical, -extra)
+    }
+
     /// A tile like a small print lying on the paper.
     func smallPrint(isOn: Bool) -> some View {
         clipShape(RoundedRectangle(cornerRadius: 5))
@@ -166,6 +165,7 @@ struct ScaleSlider: View {
     /// Called when a change is complete.
     var onSettle: () -> Void = {}
     @GestureState private var isDragging = false
+    @ScaledMetric private var valueWidth = 42.0
 
     var body: some View {
         LabeledRow(title: isBare ? nil : title) {
@@ -200,19 +200,19 @@ struct ScaleSlider: View {
             }
             .frame(height: 34)
             if !isBare {
-                Text(format(value)).font(.latin(15, heavy: true)).monospacedDigit().lineLimit(1).fixedSize()
-                    .frame(width: 42, alignment: .trailing)
+                Text(format(value)).scaledFont(15) { .latin($0, heavy: true) }.monospacedDigit().lineLimit(1).fixedSize()
+                    .frame(width: valueWidth, alignment: .trailing)
             }
             // Keeps its place while it is hidden, so that the scale does not change under the finger.
             Button { set(neutral); onSettle() } label: {
                 Image(systemName: "arrow.counterclockwise").font(.system(size: 13, weight: .semibold))
-                    .frame(width: 32, height: 40).contentShape(Rectangle())
+                    .frame(width: 44, height: 44).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
             .opacity(value == neutral ? 0 : 1).disabled(value == neutral)
-            .padding(.horizontal, -8)
+            .padding(.horizontal, -14).padding(.vertical, -2)
         }
-        .frame(height: 40)
+        .frame(minHeight: 40)
         .foregroundStyle(Color.ink)
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(title)
@@ -221,6 +221,7 @@ struct ScaleSlider: View {
             set(value + (d == .increment ? 1 : -1) * step * 5)
             onSettle()
         }
+        .accessibilityAction(named: tr("复位")) { set(neutral); onSettle() }
     }
 
     private func set(_ v: Double) {

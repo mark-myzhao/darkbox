@@ -31,9 +31,9 @@ struct PanelView: View {
 
     private func title(_ tab: PanelTab) -> String {
         switch tab {
-        case .look: room.hasNegatives ? "调色" : "胶片"
-        case .border: "片边"
-        case .export: "导出"
+        case .look: room.hasNegatives ? tr("调色") : tr("胶片")
+        case .border: tr("片边")
+        case .export: tr("导出")
         }
     }
 
@@ -43,20 +43,43 @@ struct PanelView: View {
                 UnderlinedTab(title: title(t), isOn: room.tab == t, fillsWidth: true) { room.tab = t; room.setPick(nil) }
             }
         }
-        .frame(height: 50)
+        .frame(minHeight: 50)
         .overlay(alignment: .top) { Rectangle().fill(Color.edge).frame(height: 1) }
     }
 }
 
+/// A setting: its name, and what it is set with.
 struct LabeledRow<Content: View>: View {
     var title: String?
+    /// How wide the longest name of the rows that stand together is.
+    var titleWidth = (chinese: 44.0, english: 64.0)
     @ViewBuilder var content: Content
+    @ScaledMetric private var textSize = 14.0
+
     var body: some View {
-        HStack(spacing: 12) {
+        RowOrColumn(spacing: 12) {
             if let title {
-                Text(title).font(.system(size: 14, weight: .medium)).foregroundStyle(Color.mute).frame(width: 44, alignment: .leading)
+                Text(title).font(.system(size: textSize, weight: .medium)).foregroundStyle(Color.mute).lineLimit(1).fixedSize()
+                    .frame(width: (Localization.shared.language == .chinese ? titleWidth.chinese : titleWidth.english) * textSize / 14, alignment: .leading)
+                    .accessibilityHidden(true)      // the name of the group below
             }
-            content
+            HStack(spacing: 12) { content }
+                .accessibilityElement(children: .contain)
+                .accessibilityLabel(title ?? "")
         }
+    }
+}
+
+/// A row, or a column where the text is so large that it needs the whole width.
+struct RowOrColumn<Content: View>: View {
+    var spacing: Double
+    var alignment = VerticalAlignment.center
+    @ViewBuilder var content: Content
+    @Environment(\.dynamicTypeSize) private var typeSize
+
+    var body: some View {
+        let layout = typeSize.isAccessibilitySize
+            ? AnyLayout(VStackLayout(alignment: .leading, spacing: 6)) : AnyLayout(HStackLayout(alignment: alignment, spacing: spacing))
+        layout { content }
     }
 }

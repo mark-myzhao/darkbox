@@ -3,7 +3,7 @@
 {
   // The share sheet must open from a tap. Rendering can take long enough that the tap no
   // longer counts, so ask for another one.
-  const shareAfterTap = file => new Promise((resolve, reject) => {
+  const shareAfterTap = file => {
     const dialog = document.createElement('dialog');
     dialog.className = 'dlg';
     dialog.setAttribute('aria-label', '存到手机');
@@ -12,11 +12,13 @@
       <button class="btn" type="button">存到手机</button>
     </div>`;
     const [cancel, confirm] = dialog.querySelectorAll('button');
-    cancel.onclick = dialog.oncancel = () => reject(new DOMException('Cancelled', 'AbortError'));
-    confirm.onclick = () => navigator.share({ files: [file] }).then(resolve, reject);
     document.body.append(dialog);
     dialog.showModal();
-  }).finally(() => document.querySelector('dialog[aria-label="存到手机"]').remove());
+    return new Promise((resolve, reject) => {
+      cancel.onclick = dialog.oncancel = () => reject(new DOMException('Cancelled', 'AbortError'));
+      confirm.onclick = () => navigator.share({ files: [file] }).then(resolve, reject);
+    }).finally(() => dialog.remove());
+  };
 
   function download(file) {
     const link = document.createElement('a');

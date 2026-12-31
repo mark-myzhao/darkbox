@@ -2,7 +2,7 @@ import AVFoundation
 import PhotosUI
 import SwiftUI
 
-/// The back of a camera. What is taken is only seen as a negative until the whole roll is developed.
+/// The back of a camera. What is taken is not seen until the roll is full or developed.
 struct ShootView: View {
     @Environment(Darkroom.self) private var room
     @Environment(\.sleeve) private var sleeve
@@ -26,7 +26,7 @@ struct ShootView: View {
                 .padding(14)
                 .background { CameraBody() }
                 if let problem = room.problem {
-                    Text(problem).font(.system(size: 13)).foregroundStyle(Color.mute).multilineTextAlignment(.center)
+                    Text(problem).scaledFont(13) { .system(size: $0) }.foregroundStyle(Color.mute).multilineTextAlignment(.center)
                 }
             }
             .padding(EdgeInsets(top: 10, leading: 10, bottom: 8, trailing: 10))
@@ -46,9 +46,10 @@ struct ShootView: View {
                 Task { await camera.restartIfStopped() }
             }
             .onChange(of: picks) { load(picks) }
-            .confirmationDialog("这卷还剩 \(roll.format.capacity - roll.shots.count) 张没拍，现在冲扫就不能再拍了。",
+            .confirmationDialog(tr("这卷还剩 \(roll.format.capacity - roll.shots.count) 张没拍，现在冲扫就不能再拍了。"),
                                 isPresented: $confirming, titleVisibility: .visible) {
-                Button("现在冲扫") { develop() }
+                Button(tr("现在冲扫")) { develop() }
+                Button(tr("取消"), role: .cancel) {}
             }
         }
     }
@@ -57,9 +58,17 @@ struct ShootView: View {
 
     private func top(_ roll: Roll) -> some View {
         HStack {
+            Button { room.leaveCamera() } label: {
+                Image(systemName: "chevron.left").font(.system(size: 18, weight: .semibold)).foregroundStyle(Color.cream)
+                    .frame(width: 34, height: 44).contentShape(Rectangle())
+            }
+            .buttonStyle(ShutterStyle())
+            .disabled(room.isBusy || camera.isTaking)
+            .padding(.vertical, -6).padding(.leading, -8)       // easy to hit without making the row higher
+            .accessibilityLabel(tr("放下相机"))
             Button { sheet = .rolls } label: {
                 HStack(spacing: 8) {
-                    Text(roll.name).font(.box(16, .extraBold)).foregroundStyle(Color.filmBlack)
+                    Text(roll.title).font(.box(16, .extraBold)).foregroundStyle(Color.filmBlack)
                     Text(roll.format.rawValue).font(.latin(11, heavy: true)).foregroundStyle(sleeve)
                         .padding(.horizontal, 5).padding(.vertical, 2)
                         .background(Color(hex: 0x1C1A16), in: RoundedRectangle(cornerRadius: 2))
@@ -67,10 +76,11 @@ struct ShootView: View {
                 .padding(.horizontal, 11).frame(height: 32)
                 .background(Board(color: sleeve))
                 .machined(RoundedRectangle(cornerRadius: 6))
+                .tallerTouchArea(6)
             }
             .buttonStyle(ShutterStyle())
             .disabled(room.isBusy)
-            .accessibilityLabel("当前这一卷：\(roll.name)。换一卷或装新卷")
+            .accessibilityLabel(tr("当前这一卷：\(roll.title)。换一卷或装新卷"))
             Spacer()
             HStack(alignment: .firstTextBaseline, spacing: 3) {
                 Text(String(format: "%02d", roll.shots.count)).font(.latin(20, heavy: true)).contentTransition(.numericText())
@@ -81,7 +91,7 @@ struct ShootView: View {
             .background(LinearGradient.ivory.shadow(.inner(color: .black.opacity(0.35), radius: 2, y: 2)))
             .machined(RoundedRectangle(cornerRadius: 6))
             .accessibilityElement(children: .ignore)
-            .accessibilityLabel("已拍 \(roll.shots.count) 张，共 \(roll.format.capacity) 张")
+            .accessibilityLabel(tr("已拍 \(roll.shots.count) 张，共 \(roll.format.capacity) 张"))
         }
     }
 
@@ -107,15 +117,15 @@ struct ShootView: View {
                     if camera.canFocusByHand { focusKey }
                 case .denied:
                     VStack(spacing: 12) {
-                        Text("没有相机权限").font(.system(size: 15, weight: .medium))
-                        Link("去设置里打开", destination: URL(string: UIApplication.openSettingsURLString)!)
+                        Text(tr("没有相机权限")).font(.system(size: 15, weight: .medium))
+                        Link(tr("去设置里打开"), destination: URL(string: UIApplication.openSettingsURLString)!)
                             .font(.system(size: 15, weight: .bold)).foregroundStyle(sleeve)
                     }.foregroundStyle(Color.cream)
                 case .unavailable:
                     PhotosPicker(selection: $picks, maxSelectionCount: max(1, roll.format.capacity - roll.shots.count), matching: .images) {
                         VStack(spacing: 10) {
                             Image(systemName: "camera").font(.system(size: 34)).foregroundStyle(.white.opacity(0.35))
-                            Text("没有相机，从相册里选").font(.system(size: 14, weight: .medium)).foregroundStyle(Color.cream)
+                            Text(tr("没有相机，从相册里选")).font(.system(size: 14, weight: .medium)).foregroundStyle(Color.cream)
                         }
                     }
                     .disabled(roll.isFull)
@@ -156,8 +166,8 @@ struct ShootView: View {
         .buttonStyle(.plain)
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
         .sensoryFeedback(.selection, trigger: roll.lens)
-        .accessibilityLabel("焦距 \(roll.lens) 毫米")
-        .accessibilityHint("换下一个焦距")
+        .accessibilityLabel(tr("焦距 \(roll.lens) 毫米"))
+        .accessibilityHint(tr("换下一个焦距"))
     }
 
     /// Shows how the lens is focused. A tap changes the focusing screen.
@@ -189,9 +199,9 @@ struct ShootView: View {
             }
             .buttonStyle(ShutterStyle())
             .disabled(camera.state != .running || camera.isTaking || roll.isFull || room.isBusy)
-            .accessibilityLabel("快门")
+            .accessibilityLabel(tr("快门"))
             HStack(spacing: 6) {
-                LastShot(frame: roll.shots.last.flatMap { room.exposedFrame($0, on: roll) }) { room.startViewing() }
+                LastShot(frame: roll.isFull ? room.exposedFrames(on: roll).last : nil) { room.startViewing() }
                     .disabled(room.isBusy || camera.isTaking)
                 developKey(roll)
             }
@@ -201,8 +211,9 @@ struct ShootView: View {
 
     private func developKey(_ roll: Roll) -> some View {
         Button { roll.isFull ? develop() : (confirming = true) } label: {
-            Text("冲扫").font(.system(size: 16, weight: .bold)).foregroundStyle(roll.isFull ? Color.filmBlack : .cream)
-                .frame(width: 66, height: 44)
+            Text(tr("冲扫")).font(.system(size: 16, weight: .bold)).foregroundStyle(roll.isFull ? Color.filmBlack : .cream)
+                .lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 6)
+                .frame(width: 70, height: 44)
                 .background {
                     if roll.isFull {
                         Board(color: sleeve)
@@ -223,10 +234,11 @@ struct ShootView: View {
         blink = true
         camera.take { data in
             guard let data else {
-                room.problem = "这一张没拍成，再按一次快门"
+                room.problem = tr("这一张没拍成，再按一次快门")
                 return
             }
             withAnimation { room.addShot(data, to: roll.id, scale: scale, compensation: roll.compensation) }
+            if room.problem == nil, let count = room.roll?.shots.count { AccessibilityNotification.Announcement(tr("已拍 \(count) 张")).post() }
         }
         Task { try? await Task.sleep(for: .milliseconds(110)); withAnimation(.easeOut(duration: 0.12)) { blink = false } }
     }
@@ -313,7 +325,7 @@ private struct ExposureWheel: View {
         .onChange(of: isDragging) { if !isDragging { settle() } }       // also when the system cancels the drag
         .sensoryFeedback(.selection, trigger: stops)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("曝光补偿")
+        .accessibilityLabel(tr("曝光补偿"))
         .accessibilityValue(text)
         .accessibilityAdjustableAction { step($0 == .increment ? 1 : -1) }
     }
@@ -351,7 +363,7 @@ struct Ridges: View, Animatable {
     }
 }
 
-/// A small lit window with the latest negative. It leads to the viewing table.
+/// A small lit window with the last negative, once the roll is full. It leads to the viewing table.
 private struct LastShot: View {
     @Environment(Darkroom.self) private var room
     var frame: Frame?
@@ -375,7 +387,7 @@ private struct LastShot: View {
             .machined(RoundedRectangle(cornerRadius: 6))
         }
         .buttonStyle(ShutterStyle())
-        .accessibilityLabel("观片台")
+        .accessibilityLabel(tr("观片台"))
         .task(id: frame?.id) {
             if let frame, room.previews.thumbnails[frame.id] == nil { room.previews.refreshThumbnail(of: frame) }
         }

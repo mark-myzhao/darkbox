@@ -6,7 +6,10 @@ final class DarkroomTests: XCTestCase {
     private var root: URL!
     private var disk: Disk { Disk(root: root) }
 
-    override func setUp() async throws { root = URL.temporaryDirectory.appending(path: UUID().uuidString) }
+    override func setUp() async throws {
+        root = URL.temporaryDirectory.appending(path: UUID().uuidString)
+        Localization.shared.language = .chinese
+    }
     override func tearDown() async throws { try? FileManager.default.removeItem(at: root) }
 
     /// A new `Darkroom` on the same folder is what a restart of the app looks like.
@@ -44,6 +47,17 @@ final class DarkroomTests: XCTestCase {
         let room = openDarkroom()
         XCTAssertTrue(room.rolls.isEmpty)
         XCTAssertNil(room.problem)
+    }
+
+    func testTextsFollowTheChosenLanguage() {
+        let imported = Roll(kind: .imported, name: "导入 2"), shot = Roll(kind: .shot, name: "EKTAR 100")
+        XCTAssertEqual(tr("继续拍 \(3)/\(36)"), "继续拍 3/36")
+        XCTAssertEqual(imported.title, "导入 2")
+        Localization.shared.language = .english
+        XCTAssertEqual(tr("继续拍 \(3)/\(36)"), "Continue 3/36")
+        XCTAssertEqual(tr("画幅 \("135")，\(36) 张"), "Format 135, 36 frames")
+        XCTAssertEqual(imported.title, "Import 2")
+        XCTAssertEqual(shot.title, "EKTAR 100")
     }
 
     // MARK: Shooting
@@ -156,6 +170,26 @@ final class DarkroomTests: XCTestCase {
         XCTAssertEqual(Double(widths[1]), Double(widths[0]) / 2, accuracy: 1)
     }
 
+    func testAHalfShotRollCanBePutAside() async throws {
+        let room = openDarkroom()
+        room.loadCamera(film: "kodak_gold_200", format: .f135)
+        room.leaveCamera()
+        XCTAssertTrue(room.rolls.isEmpty)       // nothing was shot on it
+        let roll = try shoot(2, in: room)
+        room.leaveCamera()
+        XCTAssertNil(room.roll)
+        XCTAssertEqual(room.unfinishedRoll?.id, roll.id)
+
+        let later = openDarkroom()
+        XCTAssertNil(later.roll)
+        XCTAssertEqual(later.unfinishedRoll?.shots, roll.shots)
+        try await later.importPictures(incoming("photo"), as: .imported, onNewRollOf: nil)
+        later.open(later.unfinishedRoll)
+        XCTAssertTrue(later.isShooting)
+        later.leaveCamera()
+        XCTAssertEqual(later.roll?.kind, .imported)
+    }
+
     func testRollStopsAtItsCapacity() throws {
         let room = openDarkroom()
         XCTAssertEqual(try shoot(14, format: .f120, in: room).shots.count, 12)
@@ -177,21 +211,53 @@ final class DarkroomTests: XCTestCase {
         try await wait { room.previews.stages.count == Timeline.stops.count }
     }
 
+    func testThePictureIsNoLongerComparedOnceItChanges() async throws {
+        let room = openDarkroom()
+        try await room.importPictures(incoming("photo"), as: .imported, onNewRollOf: FilmChoice(film: "kodak_portra_400"))
+        try await wait { room.image != nil }
+        room.isComparing = true
+        room.edit { $0.simulation?.exposure = 1 }
+        XCTAssertFalse(room.isComparing)
+        room.isComparing = true
+        room.play()
+        XCTAssertFalse(room.isComparing)
+        room.playback.stop()
+    }
+
     // MARK: The viewing table
 
-    func testShotsLieOnTheViewingTableAsNegativesUntilTheyAreDeveloped() async throws {
+    func testTheLampDoesNotFlashTooOften() {
+        // More than three flashes in one second could harm people who are sensitive to light.
+        var time = 0, flashes: [Int] = [], last = 0.0
+        for step in LampStart.steps {
+            XCTAssertLessThanOrEqual(step.light, 1)
+            if step.light > last + 0.1 { flashes.append(time) }
+            (time, last) = (time + step.pause, step.light)
+        }
+        for start in flashes { XCTAssertLessThanOrEqual(flashes.filter { (start..<start + 1000).contains($0) }.count, 3) }
+    }
+
+    func testARollThatIsNotFullShowsItsPicturesOnlyOnceItIsDeveloped() async throws {
         let room = openDarkroom()
-        let roll = try shoot(2, format: .f120, in: room)
-        let negatives = room.viewingDays.flatMap(\.frames)
-        XCTAssertEqual(negatives.map(\.file), roll.shots.reversed())
-        XCTAssertEqual(negatives.map(room.number(of:)), [2, 1])
+        XCTAssertEqual(try shoot(2, in: room).shots.count, 2)
+        XCTAssertTrue(room.viewedRolls.isEmpty)
+        await room.develop()
+        XCTAssertEqual(room.viewedRolls.flatMap(\.frames).count, 2)
+    }
+
+    func testAFullRollLiesOnTheViewingTableAsNegativesUntilItIsDeveloped() async throws {
+        let room = openDarkroom()
+        let roll = try shoot(12, format: .f120, in: room)
+        let negatives = room.viewedRolls.flatMap(\.frames)
+        XCTAssertEqual(negatives.map(\.file), roll.shots)
+        XCTAssertEqual(negatives.map(room.number(of:)), Array(1...12))
         XCTAssertTrue(negatives.allSatisfy { $0.finalTime == Timeline.negative })
         let picture = try Lab.image(of: negatives[0], disk: disk)
         XCTAssertEqual(picture.width, picture.height)
 
         await room.develop()
         room.playback.stop()
-        let developed = room.viewingDays.flatMap(\.frames)
+        let developed = room.viewedRolls.flatMap(\.frames)
         XCTAssertEqual(developed.map(\.date), negatives.map(\.date))
         XCTAssertTrue(developed.allSatisfy { $0.finalTime == 1 })
     }
@@ -209,11 +275,11 @@ final class DarkroomTests: XCTestCase {
         let room = openDarkroom()
         try await room.importPictures(incoming("photo"), as: .imported, onNewRollOf: FilmChoice(film: "kodak_portra_400"))
         let imported = try XCTUnwrap(room.frame)
-        let roll = try shoot(1, in: room)
+        let roll = try shoot(12, format: .f120, in: room)
         room.startViewing()
-        let all = room.viewingDays.flatMap(\.frames)
-        XCTAssertEqual(all.count, 2)
-        room.view(all[0])
+        let all = room.viewedRolls.flatMap(\.frames)
+        XCTAssertEqual(all.map(\.roll), Array(repeating: roll.id, count: 12) + [imported.roll])     // the latest roll comes first
+        room.view(all[11])
         XCTAssertTrue(room.step(1))         // from one roll to the next
         XCTAssertFalse(room.step(1))
         XCTAssertEqual(room.roll?.id, roll.id)
@@ -231,8 +297,8 @@ final class DarkroomTests: XCTestCase {
 
     func testMovedPicturesKeepTheirPlace() async throws {
         let room = openDarkroom()
-        _ = try shoot(3, in: room)
-        let before = TableLayout(days: room.viewingDays, places: [])
+        _ = try shoot(12, format: .f120, in: room)
+        let before = TableLayout(rolls: room.viewedRolls, places: [])
         let moved = before.slides[1], target = CGPoint(x: 120, y: 500)
         XCTAssertEqual(before.slide(at: moved.center), moved)
         room.lay(try XCTUnwrap(before.place(of: moved.frame, at: target)))
@@ -240,14 +306,14 @@ final class DarkroomTests: XCTestCase {
         await room.develop()        // the picture is the same one afterwards
         room.playback.stop()
         let again = openDarkroom()
-        let after = TableLayout(days: again.viewingDays, places: again.slidePlaces)
+        let after = TableLayout(rolls: again.viewedRolls, places: again.slidePlaces)
         XCTAssertEqual(after.slides.last?.frame.id, moved.frame.id)
         XCTAssertEqual(after.slides.last?.center, target)
         XCTAssertEqual(after.slides[0].center, before.slides[0].center)     // the others stay in line
         XCTAssertEqual(after.slides[1].center, before.slides[2].center)
 
         again.tidyTable()
-        XCTAssertEqual(TableLayout(days: again.viewingDays, places: again.slidePlaces).slides.map(\.center), before.slides.map(\.center))
+        XCTAssertEqual(TableLayout(rolls: again.viewedRolls, places: again.slidePlaces).slides.map(\.center), before.slides.map(\.center))
     }
 
     // MARK: Importing

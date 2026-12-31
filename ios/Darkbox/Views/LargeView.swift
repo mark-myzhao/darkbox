@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The picture on the whole screen, as it would be saved, or the negative if it is not developed yet.
-/// A sideways swipe shows the next picture, a downward one goes back.
+/// A sideways swipe shows the next picture, a downward one goes back. So does a tap on a negative.
 struct LargeView: View {
     @Environment(Darkroom.self) private var room
     @State private var drag = CGSize.zero
@@ -9,17 +9,17 @@ struct LargeView: View {
 
     var body: some View {
         ZStack {
-            Color(hex: 0x0B0A09)
+            Color(hex: 0x0B0A09).opacity(room.isViewing ? 0.9 : 1)      // the viewing table shows through
             if let renderer = room.renderer {
                 ZoomPicture(job: room.enlargedJob(), renderer: renderer, onSwipe: { drag = $0 }, onSwipeEnd: finish, onHold: hold,
-                            onZoom: { isZoomed = $0 }, onPinchOut: close)
+                            onZoom: { isZoomed = $0 }, onPinchOut: close, onTap: room.frame?.exposure == nil ? nil : close)
                     .offset(drag)
                     .opacity(max(0.35, 1 - drag.height / 400))
                     .accessibilityElement()
-                    .accessibilityLabel(room.frame?.exposure == nil ? "成片大图" : "负片大图，还没冲扫")
+                    .accessibilityLabel(room.frame?.exposure == nil ? tr("成片大图") : tr("负片大图，还没冲扫"))
                     .accessibilityAddTraits(.isImage)
-                    .accessibilityAction(named: "下一张") { room.step(1) }
-                    .accessibilityAction(named: "上一张") { room.step(-1) }
+                    .accessibilityAction(named: tr("下一张")) { room.step(1) }
+                    .accessibilityAction(named: tr("上一张")) { room.step(-1) }
             }
         }
         .ignoresSafeArea()
@@ -37,9 +37,9 @@ struct LargeView: View {
     private var keys: some View {
         HStack(spacing: 10) {
             if room.isViewing, room.frame?.exposure == nil {
-                RoundKey(icon: "slider.horizontal.3", label: "调整这一张") { room.workOnViewedFrame() }
+                RoundKey(icon: "slider.horizontal.3", label: tr("调整这一张")) { room.workOnViewedFrame() }
             }
-            RoundKey(icon: "xmark", label: "返回", action: close)
+            RoundKey(icon: "xmark", label: tr("返回"), action: close)
         }
         .padding(EdgeInsets(top: 0, leading: 0, bottom: 10, trailing: 14))
     }
@@ -54,7 +54,7 @@ struct LargeView: View {
 
     /// The picture develops for as long as it is held.
     private func hold(_ isHeld: Bool) {
-        if isHeld, room.image != nil { room.play() } else { room.playback.scrub(to: 1) }
+        if isHeld, room.image != nil { room.play() } else { room.scrub(to: 1) }
     }
 }
 
@@ -69,6 +69,8 @@ private struct ZoomPicture: UIViewRepresentable {
     var onZoom: (Bool) -> Void
     /// The picture was made smaller than the screen.
     var onPinchOut: () -> Void
+    /// What a tap does instead of zooming in.
+    var onTap: (() -> Void)?
 
     func makeUIView(context: Context) -> ZoomView { ZoomView(renderer: renderer) }
 
@@ -78,6 +80,7 @@ private struct ZoomPicture: UIViewRepresentable {
         v.onHold = onHold
         v.onZoom = onZoom
         v.onPinchOut = onPinchOut
+        v.onTap = onTap
         if let job { v.show(job) }
     }
 }
@@ -88,6 +91,7 @@ private final class ZoomView: UIScrollView, UIScrollViewDelegate {
     var onHold: (Bool) -> Void = { _ in }
     var onZoom: (Bool) -> Void = { _ in }
     var onPinchOut: () -> Void = {}
+    var onTap: (() -> Void)?
     private let picture: RenderView
     private let swipe = UIPanGestureRecognizer()
     private var isSideways = false
@@ -200,6 +204,7 @@ private final class ZoomView: UIScrollView, UIScrollViewDelegate {
 
     @objc private func tapped(_ tap: UITapGestureRecognizer) {
         guard zoomScale <= 1 else { return setZoomScale(1, animated: true) }
+        if let onTap { return onTap() }
         let scale = 2.5, point = tap.location(in: picture)
         let size = CGSize(width: bounds.width / scale, height: bounds.height / scale)
         zoom(to: CGRect(x: point.x - size.width / 2, y: point.y - size.height / 2, width: size.width, height: size.height), animated: true)

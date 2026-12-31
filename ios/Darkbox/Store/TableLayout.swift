@@ -1,14 +1,14 @@
 import CoreGraphics
 import Foundation
 
-/// Where someone laid a picture by hand, measured from the top left of its day on the viewing table.
+/// Where someone laid a picture by hand, measured from the top left of its roll on the viewing table.
 struct SlidePlace: Codable, Equatable {
     var frame: UUID
     var x: Double
     var y: Double
 }
 
-/// Where everything lies on the viewing table: two columns day by day.
+/// Where everything lies on the viewing table: two columns, roll by roll.
 /// It has a width of its own, which is scaled to that of the screen.
 struct TableLayout: Equatable {
     struct Slide: Equatable {
@@ -17,8 +17,11 @@ struct TableLayout: Equatable {
         var rect: CGRect { CGRect(x: center.x - TableLayout.cell / 2, y: center.y - TableLayout.cell / 2,
                                         width: TableLayout.cell, height: TableLayout.cell) }
     }
-    struct Day: Equatable {
-        var date: Date
+    struct Group: Equatable {
+        var roll: UUID
+        var name: String
+        /// When the last picture was taken.
+        var date: Date?
         var origin: CGPoint
     }
 
@@ -27,21 +30,21 @@ struct TableLayout: Equatable {
     static let cell = (width - 3 * gap) / 2
     static let headerHeight: CGFloat = 52
 
-    var days: [Day] = []
+    var groups: [Group] = []
     /// From the lowest to the topmost.
     var slides: [Slide] = []
     var size = CGSize.zero
 
     /// `places` are in the order in which they were laid down, the topmost last.
-    init(days: [Darkroom.Day], places: [SlidePlace]) {
+    init(rolls: [Darkroom.ViewedRoll] = [], places: [SlidePlace] = []) {
         let step = Self.cell + Self.gap
         var y: CGFloat = 0, origins: [UUID: CGPoint] = [:], frames: [UUID: Frame] = [:]
         let moved = Set(places.map(\.frame))
-        for day in days {
+        for viewed in rolls {
             let origin = CGPoint(x: Self.gap, y: y)
-            self.days.append(Day(date: day.id, origin: origin))
+            groups.append(Group(roll: viewed.roll.id, name: viewed.roll.title, date: viewed.frames.last?.date, origin: origin))
             // The place of a moved picture stays empty.
-            for (i, frame) in day.frames.enumerated() {
+            for (i, frame) in viewed.frames.enumerated() {
                 if moved.contains(frame.id) {
                     (origins[frame.id], frames[frame.id]) = (origin, frame)
                 } else {
@@ -49,7 +52,7 @@ struct TableLayout: Equatable {
                                                                       y: y + Self.headerHeight + Self.cell / 2 + CGFloat(i / 2) * step)))
                 }
             }
-            y += Self.headerHeight + CGFloat((day.frames.count + 1) / 2) * step
+            y += Self.headerHeight + CGFloat((viewed.frames.count + 1) / 2) * step
         }
         for place in places {
             guard let origin = origins[place.frame], let frame = frames[place.frame] else { continue }
@@ -67,7 +70,7 @@ struct TableLayout: Equatable {
 
     /// What to save for a picture that was laid down with its centre at `point`.
     func place(of frame: Frame, at point: CGPoint) -> SlidePlace? {
-        guard let day = days.first(where: { $0.date == frame.day }) else { return nil }
-        return SlidePlace(frame: frame.id, x: point.x - day.origin.x, y: point.y - day.origin.y)
+        guard let group = groups.first(where: { $0.roll == frame.roll }) else { return nil }
+        return SlidePlace(frame: frame.id, x: point.x - group.origin.x, y: point.y - group.origin.y)
     }
 }

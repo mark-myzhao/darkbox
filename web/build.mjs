@@ -17,7 +17,7 @@ if (photos.length) throw new Error(`Personal sample photos must not be published
 
 rmSync(dist, { recursive: true, force: true });
 cpSync(join(here, 'upstream'), dist, { recursive: true });
-cpSync(join(here, 'app'), dist, { recursive: true, filter: path => !/(bridge\.js|icons\.mjs|sw\.js)$/.test(path) });
+cpSync(join(here, 'app'), dist, { recursive: true, filter: path => !/(bridge\.js|english\.js|icons\.mjs|sw\.js)$/.test(path) });
 cpSync(join(here, 'licenses'), join(dist, 'licenses'), { recursive: true });
 cpSync(join(here, '../LICENSE'), join(dist, 'licenses/Darkbox.txt'));
 writeFileSync(join(dist, 'index.html'), applyPatches(read('upstream/index.html')));

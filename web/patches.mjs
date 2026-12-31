@@ -1,7 +1,7 @@
 // Every change made to upstream/index.html. Each `find` must occur exactly once, so an
 // upstream update that moves something fails the build and names the patch to look at.
 import { readFileSync } from 'node:fs';
-const bridge = readFileSync(new URL('app/bridge.js', import.meta.url), 'utf8');
+const read = name => readFileSync(new URL(`app/${name}`, import.meta.url), 'utf8');
 
 export const patches = [
   {
@@ -47,7 +47,7 @@ export const patches = [
   {
     name: 'bridge',
     find: 'self.__E=E;self.__app=',
-    replace: `${bridge}self.__E=E;self.__app=`
+    replace: `${read('bridge.js')}${read('english.js')}self.__E=E;self.__app=`
   },
   // Its refresh would otherwise interrupt opening the library.
   {
@@ -140,7 +140,7 @@ async function bigShow(){const x=f(),q=++bseq,wanted=()=>q===bseq;
   {
     name: 'leave the screen alone when another roll is open by then',
     find: 'r.shots.push(b);const fd=',
-    replace: 'r.shots.push(b);if(roll()!==r){rollMenu();return}const fd='
+    replace: 'r.shots.push(b);if(roll()!==r){rollMenu();if(!roll())ui();return}const fd='
   },
   {
     name: 'encode a shot',
@@ -221,6 +221,17 @@ async function bigShow(){const x=f(),q=++bseq,wanted=()=>q===bseq;
     name: 'prepare the next frame after removing one',
     find: 'openLast();return}}all()};',
     replace: "openLast();return}}solve();F.forEach((_,i)=>thumb(i));if(cur<0){ui();draw()}else sel(cur)};"
+  },
+  // Photos may still be loading while the question is open, and then another one is selected.
+  {
+    name: 'remember which photo the removal question is about',
+    find: 'delF=true;',
+    replace: 'delF=f();'
+  },
+  {
+    name: 'remove the photo that was asked about',
+    find: 'if(delF){delF=false;rmNow()}',
+    replace: 'if(delF){const i=F.indexOf(delF);delF=false;if(i>=0){cur=i;rmNow()}}'
   },
   // The viewing table shows frames of every roll, so most of them are not prepared, and preparing
   // them may drop the texture of the frame behind the table.

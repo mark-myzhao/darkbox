@@ -11,7 +11,7 @@ struct DevelopingLine: View {
             }
             .buttonStyle(KeyStyle(height: StageSlot.height, radius: 8))
             .frame(width: 44)
-            .accessibilityLabel(room.playback.isPlaying ? "暂停" : "播放显影过程")
+            .accessibilityLabel(room.playback.isPlaying ? tr("暂停") : tr("播放显影过程"))
             StageSlot().frame(maxWidth: 340)
         }
         .frame(maxWidth: .infinity)
@@ -47,20 +47,20 @@ private struct StageSlot: View {
             }
             .contentShape(Rectangle())
             .gesture(DragGesture(minimumDistance: 4).onChanged {
-                room.playback.scrub(to: Timeline.time(at: ($0.location.x - Self.padding - cell / 2) / travel))
+                room.scrub(to: Timeline.time(at: ($0.location.x - Self.padding - cell / 2) / travel))
             })
             .onTapGesture { point in
                 let i = Int((point.x - Self.padding) / (cell + Self.gap))
-                room.playback.scrub(to: Timeline.stops[min(count - 1, max(0, i))])
+                room.scrub(to: Timeline.stops[min(count - 1, max(0, i))])
             }
         }
         .frame(height: Self.height + 18)
         .accessibilityElement()
-        .accessibilityLabel("显影进度")
+        .accessibilityLabel(tr("显影进度"))
         .accessibilityValue(Timeline.names[Timeline.stage(at: room.playback.time)])
         .accessibilityAdjustableAction { d in
             let i = Timeline.stage(at: room.playback.time) + (d == .increment ? 1 : -1)
-            if Timeline.stops.indices.contains(i) { room.playback.scrub(to: Timeline.stops[i]) }
+            if Timeline.stops.indices.contains(i) { room.scrub(to: Timeline.stops[i]) }
         }
     }
 

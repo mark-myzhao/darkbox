@@ -21,10 +21,13 @@ enum DebugScene {
 
         switch scene {
         case "load": return .loadFilm
-        case "about": return .about
+        case "settings": return .settings
         case "shoot":
             shoot(3, format: .f135)
             room.setCompensation(0.7)
+        case "continue":
+            shoot(3, format: .f135)
+            room.leaveCamera()
         case "ready": shoot(12, format: .f120)
         case "developed":
             shoot(3, format: .f135)
@@ -34,9 +37,9 @@ enum DebugScene {
             await importPictures(["photo"], as: .imported)
             shoot(3, format: .f135)
             await room.develop()
-            shoot(3, format: .f120)
+            shoot(12, format: .f120)
             room.startViewing()
-            if scene == "viewed", let latest = room.viewingDays.first?.frames.first { room.view(latest) }
+            if scene == "viewed", let latest = room.viewedRolls.first?.frames.first { room.view(latest) }
         case "large":
             await importPictures(["photo"], as: .imported)
             room.enlarge()

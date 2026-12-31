@@ -38,7 +38,7 @@ struct StripView: View {
         }
         .buttonStyle(.plain)
         .disabled(room.isBusy)
-        .accessibilityLabel("添加图片")
+        .accessibilityLabel(tr("添加图片"))
     }
 }
 
@@ -64,7 +64,7 @@ struct Canister: View {
 
     var body: some View {
         VStack(spacing: 4) {
-            Text(roll?.name ?? "新卷").font(.system(size: 11, weight: .bold)).lineLimit(2).multilineTextAlignment(.center)
+            Text(roll?.title ?? tr("新卷")).font(.system(size: 11, weight: .bold)).lineLimit(2).multilineTextAlignment(.center)
                 .minimumScaleFactor(0.8)
             Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
         }
@@ -83,7 +83,7 @@ struct Canister: View {
         .clipShape(UnevenRoundedRectangle(bottomTrailingRadius: 4, topTrailingRadius: 4))
         .shadow(color: .black.opacity(0.7), radius: 4, x: 3)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("当前这一卷：\(roll?.name ?? "没有")。换一卷或装新卷")
+        .accessibilityLabel(tr("当前这一卷：\(roll?.title ?? tr("没有"))。换一卷或装新卷"))
         .accessibilityAddTraits(.isButton)
     }
 
@@ -119,7 +119,7 @@ struct FrameThumb: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .accessibilityLabel("第 \(room.number(of: frame)) 张")
+        .accessibilityLabel(tr("第 \(room.number(of: frame)) 张"))
         .accessibilityAddTraits(on ? .isSelected : [])
         .onAppear { if room.previews.thumbnails[frame.id] == nil { room.previews.refreshThumbnail(of: frame) } }
     }

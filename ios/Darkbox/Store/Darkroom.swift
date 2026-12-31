@@ -94,7 +94,7 @@ final class Darkroom {
     func exposedFrames(on roll: Roll) -> [Frame] { roll.shots.compactMap { exposedFrame($0, on: roll) } }
 
     /// An undeveloped picture. Nil for one from the first versions, whose names hold no id.
-    func exposedFrame(_ shot: String, on roll: Roll) -> Frame? {
+    private func exposedFrame(_ shot: String, on roll: Roll) -> Frame? {
         guard let id = ShotName(file: shot)?.id, let simulation = roll.simulation(of: shot) else { return nil }
         return Frame(id: id, roll: roll.id, name: roll.name, file: shot, date: disk.date(of: disk.shot(shot)),
                      exposure: roll.exposure(of: shot), simulation: simulation)
@@ -119,7 +119,7 @@ final class Darkroom {
     func start() {
         guard !isLoaded else { return }
         guard renderer != nil else {
-            problem = "这台设备不能渲染画面"
+            problem = tr("这台设备不能渲染画面")
             return
         }
         do {
@@ -135,14 +135,14 @@ final class Darkroom {
             // Saved only once: a library with half of the pictures would make the others look like leftovers.
             if foundShots || foundFrames { save() }
             rolls.removeAll { $0.isUnused && $0.id != roll?.id }
-            if case .damaged = result { problem = "以前的卷读不出来，照片都在「\(Self.recovered)」里" }
+            if case .damaged = result { problem = tr("以前的卷读不出来，照片都在「\(tr("找回的照片"))」里") }
         } catch {
             problem = Self.notLoaded
         }
     }
 
-    private static let notSaved = "没有存下来，手机空间可能不够"
-    private static let notLoaded = "以前的卷还读不出来，请离开暗盒再回来试试"
+    private static var notSaved: String { tr("没有存下来，手机空间可能不够") }
+    private static var notLoaded: String { tr("以前的卷还读不出来，请离开暗盒再回来试试") }
 
     private func restore(_ library: Library) {
         rolls = library.rolls
@@ -154,7 +154,7 @@ final class Darkroom {
             settings.border.filmWidth = BorderSettings().filmWidth
         }
         openRoll = library.lastOpenRoll
-        open(roll ?? rolls.last)
+        open(roll ?? latestRoll)
         // An import that was cut short leaves negatives without a solution.
         for id in Set(frames.filter { $0.simulation == nil && $0.solution == nil }.map(\.roll)) {
             Task { await solve(id) }
@@ -178,7 +178,7 @@ final class Darkroom {
                 }
                 rolls[i].shots.append(file)
             } else {
-                rolls.append(Roll(id: rollID, kind: .shot, name: Self.recovered, film: settings.lastFilm,
+                rolls.append(Roll(id: rollID, kind: .shot, name: Roll.recovered, film: settings.lastFilm,
                                   format: origin?.format ?? .f135, paper: Simulation(film: settings.lastFilm).paper,
                                   shots: [file], isDeveloped: false))
             }
@@ -197,7 +197,7 @@ final class Darkroom {
             lost.removeAll { !$0.hasSuffix(Frame.importedSuffix) }
         }
         guard !lost.isEmpty else { return false }
-        let new = Roll(kind: .imported, name: Self.recovered)
+        let new = Roll(kind: .imported, name: Roll.recovered)
         rolls.append(new)
         for (i, file) in lost.enumerated() {
             frames.append(Frame(roll: new.id, name: "Darkbox_\(i + 1)", file: file, date: disk.date(of: disk.frame(file)),
@@ -206,8 +206,6 @@ final class Darkroom {
         if roll == nil { open(new) }
         return true
     }
-
-    private static let recovered = "找回的照片"
 
     /// Called when the app goes to the background.
     func leave() {
@@ -233,6 +231,20 @@ final class Darkroom {
     }
 
     // MARK: Rolls
+
+    /// The latest roll with finished pictures.
+    private var latestRoll: Roll? { rolls.last { $0.isDeveloped && !frames(in: $0).isEmpty } }
+    /// The latest roll that is still in the camera.
+    var unfinishedRoll: Roll? { rolls.last { !$0.isDeveloped && !$0.isUnused } }
+
+    /// Puts the camera aside with the film in it. Without a finished roll to show, no roll is open then.
+    func leaveCamera() {
+        guard isShooting, !isBusy else { return }
+        openRoll = nil
+        rolls.removeAll(where: \.isUnused)
+        open(latestRoll)
+        save()
+    }
 
     func open(_ roll: Roll?) {
         guard !isBusy else { return }
@@ -260,7 +272,7 @@ final class Darkroom {
         let gone = frames(in: roll)
         frames.removeAll { $0.roll == roll.id }
         rolls.removeAll { $0.id == roll.id }
-        open(self.roll ?? rolls.last)
+        open(self.roll ?? latestRoll)
         for frame in exposedFrames(on: roll) { previews.forget(frame.id) }
         guard save() else { return }        // keep the files as long as the saved library names them
         for frame in gone { discard(frame) }
@@ -275,7 +287,7 @@ final class Darkroom {
             new.format = choice.format
             new.name = FilmCatalog.shared.film(choice.film).label
         } else {
-            func name(_ n: Int) -> String { kind == .negative ? "底片 \(n)" : "导入 \(n)" }
+            func name(_ n: Int) -> String { "\(kind == .negative ? Roll.scans : Roll.photos) \(n)" }
             var number = 1
             while rolls.contains(where: { $0.name == name(number) }) { number += 1 }
             new.name = name(number)
@@ -299,14 +311,14 @@ final class Darkroom {
         guard let i = rolls.firstIndex(where: { $0.id == rollID }), !rolls[i].isDeveloped, !rolls[i].isFull else { return }
         problem = nil
         guard developingRoll != rollID else {
-            problem = "正在冲扫，这一张没有加进去"
+            problem = tr("正在冲扫，这一张没有加进去")
             return
         }
         let file = ShotName(roll: rollID, format: rolls[i].format).file
         do {
             try data.write(to: disk.shot(file), options: .atomic)
         } catch {
-            problem = "这一张没有存下来，手机空间可能不够"
+            problem = tr("这一张没有存下来，手机空间可能不够")
             return
         }
         rolls[i].shots.append(file)
@@ -342,11 +354,11 @@ final class Darkroom {
         developingRoll = nil
         progress = nil
         guard let result, let i = rolls.firstIndex(where: { $0.id == exposed.id }) else {
-            problem = "没有冲出来，手机空间可能不够。卷还在，可以再试一次"
+            problem = tr("没有冲出来，手机空间可能不够。卷还在，可以再试一次")
             return
         }
         guard !result.frames.isEmpty else {
-            problem = "这一卷的照片都打不开"
+            problem = tr("这一卷的照片都打不开")
             return
         }
         frames += result.frames
@@ -368,7 +380,7 @@ final class Darkroom {
         }
         open(rolls[i])
         play()
-        if !result.damagedShots.isEmpty { problem = "有 \(result.damagedShots.count) 张坏了，没有冲出来" }
+        if !result.damagedShots.isEmpty { problem = tr("有 \(result.damagedShots.count) 张坏了，没有冲出来") }
     }
 
     /// Returns nil if a picture could not be written. A damaged shot is left out, so that it cannot hold up the others.
@@ -376,7 +388,7 @@ final class Darkroom {
         var made: [Frame] = [], damaged: [String] = []
         let prefix = roll.name.replacingOccurrences(of: " ", with: ""), disk = disk
         for (i, shot) in roll.shots.enumerated() {
-            progress = "冲扫 \(i + 1)/\(roll.shots.count)"
+            progress = tr("冲扫 \(i + 1)/\(roll.shots.count)")
             let id = ShotName(file: shot)?.id ?? UUID()     // so that it keeps its place on the viewing table
             let frame = Frame(id: id, roll: roll.id, name: prefix + String(format: "_%02d", i + 1),
                               file: UUID().uuidString + ".jpg", date: disk.date(of: disk.shot(shot)),
@@ -412,7 +424,7 @@ final class Darkroom {
         defer { background.end() }
         var target: Roll?, first: Frame?, failures = 0, isDiskFull = false
         for (i, picture) in pictures.enumerated() {
-            progress = "正在载入 \(i + 1)/\(pictures.count)"
+            progress = tr("正在载入 \(i + 1)/\(pictures.count)")
             let id = UUID(), file = id.uuidString + Frame.importedSuffix, disk = disk
             let analysis: NegativeMath.Analysis?        // nil for a digital photo
             let date: Date?
@@ -450,7 +462,7 @@ final class Darkroom {
         if !save() || isDiskFull {
             problem = Self.notSaved
         } else if failures > 0 {
-            problem = "有 \(failures) 张打不开"
+            problem = tr("有 \(failures) 张打不开")
         }
     }
 
@@ -472,19 +484,18 @@ final class Darkroom {
 
     // MARK: The viewing table
 
-    /// The pictures that were taken on one day.
-    struct Day: Identifiable {
-        var id: Date
+    /// A roll and its pictures, in the order of the film.
+    struct ViewedRoll {
+        var roll: Roll
         var frames: [Frame]
     }
 
-    /// Every picture there is, the latest first. Rolls that are still in the camera lie there as negatives.
-    var viewingDays: [Day] {
-        let all = rolls.flatMap { $0.isDeveloped ? frames(in: $0) : exposedFrames(on: $0) }
-        func date(_ frame: Frame) -> Date { frame.date ?? .distantPast }
-        return Dictionary(grouping: all.reversed(), by: \.day)
-            .map { Day(id: $0, frames: $1.sorted { date($0) > date($1) }) }
-            .sorted { $0.id > $1.id }
+    /// Every roll with pictures, the latest first. A full one lies there as negatives until it is developed.
+    /// One that is still being shot stays in the camera, so its pictures are not shown at all.
+    var viewedRolls: [ViewedRoll] {
+        rolls.reversed().filter { $0.isDeveloped || $0.isFull }
+            .map { ViewedRoll(roll: $0, frames: $0.isDeveloped ? frames(in: $0) : exposedFrames(on: $0)) }
+            .filter { !$0.frames.isEmpty }
     }
 
     func startViewing() {
@@ -515,6 +526,12 @@ final class Darkroom {
         set { settings.lampLevel = newValue }
     }
 
+    /// A bright table dazzles in the dark.
+    var darkLampLevel: Double {
+        get { settings.darkLampLevel ?? 0.5 }
+        set { settings.darkLampLevel = newValue }
+    }
+
     /// Lays a picture somewhere else on the viewing table, on top of the others.
     func lay(_ place: SlidePlace) {
         slidePlaces.removeAll { $0.frame == place.frame || self.frame($0.frame) == nil }
@@ -541,11 +558,10 @@ final class Darkroom {
     // MARK: The frame on the table
 
     func select(_ new: Frame?) {
-        playback.scrub(to: 1)
+        scrub(to: 1)
         pick = nil
         showsWholeScan = false
         problem = nil
-        isComparing = false
         playsWhenLoaded = false
         if frameID != new?.id { previews.clearTiles() }
         frameID = new?.id
@@ -568,14 +584,14 @@ final class Darkroom {
         } catch is CancellationError {
             // Another picture was chosen meanwhile.
         } catch {
-            if frameID == frame.id { problem = "这张图片打不开" }
+            if frameID == frame.id { problem = tr("这张图片打不开") }
         }
     }
 
     /// Returns false at the end of the roll.
     @discardableResult
     func step(_ offset: Int) -> Bool {
-        let here = isViewing ? viewingDays.flatMap(\.frames) : strip
+        let here = isViewing ? viewedRolls.flatMap(\.frames) : strip
         guard let i = here.firstIndex(where: { $0.id == frameID }), here.indices.contains(i + offset) else { return false }
         select(here[i + offset])
         return true
@@ -584,7 +600,7 @@ final class Darkroom {
     /// Changes the current frame. Call `finishEdit` once the change is complete, such as when a slider is let go.
     func edit(_ change: (inout Frame) -> Void) {
         guard let i = frames.firstIndex(where: { $0.id == frameID }) else { return }
-        playback.scrub(to: 1)
+        scrub(to: 1)
         change(&frames[i])
     }
 
@@ -648,7 +664,7 @@ final class Darkroom {
     /// Moves a picture that was taken for the wrong kind to a roll of the other kind.
     func switchKind() async {
         guard var moved = frame, !isLocked, !isBusy else { return }
-        progress = "正在重新载入"
+        progress = tr("正在重新载入")
         let oldRoll = moved.roll, disk = disk
         let source = moved
         moved = Frame(id: source.id, roll: source.roll, name: source.name, file: source.file, date: source.date)
@@ -659,7 +675,7 @@ final class Darkroom {
         }
         guard moved.simulation != nil || moved.analysis != nil else {
             progress = nil
-            problem = "换不过来"
+            problem = tr("换不过来")
             return
         }
         moved.roll = rollForPictures(moved.simulation == nil ? .negative : .imported).id
@@ -690,7 +706,7 @@ final class Darkroom {
     func setPick(_ new: Pick?) {
         pick = new
         showsWholeScan = new == .base       // the film base is outside the picture
-        playback.scrub(to: new == .base ? Timeline.negative : 1)
+        scrub(to: new == .base ? Timeline.negative : 1)
         problem = nil
     }
 
@@ -699,7 +715,7 @@ final class Darkroom {
         guard let picked = pick, let renderer, let job = tableJob() else { return }
         let colour = renderer.sample(job, x: x, y: y, brightest: picked == .base)
         if picked == .base, (colour.max() ?? 0) < 90 {
-            problem = "这里是黑边，请点橙色的地方"
+            problem = tr("这里是黑边，请点橙色的地方")
             return
         }
         setPick(nil)
@@ -726,13 +742,20 @@ final class Darkroom {
             playsWhenLoaded = frame != nil
             return
         }
+        isComparing = false
         playback.play(from: settings.video.fromNegative ? Timeline.negative : 0, duration: settings.video.duration)
     }
 
     func enlarge() {
         guard image != nil, !isBusy else { return }
-        playback.scrub(to: 1)
+        scrub(to: 1)
         isEnlarged = true
+    }
+
+    /// Shows a moment of the development, and no longer the original.
+    func scrub(to time: Double) {
+        isComparing = false
+        playback.scrub(to: time)
     }
 
     func togglePlay() { playback.isPlaying ? playback.stop() : play() }
@@ -763,8 +786,9 @@ final class Darkroom {
 
     func finishedJob(for frame: Frame, image: MTLTexture) -> RenderJob? {
         guard let renderer else { return nil }
-        let film = borders.border(for: frame, image: image, settings: settings.border, filmName: label(of: frame),
-                                  number: number(of: frame), renderer: renderer)
+        // A negative always has its edges. The chosen border is for prints.
+        let film = borders.border(for: frame, image: image, settings: frame.exposure == nil ? settings.border : BorderSettings(),
+                                  filmName: label(of: frame), number: number(of: frame), renderer: renderer)
         return RenderJob(frame: frame, image: image, border: film, time: frame.finalTime, dissolve: settings.video.dissolve)
     }
 

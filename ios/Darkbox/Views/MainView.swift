@@ -4,12 +4,13 @@ import UniformTypeIdentifiers
 
 /// What a sheet shows.
 enum Sheet: String, Identifiable {
-    case rolls, loadFilm, about
+    case rolls, loadFilm, settings
     var id: String { rawValue }
 }
 
 struct MainView: View {
     @Environment(Darkroom.self) private var room
+    @AppStorage(Appearance.key) private var appearance = Appearance.system
     @State private var sheet: Sheet?
     /// One sheet has to leave before the next can come.
     @State private var afterSheet: (() -> Void)?
@@ -52,6 +53,7 @@ struct MainView: View {
         .animation(.easeInOut(duration: 0.2), value: room.isEnlarged)
         .photosPicker(isPresented: $isPicking, selection: $picks, maxSelectionCount: 36, selectionBehavior: .ordered,
                       matching: .images, preferredItemEncoding: .current)
+        .onChange(of: appearance, initial: true) { appearance.apply() }
         .onChange(of: picks) { if !picks.isEmpty { load(picks); picks = [] } }
         .task {
             room.start()
@@ -66,9 +68,10 @@ struct MainView: View {
             case .loadFilm: LoadFilmSheet(last: room.settings.lastFilm, importPictures: { kind, choice in
                 closeSheet { startImport(kind, on: choice) }
             })
-            case .about: AboutView()
+            case .settings: SettingsView()
             }
         }
+        .dynamicTypeSize(...DynamicTypeSize.accessibility3)     // keys that stand side by side have no room for more
     }
 
     /// The open roll: the camera it is in, or its pictures.
