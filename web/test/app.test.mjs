@@ -84,6 +84,28 @@ async function startRoll(page, shots) {
   }
 }
 
+// Walks through the app and calls check(page, screen) on each screen. Sheets and menus are in the page all the time.
+async function onEveryScreen(page, check) {
+  await check(page, 'empty');
+  await startRoll(page, 1);
+  await check(page, 'camera');
+  await page.locator('#shback').tap();
+  await check(page, 'left camera');
+  await addPhotos(page, 1);
+  await check(page, 'photo');
+  await addPhotos(page, 1, { negative: true });
+  await check(page, 'negative');
+  await click(page, '#rollbtn');
+  await check(page, 'roll menu');
+  await click(page, '#rollbtn');
+  await page.evaluate(() => __app.tableOpen());
+  await page.waitForFunction(() => __app.tbI.every(item => item.cv));
+  await page.locator('#tbloupe').tap();
+  await check(page, 'viewing table');
+  await page.evaluate(() => { __app.tableClose(); Darkbox.showNotice('3 张没有冲出来，留在待冲扫的卷里', 'reload', 'dismiss'); });
+  await check(page, 'notice');
+}
+
 async function removeOpenPhoto(page) {
   await click(page, '#rm');
   await click(page, '#delgo');
@@ -588,9 +610,24 @@ test('scanned slides keep their own colours, also after a relaunch', async t => 
   assert.deepEqual(page.errors, []);
 });
 
-test('a long press selects nothing', async t => {
-  const page = await openApp(await newContext(t));
-  assert.deepEqual(await page.evaluate(() => ['shut', 'shfilm', 'bl'].map(id => getComputedStyle(document.getElementById(id)).userSelect)), ['none', 'none', 'text']);
+test('only input fields can be selected, on every screen', async t => {
+  await onEveryScreen(await openApp(await newContext(t)), async (page, screen) => assert.deepEqual(await page.evaluate(() =>
+    [...document.body.querySelectorAll('*')].filter(element => !element.matches('input, textarea') && getComputedStyle(element).userSelect !== 'none').map(element => element.outerHTML.slice(0, 80))), [], screen));
+});
+
+test('every setting shows what was chosen, and keeps it', async t => {
+  const page = await openApp(await newContext(t, { reducedMotion: 'no-preference' }));
+  const choices = { setlang: 'en', setth: 'dark', setfl: 'on' };
+  const chosen = () => page.evaluate(ids => ids.map(id => document.querySelector(`#${id} [aria-checked=true]`).dataset.v), Object.keys(choices));
+  await page.locator('#aboutb').tap();
+  for (const [id, value] of Object.entries(choices)) await page.locator(`#${id} [data-v=${value}]`).tap();
+  assert.deepEqual(await chosen(), Object.values(choices));
+  await relaunch(page);
+  assert.deepEqual(await chosen(), Object.values(choices));
+  await page.emulateMedia({ reducedMotion: 'reduce' });   // no flicker then, and the setting says why
+  await page.locator('#aboutb').tap();
+  assert.ok(await page.locator('#setflw').isVisible());
+  assert.ok(await page.locator('#setfl [data-v=on]').isDisabled());
 });
 
 // Runs in the page: how well one-pixel stripes survived.
@@ -805,7 +842,7 @@ test('a half-shot roll can be left, and taken up again after a relaunch', async 
 
 test('in English no Chinese text is left', async t => {
   const page = await openApp(await newContext(t, { locale: 'en-US' }));
-  const checkTexts = async place => assert.deepEqual(await page.evaluate(() => {
+  await onEveryScreen(page, async (page, screen) => assert.deepEqual(await page.evaluate(() => {
     const isChinese = text => /[\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]/.test(text) && !['暗盒', '中文'].includes(text.trim());
     const found = [], walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -813,23 +850,7 @@ test('in English no Chinese text is left', async t => {
       else for (const name of ['aria-label', 'title', 'placeholder', 'alt', 'data-tip']) if (isChinese(node.getAttribute(name) || '')) found.push(`${name}: ${node.getAttribute(name)}`);
     }
     return found;
-  }), [], place);
-
-  await checkTexts('empty');
-  await startRoll(page, 1);
-  await checkTexts('camera');
-  await page.locator('#shback').tap();
-  await checkTexts('left camera');
-  await addPhotos(page, 1);
-  await checkTexts('photo');
-  await addPhotos(page, 1, { negative: true });
-  await checkTexts('negative');
-  await page.evaluate(() => __app.tableOpen());
-  await page.waitForFunction(() => __app.tbI.every(item => item.cv));
-  await page.locator('#tbloupe').tap();
-  await checkTexts('viewing table');
-  await page.evaluate(() => { __app.tableClose(); Darkbox.showNotice('3 张没有冲出来，留在待冲扫的卷里', 'reload', 'dismiss'); });
-  await checkTexts('notice');
+  }), [], screen));
   assert.deepEqual(page.errors, []);
 });
 

@@ -2003,7 +2003,7 @@ body:not([data-dtray="paper"]) .dtray #spaper, body:not([data-dtray="ev"]) .dtra
 /* ── About: a sheet like the loading sheet ── */
 #about { position: fixed; inset: auto 0 0 0; margin: 0; width: 100vw; max-width: 100vw; max-height: 88dvh; box-sizing: border-box; padding: 22px 22px calc(26px + env(safe-area-inset-bottom)); border: 0; border-radius: 18px 18px 0 0; overflow: hidden auto;
   color: var(--sheet-ink); background: var(--grain-soft), radial-gradient(120% 90% at 50% 30%, var(--sheet-hi), transparent 70%), var(--sheet); background-size: 180px 180px, auto, auto;
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 -24px 60px -18px rgba(0, 0, 0, .45); -webkit-user-select: text; user-select: text; }
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 -24px 60px -18px rgba(0, 0, 0, .45); }
 :root[data-theme="dark"] #about { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 -24px 60px -18px #000; }
 #about::backdrop { background: rgba(14, 13, 10, .46); }
 #about[open] { animation: sheet-up .28s cubic-bezier(.2, .8, .25, 1); }
@@ -2239,6 +2239,12 @@ html[lang="en"] .cam-r .btn { padding-left: 8px; padding-right: 8px; font-size: 
 #cv:focus-visible { outline: 3px solid var(--ink, currentColor); outline-offset: 3px; }
 /* The tube's two ends glow while it warms up */
 .tb-glow { position: absolute; inset: 0; pointer-events: none; opacity: 0; mix-blend-mode: screen; background: linear-gradient(90deg, rgba(255, 138, 48, .6), rgba(255, 138, 48, .12) 9%, rgba(255, 138, 48, 0) 20%, rgba(255, 138, 48, 0) 80%, rgba(255, 138, 48, .12) 91%, rgba(255, 138, 48, .6)); }
+/* Nothing but text fields can be selected, also inside dialogs (the top layer does not always inherit from body) */
+dialog, dialog * { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+dialog input, dialog textarea { -webkit-user-select: text; user-select: text; }
+/* A settings row whose choice the system overrides */
+.set-row .set-why { display: block; font: 500 11px/14px var(--f-text); opacity: .8; }
+.set-row .seg[aria-disabled="true"] { opacity: .45; pointer-events: none; }
 /*CRAFT2-END*/
 </style>
 </head>
@@ -2543,7 +2549,7 @@ html[lang="en"] .cam-r .btn { padding-left: 8px; padding-right: 8px; font-size: 
   <h2 class="set-t" id="sett">设置</h2>
   <div class="set-row"><span id="l-lang">语言</span><div class="seg" role="radiogroup" aria-labelledby="l-lang" id="setlang"><button type="button" role="radio" aria-checked="true" data-v="zh">中文</button><button type="button" role="radio" aria-checked="false" data-v="en">English</button></div></div>
   <div class="set-row"><span id="l-look">外观</span><div class="seg" role="radiogroup" aria-labelledby="l-look" id="setth"><button type="button" role="radio" aria-checked="true" data-v="auto">跟随系统</button><button type="button" role="radio" aria-checked="false" data-v="light">浅色</button><button type="button" role="radio" aria-checked="false" data-v="dark">深色</button></div></div>
-  <div class="set-row"><span id="l-fl">开灯闪烁</span><div class="seg" role="radiogroup" aria-labelledby="l-fl" id="setfl"><button type="button" role="radio" aria-checked="true" data-v="off">关</button><button type="button" role="radio" aria-checked="false" data-v="on">开</button></div></div>
+  <div class="set-row"><span><span id="l-fl">开灯闪烁</span><span class="set-why" id="setflw" hidden>系统已减弱动态效果</span></span><div class="seg" role="radiogroup" aria-labelledby="l-fl" id="setfl"><button type="button" role="radio" aria-checked="true" data-v="off">关</button><button type="button" role="radio" aria-checked="false" data-v="on">开</button></div></div>
   <h3 class="ab-h set-ab">关于</h3>
   <div class="ab-head"><b class="wordmark" aria-hidden="true">暗盒</b><h2 id="abt">Darkbox</h2><span id="abver"></span></div>
   <p class="ab-lead">把数码照片冲成胶片的样子。装一卷去拍，拍完一起冲扫；也可以导入照片，或者把翻拍的负片转成正片。</p>
@@ -2612,7 +2618,10 @@ function seg(id,on){const g=$(id);g.addEventListener('click',e=>{const b=e.targe
   g.addEventListener('keydown',e=>{const d={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(!d)return;e.preventDefault();const r=$$('[role=radio]',g),n=r[(r.indexOf(document.activeElement)+d+r.length)%r.length];n.focus();n.click()})}
 const setSeg=(id,v)=>{for(const b of $$('[role=radio]',$(id)))b.setAttribute('aria-checked',String(b.dataset.v===String(v)))};
 let tbFlick=false;   // viewing table: the lamp flickers like a tube when it starts (a setting, off by default)
-try{tbFlick=localStorage.getItem('darkbox-flicker')==='1'}catch(_){}setSeg('setfl',tbFlick?'on':'off');seg('setfl',v=>{tbFlick=v==='on';try{tbFlick?localStorage.setItem('darkbox-flicker','1'):localStorage.removeItem('darkbox-flicker')}catch(_){}});
+try{tbFlick=localStorage.getItem('darkbox-flicker')==='1'}catch(_){}
+// with the system's reduced motion on the lamp never flickers: the row shows off, is disabled and says why
+{const mq=matchMedia('(prefers-reduced-motion: reduce)'),show=()=>{const c=mq.matches,g=$('setfl');setSeg('setfl',tbFlick&&!c?'on':'off');g.setAttribute('aria-disabled',String(c));for(const b of g.children)b.disabled=c;$('setflw').hidden=!c};
+  seg('setfl',v=>{tbFlick=v==='on';try{tbFlick?localStorage.setItem('darkbox-flicker','1'):localStorage.removeItem('darkbox-flicker')}catch(_){}show()});mq.addEventListener('change',show);show()}
 // Appearance: follows the system until light or dark is chosen in settings
 {const root=document.documentElement,mq=matchMedia('(prefers-color-scheme: dark)');let saved=null;try{saved=localStorage.getItem('theme')}catch(_){}if(saved!=='dark'&&saved!=='light')saved=null;
   const apply=()=>{root.dataset.theme=(saved?saved==='dark':mq.matches)?'dark':'light';setSeg('setth',saved||'auto')};mq.addEventListener('change',apply);
@@ -2801,7 +2810,7 @@ function delRoll(r){if(!r||!rolls.includes(r)||r.state==='developing'||loads||bu
   for(let i=F.length-1;i>=0;i--)if(F[i].roll===r.id){const x=F[i];if(x.ref)dropRef(x);E.free(x);frames()[i].remove();F.splice(i,1)}
   r.shots=[];rolls.splice(rolls.indexOf(r),1);for(const k in cr)if(cr[k]===r)cr[k]=null;cur=-1;pick='';full=false;T=1;solve();latent(0);ui();
   const o=[...rolls].reverse().find(q=>q.state==='done'&&q.name!=='示例卷'&&nOf(q));if(o)openRoll(o);else{mode='digital';cr[mode]=null;openRoll(null)}return true}
-$('delx').onclick=()=>$('delq').close();$('delgo').onclick=()=>{$('delq').close();if(delF){const i=F.indexOf(delF);delF=null;if(i>=0&&!busy){if(i!==cur)sel(i);rmNow()}}else delRoll(delR);delR=null};
+$('delx').onclick=()=>$('delq').close();$('delgo').onclick=()=>{$('delq').close();if(delF){const i=F.indexOf(delF);delF=null;if(i>=0&&!busy){cur=i;rmNow()}}else delRoll(delR);delR=null};
 {const b=$('rollbtn'),m=$('rollmenu'),shut=()=>{m.hidden=true;b.setAttribute('aria-expanded','false')};
   b.onclick=()=>{if(!m.hidden){shut();return}rollMenu();m.hidden=false;b.setAttribute('aria-expanded','true');const r=b.getBoundingClientRect();m.style.left=Math.max(8,Math.min(r.left,innerWidth-m.offsetWidth-8))+'px';m.style.top=Math.min(r.bottom+6,innerHeight-m.offsetHeight-8)+'px';m.querySelector('[aria-checked=true]')?.focus()};
   m.addEventListener('click',shut);addEventListener('pointerdown',e=>{if(!m.hidden&&!m.contains(e.target)&&!b.contains(e.target))shut()});addEventListener('keydown',e=>{if(e.key==='Escape')shut()});addEventListener('resize',shut)}
@@ -2899,7 +2908,7 @@ $('shootb').onclick=()=>{const u=unfinished();u?openRoll(u):openNew('shoot')};
 $('shback').onclick=()=>{const r=roll();if(!r||r.state!=='shooting')return;const o=[...rolls].reverse().find(q=>q!==r&&q.state==='done'&&q.name!=='示例卷'&&nOf(q));if(o)openRoll(o);else{cr[mode]=null;openRoll(null)}};
 $('nrgo').onclick=async()=>{
   await camStart();   // The page reloads the first time the camera is allowed, so ask for the camera first, then open the roll
-  const m=FM(NR.film);SIM.film=m.id;SIM.paper=paperFor(m.id)||SIM.paper;newRoll('shoot',{film:m.id,paper:paperFor(m.id),fmt:fmtFor(m.id),cap:fmtFor(m.id)==='135'?36:12,state:'shooting',name:m.label,fl:35});$('nr').close();openRoll(roll())};
+  const m=FM(NR.film);SIM.film=m.id;SIM.paper=paperFor(m.id)||SIM.paper;const nw=newRoll('shoot',{film:m.id,paper:paperFor(m.id),fmt:fmtFor(m.id),cap:fmtFor(m.id)==='135'?36:12,state:'shooting',name:m.label,fl:35});$('nr').close();openRoll(nw)};   // open the new roll itself: roll() may still point at a roll of scans
 let cam=null,camOff=false;
 // Focal length: browsers do not expose the lens, so the rear camera is assumed to be LENS_EQ mm (35mm equivalent).
 // The bright frame marks exactly what a shot keeps; longer focal lengths are a centre crop of the live view.
@@ -3125,7 +3134,7 @@ const EN={'设置':'Settings','语言':'Language','外观':'Appearance','跟随�
 '无边':'None','时长':'Length','显影':'Develop','显影进度':'Developing progress','显示整张翻拍':'Show the whole scan','曝光':'Exposure','曝光补偿':'Exposure compensation','更多':'More','松手':'Drop here','正在保存':'Saving','正在载入示例':'Loading samples','添加图片':'Add pictures','溶解':'Dissolve','漂定':'Fix','潜影':'Latent','灯':'Lamp','灯光':'Brightness','点阵字':'Dot matrix','焦距':'Focal length','照片':'Photos',
 '照片只在这台设备上处理，不会上传。':'Photos are processed on this device only and are never uploaded.','片基':'Film base','片边':'Border','片边字':'Edge text','用了自己的成片，这张不加片边':'This one uses your own print, so it gets no border','用我的成片':'Use my print','由 Darkbox 改自 Andrea Volpato 的':'Adapted by Darkbox from Andrea Volpato\u2019s','，以':', under','授权，':'licence, ',
 'Michroma、Silkscreen、ZCOOL QingKe HuangYou、Bricolage Grotesque、Noto Sans SC，SIL OFL 1.1':'Michroma, Silkscreen, ZCOOL QingKe HuangYou, Bricolage Grotesque, Noto Sans SC; SIL OFL 1.1',
-'画幅':'Format','相纸':'Paper','秒':'s','移到数码':'Move to photos','移到负片':'Move to negatives','移除':'Remove','移除这张':'Remove this one','类型':'Type','细黑边':'Thin','胶卷':'Film','胶片':'Film','胶片数据':'Film data','胶片片边':'Film','自动':'Auto','装一卷':'Load a roll','装卷':'Load a roll','观片台':'Light table','观片镜':'Loupe','视频':'Video','许可':'Licences','调整项':'Adjustments','调色':'Colour','负片':'Negative','返回':'Back','移除这张？':'Remove this picture?','开灯闪烁':'Lamp flicker','关':'Off','开':'On','不增感':'No push','还没有照片':'No pictures yet','这张单独校色':'Balance this one alone','这张图片':'This picture','镜像':'Mirror',
+'画幅':'Format','相纸':'Paper','秒':'s','移到数码':'Move to photos','移到负片':'Move to negatives','移除':'Remove','移除这张':'Remove this one','类型':'Type','细黑边':'Thin','胶卷':'Film','胶片':'Film','胶片数据':'Film data','胶片片边':'Film','自动':'Auto','装一卷':'Load a roll','装卷':'Load a roll','观片台':'Light table','观片镜':'Loupe','视频':'Video','许可':'Licences','调整项':'Adjustments','调色':'Colour','负片':'Negative','返回':'Back','移除这张？':'Remove this picture?','开灯闪烁':'Lamp flicker','系统已减弱动态效果':'Reduce Motion is on','关':'Off','开':'On','不增感':'No push','还没有照片':'No pictures yet','这张单独校色':'Balance this one alone','这张图片':'This picture','镜像':'Mirror',
 '人像':'Portrait','日常':'Everyday','风景':'Landscape','电影':'Cinema','冲扫中':'Developing','冷暖':'Warmth','绿品':'Tint','饱和':'Saturation','反差':'Contrast','校色':'Balance','删除这一卷':'Delete this roll','去拍':'Shoot','反转片':'Slide','增感':'Push','对调失败':'Swap failed','已取消':'Cancelled','已锁定':'Locked','彩色反转片':'Colour slide','彩色负片':'Colour negative','电影负片':'Cinema negative','待冲扫':'To develop',
 '成片和底片对不上':'The print and the negative do not match','打不开这张成片':'This print cannot be opened','拷贝片':'Print film','换不过来，请重新添加这一张':'Could not switch. Add this one again','暂停':'Pause','正在对调':'Swapping','正在对齐成片':'Aligning the print','正在重新载入':'Loading again','没有保存成功，可以再试一次':'Not saved. Try again','灯光型':'Tungsten','日光型':'Daylight',
 '点一下应该是灰色的地方':'Tap something that should be grey','点一下片基':'Tap the film base','示例卷':'Sample roll','示例载入失败，可以直接添加自己的图片':'The samples did not load. Add your own pictures','胶片数据没有载入':'The film data did not load','胶片数据没有载入，暂时不能添加照片':'The film data did not load, so photos cannot be added yet','新卷':'New roll',

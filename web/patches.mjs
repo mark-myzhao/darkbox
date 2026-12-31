@@ -169,11 +169,6 @@ async function bigShow(){const x=f(),q=++bseq,wanted=()=>q===bseq;
     replace: "await $('vf').play().catch(()=>{});Darkbox.runFinder($('vf'),(w,h)=>roll()&&frameOf(roll(),w,h))}"
   },
   {
-    name: 'open the new roll, also from a roll of scans',
-    find: "$('nr').close();openRoll(roll())}",
-    replace: "$('nr').close();openRoll(rolls.at(-1))}"
-  },
-  {
     name: 'try the camera again for each new roll',
     find: 'await camStart();   //',
     replace: 'camOff=false;await camStart();   //'
@@ -226,12 +221,6 @@ async function bigShow(){const x=f(),q=++bseq,wanted=()=>q===bseq;
     name: 'prepare the next frame after removing one',
     find: 'openLast();return}}all()};',
     replace: "openLast();return}}solve();F.forEach((_,i)=>thumb(i));if(cur<0){ui();draw()}else sel(cur)};"
-  },
-  // Selecting has to wait when the photo is no longer in memory, and removal would take the one still selected.
-  {
-    name: 'remove the photo that was asked about without selecting it',
-    find: 'if(i!==cur)sel(i);rmNow()',
-    replace: 'cur=i;rmNow()'
   },
   // The viewing table shows frames of every roll, so most of them are not prepared, and preparing
   // them may drop the texture of the frame behind the table.
