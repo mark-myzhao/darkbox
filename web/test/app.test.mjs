@@ -709,6 +709,7 @@ test('removal takes the photo that was asked about', async t => {
   await page.evaluate(() => { window.asked = __app.F[0]; });
   await click(page, '#rm');
   await addPhotos(page, 2);
+  await page.evaluate(() => { asked.image.texture = null; });   // as if dropped to save memory
   await click(page, '#delgo');
   await ready(page);
   assert.deepEqual(await page.evaluate(() => [__app.F.length, __app.F.includes(asked)]), [2, false]);
