@@ -2564,14 +2564,14 @@ function fitBox(){const x=f(),b=$('stage'),a=E.aspect(x,full,bord()),W=b.clientW
   const r=Math.min(devicePixelRatio||1,2);cv.style.width=w+'px';cv.style.height=h+'px';return[Math.max(2,Math.round(w*r)),Math.max(2,Math.round(h*r))]}
 // Stage frames: the open picture at each of the six stages, in the slot under it.
 // They are drawn again when the picture or its look changes, not while the line is being pulled.
-let stX=null,stT=-1,stTimer=0,stIn=false,stFor=null;
+let stTimer=0,stIn=false,stFor=null;
 function stages(){const x=f();if(!x||busy||hold||(x.sim&&!x.sim.lp)||body.dataset.state!=='work')return;if(playing&&stFor===x){stTimer=setTimeout(stages,400);return}
   const a=E.aspect(x,false,null),w=Math.round(Math.max(108,72*a)),h=Math.max(2,Math.round(w/a));
   try{E.setOrig(0);$$('#slot .fr').forEach((c,i)=>{E.draw(x,ST[i][1],w,h,false,null);c.width=w;c.height=h;c.getContext('2d').drawImage(cv,0,0)})}catch(err){console.error('stage frames',err)}
   stFor=x;stIn=true;draw();stIn=false}
 function draw(){const x=f();if(!x||busy||(x.sim&&!x.sim.lp))return;const[w,h]=fitBox();E.setOrig(hold&&x.sim?1:0);E.draw(x,hold&&!x.sim?NEG:T,w,h,full,bord());
   const u=toU(T),k=T>=.93?5:T>=.615?4:T>=.52?3:T>=.36?2:T>=.1?1:0;$('t').value=u*1000;$('rail').style.setProperty('--p',u);$('rail').parentNode.style.setProperty('--p',u);
-  $$('#slot .fr').forEach((c,i)=>{c.style.opacity=Math.max(.3,Math.min(1,.3+.7*(u*5-i+1)))});if(!stIn){if(x!==stX||T===stT){clearTimeout(stTimer);stTimer=setTimeout(stages,x!==stX?0:180)}stX=x;stT=T}[...$('steps').children].forEach((b,i)=>i===k?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current'));
+  $$('#slot .fr').forEach((c,i)=>{c.style.opacity=Math.max(.3,Math.min(1,.3+.7*(u*5-i+1)))});if(!stIn){clearTimeout(stTimer);stTimer=setTimeout(stages,stFor===x?180:0)}[...$('steps').children].forEach((b,i)=>i===k?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current'));
   if(!pick){const wn=!hold&&k===5&&(x.ref?x.warn2:x.warn)||'';msg(wn,wn?'warn':'info')}}
 // Empty digital table: the door shows the carton of the film used last, redrawn whenever that film changes
 let doorFilm='';function doorCarton(){if(!LM)return;const id=SIM.film||LM.films[0].id;if(id===doorFilm)return;const b=$('shootb');let h=b.querySelector('.door-ctn');
@@ -2903,11 +2903,20 @@ big.addEventListener('pointerup',bup);big.addEventListener('pointercancel',bup);
 // The table has its own coordinates: 1000 wide, the middle 400 hold two columns of 179 cells with 14 between; at normal zoom those 400 fill the screen.
 // Pictures come only through tablePic and tableShot, one at a time, so a host page can load a frame before it is drawn.
 const TB={W:1000,X0:300,GAP:14,CELL:179,HEAD:52,ZMIN:.4,ZMAX:2.2,PIC:320,HI:1800};
+// On the table the film edge lets the lamp through: the sprocket holes are open and the base passes a little light.
+// The engine paints holes as black (print) or paper white (negative); outside the picture window those become clear.
+function tbThru(c,b,neg){if(!b)return c;const w=c.width,h=c.height,g=c.getContext('2d'),a=w/h,sw=Math.abs(a-b.af)>Math.abs(a-1/b.af),W=b.win;
+  const x0=Math.floor((sw?W[1]:W[0])*w)-1,x1=Math.ceil((sw?W[3]:W[2])*w)+1,y0=Math.floor((sw?W[0]:W[1])*h)-1,y1=Math.ceil((sw?W[2]:W[3])*h)+1,im=g.getImageData(0,0,w,h),p=im.data;
+  for(let y=0;y<h;y++){const row=y>=y0&&y<y1;for(let x=0;x<w;x++){if(row&&x>=x0&&x<x1){x=x1-1;continue}const i=(y*w+x)*4;let k;
+      if(neg){const m=Math.max(247-p[i],242-p[i+1],232-p[i+2]);k=.84*Math.max(0,Math.min(1,(m-6)/30))}
+      else{const l=Math.max(p[i],p[i+1],p[i+2]);k=Math.max(0,Math.min(1,(l-1.5)/1.5))*(.88+.12*Math.min(1,l/60))}
+      p[i+3]=Math.round(255*k)}}
+  g.putImageData(im,0,0);return c}
 async function tablePic(x,W){if(x.sim&&!x.sim.lp)await simLoad(x);const n=F.filter(y=>y.roll===x.roll).indexOf(x)+1,b=x.ref?null:E.border(x,B.fmt,dlabel(x).toUpperCase(),n,B.font,B.w.full),[w,h]=E.outSize(x,b,W);
-  E.setOrig(0);E.draw(x,1,w,h,false,b);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(cv,0,0);return c}
+  E.setOrig(0);E.draw(x,1,w,h,false,b);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(cv,0,0);return tbThru(c,b,false)}
 // An undeveloped shot lies on the table as a negative: the same engine, stopped where the negative is finished
 async function tableShot(s,r,i,W){const b=await cropTo(s,r.fmt),im=await E.loadPhoto(b),x={...im,blob:b,ref:null,name:'',demo:false,rot:0,rot0:0,flip:false,adj:zero(),stock:'sim',roll:r.id,base:null,gray:null,sim:{film:r.film,paper:r.paper,ev:+Math.max(-2,Math.min(1.5,EV0+(s.ec||0))).toFixed(1)}};
-  try{await simLoad(x);const bo=E.border(x,B.fmt,(r.name||'').toUpperCase(),i+1,B.font,B.w.full),[w,h]=E.outSize(x,bo,W);E.setOrig(0);E.draw(x,.51,w,h,false,bo);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(cv,0,0);return c}finally{E.free(x)}}
+  try{await simLoad(x);const bo=E.border(x,B.fmt,(r.name||'').toUpperCase(),i+1,B.font,B.w.full),[w,h]=E.outSize(x,bo,W);E.setOrig(0);E.draw(x,.51,w,h,false,bo);const c=document.createElement('canvas');c.width=w;c.height=h;c.getContext('2d').drawImage(cv,0,0);return tbThru(c,bo,true)}finally{E.free(x)}}
 const tb=$('tb'),tbv=$('tbv'),tbw=$('tbw'),tbd=$('tbd');let tbI=[],tbS=1,tbZ=1,tbX=0,tbY=0,tbH=0,tbOn=false,tbSeq=0,tbBack=null,tbLamp=true,tbLevel=1,tbTop=1;
 try{const o=JSON.parse(localStorage.getItem('darkbox-table')||'{}');if(o.level>=.15&&o.level<=1)tbLevel=o.level;if(o.lamp===false)tbLamp=false}catch(_){}
 const tbKeep=()=>{try{localStorage.setItem('darkbox-table',JSON.stringify({level:tbLevel,lamp:tbLamp}))}catch(_){}};
@@ -2936,7 +2945,9 @@ function tbView(){const S=tbS=tbNorm()*tbZ,w=tbVW=tbv.clientWidth,h=tbVH=tbv.cli
 function tbLight(flick){const o=tbLamp?1-tbLevel:.93;$('tblamp').setAttribute('aria-pressed',String(tbLamp));$('tbsl').hidden=!tbLamp;$('tbsl').style.setProperty('--v',String((tbLevel-.15)/.85));$('tbsl').setAttribute('aria-valuenow',String(Math.round(tbLevel*100)));
   tbd.getAnimations().forEach(a=>a.cancel());const from=getComputedStyle(tbd).opacity;tbd.style.opacity=String(o);
   if(calm()||!flick||!tbLamp)tbd.animate([{opacity:from},{opacity:o}],{duration:250,easing:'ease-out'});
-  else tbd.animate([{opacity:.45,offset:0},{opacity:.45,offset:.1},{opacity:.85,offset:.103},{opacity:.85,offset:.235},{opacity:.3,offset:.238},{opacity:.3,offset:.323},{opacity:.6,offset:.326},{opacity:.6,offset:.412},{opacity:o,offset:1,easing:'ease-out'}],{duration:680})}
+  else{// A tube that takes a few tries to catch: three short flashes, each a little longer, then it stays on. At most three flashes in any second.
+    const v=f=>o+(1-o)*f,K=[[0,.88],[.0625,.88],[.064,.35],[.11,.35],[.113,.8],[.281,.8],[.283,.25],[.344,.25],[.346,.7],[.531,.7],[.533,.18],[.6,.18],[.602,.45],[.781,.45]];
+    tbd.animate([...K.map(([t,f])=>({opacity:v(f),offset:t})),{opacity:o,offset:1,easing:'ease-out'}],{duration:1600})}}
 function tableOpen(){if(busy||tb.open||rolls.some(r=>r.state==='developing'))return;tbBack={roll:roll(),moved:false};tb.showModal();tb.focus();tbZ=1;tbS=tbNorm();delete tb.dataset.bare;$('tblp').hidden=true;$('tbloupe').setAttribute('aria-pressed','false');tbX=tbv.clientWidth/2-TB.W/2*tbS;tbY=0;tbBuild();tbView();tbLight(true)}
 function tableClose(){if(!tb.open)return;tbSeq++;$('tbq').hidden=true;tb.close();for(const it of tbI){if(it.cv)it.cv.width=0;if(it.hi)it.hi.width=0}tbI=[];tbw.innerHTML='';
   const b=tbBack;tbBack=null;if(b&&b.moved&&b.roll&&rolls.includes(b.roll)&&roll()!==b.roll)openRoll(b.roll);else draw();shWin()}

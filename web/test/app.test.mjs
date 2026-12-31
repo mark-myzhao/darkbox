@@ -229,6 +229,11 @@ test('the developing line shows the stages of the photo, and touch moves through
   const pointAt = share => ({ x: x + width * share, y: y + height / 2 });
   await page.touchscreen.tap(pointAt(.25).x, pointAt(.25).y);
   assert.equal(await stage(), '显影');
+  const lastStage = () => page.evaluate(() => [...document.querySelectorAll('#slot canvas')].at(-1).toDataURL());
+  const before = await lastStage();
+  await page.locator('#films .tile').first().tap();
+  await page.waitForFunction(before => [...document.querySelectorAll('#slot canvas')].at(-1).toDataURL() !== before, before);
+
   const touch = await page.context().newCDPSession(page);
   const send = (type, ...touchPoints) => touch.send('Input.dispatchTouchEvent', { type, touchPoints });
   await send('touchStart', pointAt(.25));
