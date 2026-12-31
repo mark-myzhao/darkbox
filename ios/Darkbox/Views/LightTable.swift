@@ -61,7 +61,9 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
         loupe.isHidden = true
         loupe.onLoad = { [weak self] in self?.updateLoupe() }
         addSubview(loupe)
-        scroll.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(tapped)))
+        let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
+        tap.delegate = self
+        scroll.addGestureRecognizer(tap)
         let hold = UILongPressGestureRecognizer(target: self, action: #selector(held))
         hold.minimumPressDuration = 0.3
         hold.delegate = self
@@ -155,6 +157,11 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
             moveLoupe(to: convert(slide.center, from: table))
             actions.showLoupe()
         }
+    }
+
+    /// A touch that stops the moving table is not a tap on a picture.
+    func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
+        !(recognizer is UITapGestureRecognizer) || !scroll.isDecelerating
     }
 
     /// A finger that rests on the empty table must not keep it from moving.
