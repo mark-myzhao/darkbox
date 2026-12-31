@@ -41,20 +41,6 @@ final class Camera: NSObject {
 
     func start() async {
         isWanted = true
-        if let folder = UserDefaults.standard.string(forKey: "fixtures"), let image = UIImage(contentsOfFile: folder + "/photo.png") {
-            fieldOfView = 69.4; canFocusByHand = true
-            ring = UserDefaults.standard.double(forKey: "ring"); sharp = ring == 0 ? nil : 0.7; state = .running
-            try? await Task.sleep(for: .seconds(2))
-            var b: CVPixelBuffer?
-            CVPixelBufferCreate(nil, 1080, 1440, kCVPixelFormatType_32BGRA, [kCVPixelBufferMetalCompatibilityKey: true, kCVPixelBufferIOSurfacePropertiesKey: [:] as CFDictionary] as CFDictionary, &b)
-            CVPixelBufferLockBaseAddress(b!, [])
-            let c = CGContext(data: CVPixelBufferGetBaseAddress(b!), width: 1080, height: 1440, bitsPerComponent: 8, bytesPerRow: CVPixelBufferGetBytesPerRow(b!), space: CGColorSpace(name: CGColorSpace.sRGB)!, bitmapInfo: CGImageAlphaInfo.premultipliedFirst.rawValue | CGBitmapInfo.byteOrder32Little.rawValue)!
-            let k = max(1080 / image.size.width, 1440 / image.size.height), w = image.size.width * k, h = image.size.height * k
-            c.draw(image.cgImage!, in: CGRect(x: (1080 - w) / 2, y: (1440 - h) / 2, width: w, height: h))
-            CVPixelBufferUnlockBaseAddress(b!, [])
-            showPicture?(b!)
-            return
-        }
         guard let camera = AVCaptureDevice.default(.builtInWideAngleCamera, for: .video, position: .back) else {
             state = .unavailable
             return
