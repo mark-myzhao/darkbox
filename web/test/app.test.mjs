@@ -703,6 +703,17 @@ test('removed photos are cleaned up', async t => {
   assert.ok(await storedCount(page) < stored);
 });
 
+test('removal takes the photo that was asked about', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 1);
+  await page.evaluate(() => { window.asked = __app.F[0]; });
+  await click(page, '#rm');
+  await addPhotos(page, 2);
+  await click(page, '#delgo');
+  await ready(page);
+  assert.deepEqual(await page.evaluate(() => [__app.F.length, __app.F.includes(asked)]), [2, false]);
+});
+
 test('deleting a roll removes its photos and shots from storage', async t => {
   const page = await openApp(await newContext(t));
   await addPhotos(page, 2);

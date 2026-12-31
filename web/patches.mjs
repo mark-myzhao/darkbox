@@ -222,6 +222,17 @@ async function bigShow(){const x=f(),q=++bseq,wanted=()=>q===bseq;
     find: 'openLast();return}}all()};',
     replace: "openLast();return}}solve();F.forEach((_,i)=>thumb(i));if(cur<0){ui();draw()}else sel(cur)};"
   },
+  // Photos may still be loading while the question is open, and then another one is selected.
+  {
+    name: 'remember which photo the removal question is about',
+    find: 'delF=true;',
+    replace: 'delF=f();'
+  },
+  {
+    name: 'remove the photo that was asked about',
+    find: 'if(delF){delF=false;rmNow()}',
+    replace: 'if(delF){const i=F.indexOf(delF);delF=false;if(i>=0){cur=i;rmNow()}}'
+  },
   // The viewing table shows frames of every roll, so most of them are not prepared, and preparing
   // them may drop the texture of the frame behind the table.
   {
