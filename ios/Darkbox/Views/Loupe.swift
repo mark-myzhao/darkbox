@@ -3,29 +3,26 @@ import UIKit
 /// A magnifier in a black barrel. It enlarges the pictures below it, and gets the one in its middle in full sharpness.
 /// Turning its ring sets how many times it enlarges. While it is not in use, its glass is plain.
 final class LoupeView: UIView {
-    static let diameter: CGFloat = 210
-    private static let rim: CGFloat = 11
-    /// The ring is thin, so a finger may also touch it a little outside. Everything inside of it moves the loupe.
-    private static let ringReach: CGFloat = 10
+    /// Most of the width of an iPhone.
+    static let diameter = min(300, max(240, (0.7 * min(UIScreen.main.bounds.width, UIScreen.main.bounds.height)).rounded()))
+    private static let rim: CGFloat = 26
+    /// A finger may also touch the ring a little outside. Everything inside of it moves the loupe.
+    private static let ringReach: CGFloat = 18
     private static let strengths = 2.0...5.0
-    /// How much stronger one radian makes it.
-    private static let gearing = 1.4
-    private let glass = Glass()
+    /// How much stronger one radian makes it. The ring turns 124 degrees from the weakest to the strongest.
+    private static let gearing = 3 / (124 * Double.pi / 180)
+    private let glass = UIView()
     /// Holds copies of the slides in the table's coordinates, whose origin lies in the middle of the glass.
     private let copies = UIView()
     private let ring = UIImageView(image: LoupeView.ringImage)
     private var images: [UIImageView] = []
-    private let strengthKey = LoupeView.makeKey()
     private var sharp: (frame: Frame, image: UIImage)?
     private var wanted: Frame?
     private var loading: Task<Void, Never>?
     var onLoad: () -> Void = {}
-    var onNextStrength: () -> Void = {}
-    /// Someone who does not use touch takes the loupe out or puts it back.
-    var onActivate: () -> Void {
-        get { glass.onActivate }
-        set { glass.onActivate = newValue }
-    }
+    /// Someone who does not use touch takes the loupe out or puts it back, or changes its strength by so much.
+    var onActivate: () -> Void = {}
+    var onAdjust: (Double) -> Void = { _ in }
     var isInUse = false { didSet { showUse() } }
 
     init() {
@@ -40,9 +37,9 @@ final class LoupeView: UIView {
         addSubview(glass)
         addSubview(ring)
         addSubview(UIImageView(image: Self.light))
-        strengthKey.accessibilityLabel = tr("放大倍数")
-        strengthKey.addAction(UIAction { [weak self] _ in self?.onNextStrength() }, for: .touchUpInside)
-        addSubview(strengthKey)
+        layer.addSublayer(Self.makeIndex())
+        isAccessibilityElement = true
+        accessibilityLabel = tr("观片镜")
         showUse()
         layer.shadowPath = UIBezierPath(ovalIn: bounds).cgPath
         layer.shadowOpacity = 0.4
@@ -53,37 +50,29 @@ final class LoupeView: UIView {
     required init?(coder: NSCoder) { fatalError("not used") }
 
     override func point(inside point: CGPoint, with event: UIEvent?) -> Bool {
-        hypot(point.x - bounds.midX, point.y - bounds.midY) <= Self.diameter / 2 + Self.ringReach
-            || isInUse && strengthKey.frame.contains(point)
+        hypot(point.x - bounds.midX, point.y - bounds.midY) <= Self.diameter / 2 + (isInUse ? Self.ringReach : 0)
     }
 
     private func showUse() {
         copies.alpha = isInUse ? 1 : 0
-        strengthKey.alpha = isInUse ? 1 : 0
-        glass.accessibilityTraits = isInUse ? [.button, .selected] : .button
-    }
-
-    /// The key sits on the right of the barrel, or on its left where it would be off the screen.
-    func placeKey(onLeft: Bool) {
-        let side: CGFloat = onLeft ? -1 : 1, angle = CGFloat.pi / 5, radius = Self.diameter / 2
-        strengthKey.center = CGPoint(x: bounds.midX + side * cos(angle) * radius, y: bounds.midY + sin(angle) * radius)
+        accessibilityTraits = isInUse ? [.button, .selected, .adjustable] : .button
     }
 
     // MARK: Its strength
 
-    /// Turns the ring to this strength. Its dot is on top halfway between the weakest and the strongest.
+    /// Turns the ring so that this strength stands at the index.
     func setStrength(_ times: Double) {
-        let title = times.formatted(.number.precision(.fractionLength(0...1)).locale(Locale(identifier: "en_US"))) + "×"
-        strengthKey.setTitle(title, for: .normal)
-        strengthKey.accessibilityValue = title
-        ring.transform = CGAffineTransform(rotationAngle: (times - (Self.strengths.lowerBound + Self.strengths.upperBound) / 2) / Self.gearing)
+        let number = times.formatted(.number.precision(.fractionLength(0...1)).locale(Localization.shared.language.locale))
+        accessibilityValue = tr("放大 \(number) 倍")
+        ring.transform = CGAffineTransform(rotationAngle: Self.angle(of: times))
     }
 
-    /// The next stronger step, or the weakest after the strongest.
-    static func strength(after times: Double) -> Double { [2, 3, 5].first { $0 > times } ?? 2 }
+    private static func angle(of times: Double) -> CGFloat { (times - strengths.lowerBound) / gearing }
 
-    static func strength(_ times: Double, turnedBy angle: CGFloat) -> Double {
-        min(strengths.upperBound, max(strengths.lowerBound, times + angle * gearing))
+    static func strength(_ times: Double, turnedBy angle: CGFloat) -> Double { strength(times, changedBy: angle * gearing) }
+
+    static func strength(_ times: Double, changedBy step: Double) -> Double {
+        min(strengths.upperBound, max(strengths.lowerBound, times + step))
     }
 
     /// The direction from the middle of the loupe to a point beside it on the table's view.
@@ -95,22 +84,6 @@ final class LoupeView: UIView {
     }
 
     // MARK: How it looks
-
-    /// A round key that sits on the barrel.
-    private static func makeKey() -> UIButton {
-        let key = UIButton(frame: CGRect(x: 0, y: 0, width: 40, height: 40))
-        key.backgroundColor = UIColor(hex: 0x23211D)
-        key.tintColor = UIColor(hex: 0xF4F1E6)
-        key.setTitleColor(UIColor(hex: 0xF4F1E6), for: .normal)
-        key.titleLabel?.font = UIFont(name: "BricolageGrotesque-Bold", size: 14)
-        key.layer.cornerRadius = 20
-        key.layer.borderWidth = 1
-        key.layer.borderColor = UIColor(white: 1, alpha: 0.14).cgColor
-        key.layer.shadowOpacity = 0.45
-        key.layer.shadowRadius = 3
-        key.layer.shadowOffset = CGSize(width: 0, height: 2)
-        return key
-    }
 
     private static let middle = CGPoint(x: diameter / 2, y: diameter / 2)
     private static let outer = diameter / 2, inner = outer - rim
@@ -130,7 +103,7 @@ final class LoupeView: UIView {
         ring.addClip()
     }
 
-    /// The knurled ring around the glass, with an ivory dot that shows how far it is turned.
+    /// The knurled ring around the glass, engraved with the strengths. The weakest is on top.
     private static let ringImage = draw { context in
         clipToRing()
         UIColor(hex: 0x161512).setFill()
@@ -144,11 +117,42 @@ final class LoupeView: UIView {
             ridge.lineWidth = 1.6
             ridge.stroke()
         }
-        let dot = CGPoint(x: middle.x, y: rim / 2)
+        for times in stride(from: strengths.lowerBound, through: strengths.upperBound, by: 0.5) {
+            context.saveGState()
+            context.translateBy(x: middle.x, y: middle.y)
+            context.rotate(by: -angle(of: times))
+            context.translateBy(x: 0, y: rim / 2 - outer)
+            engrave(times)
+            context.restoreGState()
+        }
+    }
+
+    /// A numeral on a dark plate for a whole number, and a tick between two of them.
+    private static func engrave(_ times: Double) {
+        let ivory = UIColor(hex: 0xF4F1E6)
+        guard times == times.rounded() else {
+            ivory.setFill()
+            return UIBezierPath(rect: CGRect(x: -1, y: -4, width: 2, height: 8)).fill()
+        }
         UIColor(hex: 0x161512).setFill()
-        circle(4.5, around: dot).fill()
-        UIColor(hex: 0xF4F1E6).setFill()
-        circle(2.5, around: dot).fill()
+        UIBezierPath(roundedRect: CGRect(x: -9, y: -10, width: 18, height: 20), cornerRadius: 3).fill()
+        let numeral = NSAttributedString(string: "\(Int(times))", attributes: [
+            .font: UIFont(name: "BricolageGrotesque-Bold", size: 14) ?? .boldSystemFont(ofSize: 14), .foregroundColor: ivory,
+        ])
+        let size = numeral.size()
+        numeral.draw(at: CGPoint(x: -size.width / 2, y: -size.height / 2))
+    }
+
+    /// The amber mark above the barrel at which the strength is read.
+    private static func makeIndex() -> CALayer {
+        let path = UIBezierPath(), mark = CAShapeLayer()
+        path.move(to: CGPoint(x: middle.x - 6, y: -8))
+        path.addLine(to: CGPoint(x: middle.x + 6, y: -8))
+        path.addLine(to: CGPoint(x: middle.x, y: 2))
+        path.close()
+        mark.path = path.cgPath
+        mark.fillColor = UIColor(hex: 0xF2B21C).cgColor
+        return mark
     }
 
     /// What stays in place while the ring turns: light from the upper left, the chrome that holds the glass, and the shadow
@@ -174,6 +178,25 @@ final class LoupeView: UIView {
         chrome.lineWidth = 1.5
         chrome.stroke()
     }
+
+    // MARK: Without touch
+
+    /// In the part that is on the screen, for the middle is not while the loupe rests.
+    override var accessibilityActivationPoint: CGPoint {
+        get {
+            let visible = accessibilityFrame.intersection(window?.bounds ?? .infinite)
+            return CGPoint(x: visible.midX, y: visible.midY)
+        }
+        set {}
+    }
+
+    override func accessibilityActivate() -> Bool {
+        onActivate()
+        return true
+    }
+
+    override func accessibilityIncrement() { onAdjust(0.5) }
+    override func accessibilityDecrement() { onAdjust(-0.5) }
 
     // MARK: What it shows
 
@@ -211,32 +234,5 @@ final class LoupeView: UIView {
             view.frame = slides[i].frame
             view.image = sharp?.frame == slides[i].picture ? sharp?.image : slides[i].image
         }
-    }
-}
-
-/// The glass stands for the whole loupe in VoiceOver, Voice Control and Switch Control.
-private final class Glass: UIView {
-    var onActivate: () -> Void = {}
-
-    override init(frame: CGRect) {
-        super.init(frame: frame)
-        isAccessibilityElement = true
-        accessibilityLabel = tr("观片镜")
-    }
-
-    required init?(coder: NSCoder) { fatalError("not used") }
-
-    /// In the part that is on the screen, for the middle is not while the loupe rests.
-    override var accessibilityActivationPoint: CGPoint {
-        get {
-            let visible = accessibilityFrame.intersection(window?.bounds ?? .infinite)
-            return CGPoint(x: visible.midX, y: visible.midY)
-        }
-        set {}
-    }
-
-    override func accessibilityActivate() -> Bool {
-        onActivate()
-        return true
     }
 }

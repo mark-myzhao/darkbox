@@ -1002,13 +1002,13 @@
         }
       }
     },
-    "放大倍数" : {
+    "放大 %@ 倍" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Magnification"
+            "value" : "Enlarges %@ times"
           }
         }
       }

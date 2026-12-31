@@ -43,7 +43,10 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
     /// Where the finger is that turns the loupe's ring, as an angle around the loupe.
     private var ringAngle: CGFloat?
     var isTurningRing: Bool { ringAngle != nil }
-    /// From the finger that moves the loupe to the loupe's middle.
+    private let loupeDrag = UIPanGestureRecognizer()
+    /// Where the finger touched the loupe. The drag only begins some way from there.
+    private var loupeTouch = CGPoint.zero
+    /// From that finger to the loupe's middle.
     private var loupeGrip = CGPoint.zero
     private var lifted: (slide: SlideView, grip: CGPoint)?
     private var fittedSize = CGSize.zero
@@ -64,9 +67,10 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
             guard let self else { return }
             glideLoupe(out: !loupe.isInUse)
         }
-        loupe.onNextStrength = { [weak self] in
+        loupe.onAdjust = { [weak self] step in
             guard let self else { return }
-            self.actions.setLoupeStrength(LoupeView.strength(after: loupeStrength))
+            loupeStrength = LoupeView.strength(loupeStrength, changedBy: step)
+            self.actions.setLoupeStrength(loupeStrength)
         }
         addSubview(loupe)
         let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
@@ -76,9 +80,10 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
         hold.minimumPressDuration = 0.3
         hold.delegate = self
         scroll.addGestureRecognizer(hold)
-        let drag = UIPanGestureRecognizer(target: self, action: #selector(loupeDragged))
-        drag.maximumNumberOfTouches = 1     // a second finger would make it jump
-        loupe.addGestureRecognizer(drag)
+        loupeDrag.addTarget(self, action: #selector(loupeDragged))
+        loupeDrag.maximumNumberOfTouches = 1    // a second finger would make it jump
+        loupeDrag.delegate = self
+        loupe.addGestureRecognizer(loupeDrag)
         loupe.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(loupeTapped)))
     }
 
@@ -196,7 +201,8 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
 
     /// A touch that stops the moving table is not a tap on a picture.
     func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        !(recognizer is UITapGestureRecognizer) || !scroll.isDecelerating
+        if recognizer == loupeDrag, loupeDrag.numberOfTouches == 0 { loupeTouch = touch.location(in: self) }
+        return !(recognizer is UITapGestureRecognizer) || !scroll.isDecelerating
     }
 
     /// A finger that rests on the empty table must not keep it from moving.
@@ -237,17 +243,17 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
 
     /// Where its middle is while it rests: above the keys, with about a third of it on the screen.
     private var loupeCorner: CGPoint {
-        let visible: CGFloat = 74
-        return CGPoint(x: bounds.maxX - visible + LoupeView.diameter / 2, y: bounds.maxY - insets.bottom - LoupeView.diameter / 2)
+        CGPoint(x: bounds.maxX + LoupeView.diameter * 0.19, y: bounds.maxY - insets.bottom - LoupeView.diameter / 2)
     }
 
     /// Where its middle may be let go. Anywhere else it goes back to its corner.
     private var loupeArea: CGRect {
-        let edge: CGFloat = 44
+        let edge: CGFloat = 12
         return bounds.inset(by: insets).inset(by: UIEdgeInsets(top: edge, left: edge, bottom: 0, right: edge))
     }
 
-    /// The middle of the picture that is nearest to the middle of the screen, where often only a gap is.
+    /// The middle of the picture that is nearest to the middle of the screen, where often only a gap is. The middle of the
+    /// screen if there is none in reach.
     private var loupeTarget: CGPoint {
         let middle = CGPoint(x: bounds.midX, y: bounds.midY), start = table.convert(middle, from: self)
         func distance(_ slide: TableLayout.Slide) -> CGFloat { hypot(slide.center.x - start.x, slide.center.y - start.y) }
@@ -259,7 +265,6 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
     /// Takes the loupe to a picture, or back to its corner.
     private func glideLoupe(out: Bool) {
         let target = out ? loupeTarget : loupeCorner
-        if out { placeLoupeKey(for: target) }
         scroll.isUserInteractionEnabled = false     // the second tap of two must not open the picture below
         UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.32, delay: 0, options: .curveEaseOut) { [self] in
             loupe.center = target
@@ -283,9 +288,8 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
     @objc private func loupeDragged(_ pan: UIPanGestureRecognizer) {
         let point = pan.location(in: self), hasEnded = pan.state == .ended || pan.state == .cancelled
         if pan.state == .began {
-            let move = pan.translation(in: self), start = CGPoint(x: point.x - move.x, y: point.y - move.y)
-            ringAngle = loupe.isInUse ? loupe.ringAngle(at: start) : nil
-            loupeGrip = CGPoint(x: loupe.center.x - start.x, y: loupe.center.y - start.y)
+            ringAngle = loupe.isInUse ? loupe.ringAngle(at: loupeTouch) : nil
+            loupeGrip = CGPoint(x: loupe.center.x - loupeTouch.x, y: loupe.center.y - loupeTouch.y)
         }
         if let ringAngle {
             turnRing(from: ringAngle, to: loupe.angle(at: point), hasEnded: hasEnded)
@@ -297,21 +301,13 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
     private func turnRing(from last: CGFloat, to angle: CGFloat, hasEnded: Bool) {
         loupeStrength = LoupeView.strength(loupeStrength, turnedBy: remainder(angle - last, 2 * .pi))
         ringAngle = hasEnded ? nil : angle
-        if hasEnded {
-            loupeStrength = (loupeStrength * 10).rounded() / 10     // as the key shows it
-            actions.setLoupeStrength(loupeStrength)
-        }
-    }
-
-    private func placeLoupeKey(for center: CGPoint) {
-        loupe.placeKey(onLeft: center.x + LoupeView.diameter / 2 > bounds.maxX)
+        if hasEnded { actions.setLoupeStrength(loupeStrength) }
     }
 
     private func moveLoupe(to point: CGPoint, hasEnded: Bool) {
         loupe.center = point
-        placeLoupeKey(for: point)
+        loupe.isInUse = true        // an animation here would cancel the drag
         updateLoupe()
-        if !loupe.isInUse { UIView.animate(withDuration: 0.2) { self.loupe.isInUse = true } }
         if hasEnded, !loupeArea.contains(point) { glideLoupe(out: false) }
     }
 
