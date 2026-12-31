@@ -177,8 +177,8 @@ struct ShootView: View {
             .disabled(camera.isTaking)
             .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topTrailing)
             .sensoryFeedback(.selection, trigger: focusScreen)
-            .accessibilityLabel("对焦方式：\(focusScreen.name)")
-            .accessibilityHint("换下一种")
+            .accessibilityLabel(tr("对焦方式：\(focusScreen.name)"))
+            .accessibilityHint(tr("换下一种"))
     }
 
     private func bottom(_ roll: Roll) -> some View {

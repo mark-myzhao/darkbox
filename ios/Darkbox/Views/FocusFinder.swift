@@ -4,9 +4,9 @@ import SwiftUI
 extension FocusScreen {
     var name: String {
         switch self {
-        case .auto: "自动"
-        case .split: "裂像"
-        case .prism: "微棱镜"
+        case .auto: tr("自动")
+        case .split: tr("裂像")
+        case .prism: tr("微棱镜")
         }
     }
 }
@@ -132,7 +132,7 @@ struct FocusRing: View {
                 .updating($isDragging) { _, dragging, _ in dragging = true })
             .onChange(of: isDragging) { if !isDragging { turned = 0 } }       // also when the system cancels the drag
             .accessibilityElement()
-            .accessibilityLabel("对焦环")
+            .accessibilityLabel(tr("对焦环"))
             .accessibilityValue((camera.ring ?? 0).formatted(.percent.precision(.fractionLength(0))))
             .accessibilityAdjustableAction { turn(by: $0 == .increment ? 0.05 : -0.05) }
     }
