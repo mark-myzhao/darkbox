@@ -33,7 +33,7 @@ after(async () => { await browser?.close(); server.closeAllConnections(); server
 // ── Helpers ────────────────────────────────────────────────────────────────────
 
 async function newContext(t, options = {}) {
-  const context = await browser.newContext({ ...iPhone, permissions: ['camera'], reducedMotion: 'reduce', serviceWorkers: 'block', ...options });
+  const context = await browser.newContext({ ...iPhone, locale: 'zh-CN', permissions: ['camera'], reducedMotion: 'reduce', serviceWorkers: 'block', ...options });
   t.after(() => context.close());
   await context.route(/fonts\.(googleapis|gstatic)\.com/, route => route.abort());
   return context;
@@ -725,6 +725,53 @@ test('share sheet asks for a second tap when the first no longer counts', async 
 
 // ── When things go wrong ───────────────────────────────────────────────────────
 
+test('a half-shot roll can be left, and taken up again after a relaunch', async t => {
+  const page = await openApp(await newContext(t));
+  await startRoll(page, 2);
+  for (const leave of [() => page.locator('#shback').tap(), () => relaunch(page)]) {
+    await leave();
+    assert.equal(await page.locator('#shootl').textContent(), '继续拍 2/36');
+    assert.equal(await page.evaluate(() => document.body.dataset.state), 'empty');
+  }
+  await page.locator('#shootb').tap();
+  await page.waitForFunction(() => document.body.dataset.state === 'shoot' && document.getElementById('vf').videoWidth > 0);
+  await click(page, '#shut');
+  await page.waitForFunction(() => __app.rolls[0].shots.length === 3);
+  await develop(page);
+  assert.equal((await summary(page)).frames, 3);
+  assert.deepEqual(page.errors, []);
+});
+
+test('in English no Chinese text is left', async t => {
+  const page = await openApp(await newContext(t, { locale: 'en-US' }));
+  const checkTexts = async place => assert.deepEqual(await page.evaluate(() => {
+    const isChinese = text => /[\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]/.test(text) && !['暗盒', '中文'].includes(text.trim());
+    const found = [], walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      if (node.nodeType === Node.TEXT_NODE) { if (!node.parentElement.closest('script, style') && isChinese(node.data)) found.push(node.data); }
+      else for (const name of ['aria-label', 'title', 'placeholder', 'alt']) if (isChinese(node.getAttribute(name) || '')) found.push(`${name}: ${node.getAttribute(name)}`);
+    }
+    return found;
+  }), [], place);
+
+  await checkTexts('empty');
+  await startRoll(page, 1);
+  await checkTexts('camera');
+  await page.locator('#shback').tap();
+  await checkTexts('left camera');
+  await addPhotos(page, 1);
+  await checkTexts('photo');
+  await addPhotos(page, 1, { negative: true });
+  await checkTexts('negative');
+  await page.evaluate(() => __app.tableOpen());
+  await page.waitForFunction(() => __app.tbI.every(item => item.cv));
+  await page.locator('#tbloupe').tap();
+  await checkTexts('viewing table');
+  await page.evaluate(() => { __app.tableClose(); Darkbox.showNotice('3 张没有冲出来，留在待冲扫的卷里', 'reload', 'dismiss'); });
+  await checkTexts('notice');
+  assert.deepEqual(page.errors, []);
+});
+
 test('a failed restore never overwrites the library', async t => {
   const context = await newContext(t), page = await openApp(context);
   await addPhotos(page, 2);
@@ -1081,7 +1128,7 @@ test('an update replaces an untouched page at once, and is offered on a used one
   await publish(1);
   await page.waitForFunction(() => self.publishedVersion === 1);
   await ready(page);
-  await page.locator('#theme').tap();
+  await page.locator('h1').tap();
   await publish(2);
   await page.getByRole('button', { name: '重新载入' }).tap();
   await page.waitForFunction(() => self.publishedVersion === 2);

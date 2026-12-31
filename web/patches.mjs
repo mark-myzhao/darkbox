@@ -1,7 +1,7 @@
 // Every change made to upstream/index.html. Each `find` must occur exactly once, so an
 // upstream update that moves something fails the build and names the patch to look at.
 import { readFileSync } from 'node:fs';
-const bridge = readFileSync(new URL('app/bridge.js', import.meta.url), 'utf8');
+const read = name => readFileSync(new URL(`app/${name}`, import.meta.url), 'utf8');
 
 export const patches = [
   {
@@ -47,7 +47,7 @@ export const patches = [
   {
     name: 'bridge',
     find: 'self.__E=E;self.__app=',
-    replace: `${bridge}self.__E=E;self.__app=`
+    replace: `${read('bridge.js')}${read('english.js')}self.__E=E;self.__app=`
   },
   // Its refresh would otherwise interrupt opening the library.
   {

@@ -13,7 +13,8 @@ const bridge = {
   addFrame: push,
   addRoll(roll) { rolls.push(roll); rid = Math.max(rid, roll.id); },
   // With no frame selected, so that a refresh while the first one loads can't switch rolls.
-  showMode(value) { cur = -1; mode = value; if (roll()) openRoll(roll()); else openLast(); },
+  // No open roll but an unfinished one means the camera was left: show the door to it again.
+  showMode(value) { cur = -1; mode = value; if (roll() || unfinished()) openRoll(roll()); else openLast(); },
   isInOpenRoll: inRoll,
 
   solve,
