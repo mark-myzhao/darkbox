@@ -100,7 +100,7 @@ async function onEveryScreen(page, check) {
   await click(page, '#rollbtn');
   await page.evaluate(() => __app.tableOpen());
   await page.waitForFunction(() => __app.tbI.every(item => item.cv));
-  await page.locator('#tbloupe').tap();
+  await page.locator('#tblp').press('Enter');
   await check(page, 'viewing table');
   await page.evaluate(() => { __app.tableClose(); Darkbox.showNotice('3 张没有冲出来，留在待冲扫的卷里', 'reload', 'dismiss'); });
   await check(page, 'notice');
@@ -397,6 +397,33 @@ for (const reducedMotion of ['no-preference', 'reduce']) test(`a tapped film box
       return Math.abs(middle(box) - middle(document.getElementById('nrc'))) < 2 && box.getBoundingClientRect().width > 1.5 * other.getBoundingClientRect().width;
     });
   }
+});
+
+test('the loupe comes out by a tap, follows the finger, and goes back at the edge', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 2);
+  await page.locator('#tbb').tap();
+  await page.locator('#tblp').focus();
+  const touch = await page.context().newCDPSession(page);
+  const loupe = () => page.evaluate(() => {
+    const { x, y, width } = document.getElementById('tblp').getBoundingClientRect();
+    return { x: x + width / 2, y: y + width / 2, isOut: document.getElementById('tblp').getAttribute('aria-expanded') === 'true' };
+  });
+  const dragTo = async (x, y) => {
+    const from = await loupe();
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+    for (const step of [.5, 1]) await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from.x + (x - from.x) * step, y: from.y + (y - from.y) * step }] });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  const { width } = page.viewportSize(), rest = await loupe();
+  await page.touchscreen.tap(width - 20, rest.y);
+  assert.equal((await loupe()).isOut, true);
+  await dragTo(150, 200);
+  const { x, y, isOut } = await loupe();
+  assert.deepEqual([Math.round(x), Math.round(y), isOut], [150, 200, true]);
+  await dragTo(width - 5, 200);
+  assert.deepEqual(await loupe(), rest);
+  assert.deepEqual(page.errors, []);
 });
 
 test('a touch that stops the gliding viewing table opens nothing', async t => {
