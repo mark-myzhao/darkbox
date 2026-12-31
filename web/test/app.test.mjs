@@ -215,6 +215,29 @@ test('a photo and its controls fit on an upright phone without scrolling the pag
   }
 });
 
+test('the developing line shows the stages of the photo, and touch moves through them', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 1);
+  await relaunch(page);
+  await page.waitForFunction(() => [...document.querySelectorAll('#slot canvas')].every(canvas => canvas.width > 2));
+  const colours = await page.evaluate(() => [...document.querySelectorAll('#slot canvas')].map(canvas =>
+    canvas.getContext('2d').getImageData(canvas.width / 2, canvas.height / 2, 1, 1).data.join()));
+  assert.equal(new Set(colours).size, 6, colours.join(' '));
+
+  const stage = () => page.locator('#steps [aria-current]').textContent();
+  const { x, y, width, height } = await page.locator('#slot').boundingBox();
+  const pointAt = share => ({ x: x + width * share, y: y + height / 2 });
+  await page.touchscreen.tap(pointAt(.25).x, pointAt(.25).y);
+  assert.equal(await stage(), '显影');
+  const touch = await page.context().newCDPSession(page);
+  const send = (type, ...touchPoints) => touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+  await send('touchStart', pointAt(.25));
+  for (const share of [.4, .6, .8, .98]) await send('touchMove', pointAt(share));
+  await send('touchEnd');
+  assert.equal(await stage(), '成片');
+  assert.deepEqual(page.errors, []);
+});
+
 test('a simulated photo has more grain where it is darker, and only a lamp gets a red halo', async t => {
   const page = await openApp(await newContext(t));
   const { grain, brightGrain, lamp, shirt, flower, away } = await page.evaluate(async () => {

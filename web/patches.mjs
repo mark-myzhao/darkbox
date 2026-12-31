@@ -67,6 +67,11 @@ export const patches = [
     replace: 'function draw(){const x=f();if(!x||!Darkbox.isReady(x)||'
   },
   {
+    name: 'draw the stages of prepared frames only',
+    find: 'function stages(){const x=f();if(!x||',
+    replace: 'function stages(){const x=f();if(!x||!Darkbox.isReady(x)||'
+  },
+  {
     name: 'paint thumbnails when prepared',
     find: 'function thumb(i){const x=F[i];if(!x||',
     replace: 'function thumb(i){const x=F[i];if(!x||!Darkbox.canPaintThumbnail(x)||'
