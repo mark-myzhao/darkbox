@@ -3,6 +3,7 @@ import SwiftUI
 /// The app's own settings, and what it is made of.
 struct SettingsView: View {
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @AppStorage(Appearance.key) private var appearance = Appearance.system
     @AppStorage(LampStart.key) private var lampFlickers = false
     private static let titleWidth = (chinese: 58.0, english: 86.0)
@@ -20,7 +21,13 @@ struct SettingsView: View {
                     Segments(options: [(.system, tr("跟随系统")), (.light, tr("浅色")), (.dark, tr("深色"))], selection: $appearance)
                 }
                 LabeledRow(title: tr("开灯闪烁"), titleWidth: Self.titleWidth) {
-                    Segments(options: [(false, tr("关")), (true, tr("开"))], selection: $lampFlickers)
+                    VStack(alignment: .leading, spacing: 6) {
+                        Segments(options: [(false, tr("关")), (true, tr("开"))],
+                                 selection: reducesMotion ? .constant(false) : $lampFlickers, unavailable: reducesMotion ? [true] : [])
+                        if reducesMotion {
+                            Text(tr("系统已减弱动态效果")).scaledFont(13) { .system(size: $0) }.foregroundStyle(Color.mute)
+                        }
+                    }
                 }
                 LabeledRow(title: tr("图标"), titleWidth: Self.titleWidth) { IconChoice() }
                 About().padding(.top, 14)

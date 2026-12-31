@@ -1673,6 +1673,17 @@
         }
       }
     },
+    "系统已减弱动态效果" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reduce Motion is on"
+          }
+        }
+      }
+    },
     "红通道过曝 %@" : {
       "extractionState" : "manual",
       "localizations" : {
