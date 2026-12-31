@@ -29,6 +29,13 @@ enum DebugScene {
             shoot(3, format: .f135)
             await room.develop()
             room.playback.scrub(to: 1)
+        case "viewing", "viewed":
+            await importPictures(["photo"], into: .digital)
+            shoot(3, format: .f135)
+            await room.develop()
+            shoot(3, format: .f120)
+            room.startViewing()
+            if scene == "viewed", let latest = room.viewingDays.first?.frames.first { room.view(latest) }
         case "large":
             await importPictures(["photo"], into: .digital)
             room.enlarge()

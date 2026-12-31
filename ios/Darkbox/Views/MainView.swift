@@ -26,7 +26,9 @@ struct MainView: View {
     var body: some View {
         VStack(spacing: 0) {
             Band(sheet: $sheet)
-            if room.isShooting {
+            if room.isViewing {
+                ViewingTable()
+            } else if room.isShooting {
                 ShootView(sheet: $sheet)        // needs the room of the strip; its film label opens the rolls
             } else {
                 StripView(sheet: $sheet, importMore: { startImport(intoNewRoll: false) })
@@ -42,6 +44,8 @@ struct MainView: View {
         .environment(\.sleeve, sleeve)
         .environment(\.isShortScreen, isShortScreen)
         .animation(.linear(duration: 0.18), value: sleeve)
+        .animation(.easeInOut(duration: 0.2), value: room.isViewing)
+        .fullScreenCover(isPresented: Bindable(room).isEnlarged) { LargeView() }
         .photosPicker(isPresented: $isPicking, selection: $picks, maxSelectionCount: 36, selectionBehavior: .ordered,
                       matching: .images, preferredItemEncoding: .current)
         .onChange(of: picks) { if !picks.isEmpty { load(picks); picks = [] } }

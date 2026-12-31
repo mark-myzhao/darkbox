@@ -28,16 +28,16 @@ final class TextureCache {
     func load(_ frame: Frame) async throws -> MTLTexture {
         let previous = loading
         previous?.cancel()
-        let url = disk.frame(frame.file), isNegative = frame.simulation == nil, renderer = renderer
+        let disk = disk, renderer = renderer
         let task = Task.detached(priority: .userInitiated) { () -> MTLTexture in
             _ = await previous?.result
             try Task.checkCancellation()
-            return try autoreleasepool { try renderer.texture(from: ImageLoading.image(at: url, rawValues: isNegative)) }
+            return try autoreleasepool { try renderer.texture(from: Lab.image(of: frame, disk: disk)) }
         }
         loading = task
         let texture = try await task.value
         forget(frame.id)
-        recent.insert((frame.id, isNegative, texture), at: 0)
+        recent.insert((frame.id, frame.simulation == nil, texture), at: 0)
         recent = Array(recent.prefix(capacity))
         return texture
     }

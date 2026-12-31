@@ -8,7 +8,7 @@ struct Band: View {
     @Binding var sheet: Sheet?
 
     var body: some View {
-        HStack(spacing: 14) {
+        HStack(spacing: 10) {
             Text("暗盒").font(.display(30)).foregroundStyle(Color.filmBlack)
             WorkspaceSwitch()
             Spacer(minLength: 0)
@@ -18,12 +18,13 @@ struct Band: View {
             }
             .foregroundStyle(Color.filmBlack)
             .accessibilityHidden(true)
-            Button { sheet = .about } label: {
-                Image(systemName: "info.circle").font(.system(size: 20, weight: .medium)).foregroundStyle(Color.filmBlack)
-                    .frame(width: 40, height: 44).contentShape(Rectangle())
+            HStack(spacing: 0) {
+                key(room.isViewing ? "xmark" : "square.grid.2x2", label: room.isViewing ? "离开观片台" : "观片台") {
+                    room.isViewing ? room.stopViewing() : room.startViewing()
+                }
+                .disabled(room.isBusy)
+                key("info.circle", label: "关于") { sheet = .about }
             }
-            .buttonStyle(.plain)
-            .accessibilityLabel("关于")
         }
         .padding(.leading, 16).padding(.trailing, 6)
         .frame(height: 54)
@@ -37,8 +38,21 @@ struct Band: View {
         .zIndex(1)
     }
 
-    private var mark: String { room.isShooting ? room.roll?.name ?? "" : room.frame.map(room.label(of:)) ?? "" }
+    private func key(_ icon: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.system(size: 20, weight: .medium)).foregroundStyle(Color.filmBlack)
+                .frame(width: 38, height: 44).contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    private var mark: String {
+        if room.isViewing { return "观片台" }
+        return room.isShooting ? room.roll?.name ?? "" : room.frame.map(room.label(of:)) ?? ""
+    }
     private var count: String {
+        if room.isViewing { return "\(room.viewingDays.reduce(0) { $0 + $1.frames.count }) EXP" }
         if room.isShooting, let r = room.roll { return "\(r.format.rawValue)-\(r.format.capacity)" }
         return room.frame == nil ? "" : "\(room.strip.count) EXP"
     }

@@ -111,6 +111,7 @@ struct Roll: Codable, Identifiable, Equatable {
     var workspace: Workspace { kind == .negative ? .negative : .digital }
     /// What the finder shows, in millimetres on 135 film.
     var lens: Int { focalLength ?? Lens.standard }
+    func exposure(of shot: String) -> Frame.Exposure { .init(format: format, scale: shotScales?[shot] ?? 1) }
     var isFull: Bool { shots.count >= format.capacity }
     /// Loaded, but nothing was ever shot on it.
     var isUnused: Bool { kind == .shot && !isDeveloped && shots.isEmpty }
@@ -120,20 +121,19 @@ struct Roll: Codable, Identifiable, Equatable {
 struct ShotName {
     var roll: UUID
     var format: FilmFormat
+    var id = UUID()
 
-    init(roll: UUID, format: FilmFormat) {
-        self.roll = roll
-        self.format = format
-    }
+    var file: String { "\(roll.uuidString)_\(format.rawValue)_\(id.uuidString).jpg" }
+}
 
+extension ShotName {
     /// Nil for files from versions that did not name them like this.
     init?(file: String) {
         let parts = file.split(separator: "_").map(String.init)
-        guard parts.count == 3, let roll = UUID(uuidString: parts[0]), let format = FilmFormat(rawValue: parts[1]) else { return nil }
-        self.init(roll: roll, format: format)
+        guard parts.count == 3, let roll = UUID(uuidString: parts[0]), let format = FilmFormat(rawValue: parts[1]),
+              let id = UUID(uuidString: String(parts[2].prefix(36))) else { return nil }
+        self.init(roll: roll, format: format, id: id)
     }
-
-    func newFile() -> String { "\(roll.uuidString)_\(format.rawValue)_\(UUID().uuidString).jpg" }
 }
 
 /// Shooting and film simulation come first; converting negatives is the second side.
@@ -141,10 +141,21 @@ enum Workspace: String, Codable, CaseIterable { case digital, negative }
 
 struct Frame: Codable, Identifiable, Equatable {
     static let importedSuffix = ".img"
+
+    /// How much of the camera's picture lies on the film.
+    struct Exposure: Codable, Equatable {
+        var format: FilmFormat
+        var scale: Double
+    }
+
     var id = UUID()
     var roll: UUID
     var name: String
     var file: String
+    /// When it was taken. Nil in older libraries, and filled in when they are opened.
+    var date: Date?
+    /// Set while the picture still waits on its roll to be developed. Such frames are made from the roll and never saved.
+    var exposure: Exposure?
     var rotation = 0
     var flipped = false
     var simulation: Simulation?         // nil for a negative
@@ -156,6 +167,8 @@ struct Frame: Codable, Identifiable, Equatable {
     var solution: NegativeMath.Solution?       // nil until the roll was solved
 
     var crop: [Double] { simulation == nil ? analysis?.crop ?? [0, 0, 1, 1] : [0, 0, 1, 1] }
+    /// Engine time at which this picture is as far as it can get. Undeveloped film shows its negative.
+    var finalTime: Double { exposure == nil ? 1 : Timeline.negative }
     var isReversal: Bool { simulation.map { !FilmCatalog.shared.film($0.film).isNegative } ?? false }
 }
 

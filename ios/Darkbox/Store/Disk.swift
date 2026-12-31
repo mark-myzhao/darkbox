@@ -18,6 +18,7 @@ struct Disk: Sendable {
 
     func frame(_ file: String) -> URL { frames.appending(path: file) }
     func shot(_ file: String) -> URL { shots.appending(path: file) }
+    func date(of file: URL) -> Date? { try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate }
     func stat(_ id: UUID) -> URL { stats.appending(path: "\(id.uuidString).rgba") }
 
     func remove(_ frame: Frame) {

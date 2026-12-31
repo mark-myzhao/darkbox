@@ -46,6 +46,9 @@ extension LinearGradient {
                               Color(UIColor { UIColor(hex: $0.userInterfaceStyle == .dark ? 0x292825 : 0xF1EEE4) }))
     /// The same in both themes: on the printed band and the camera.
     static let ivory = vertical(Color(hex: 0xFDFCF8), Color(hex: 0xF0EDE3))
+    /// Glass with a lamp behind it, turned down a little in the dark theme.
+    static let lamp = vertical(Color(UIColor { UIColor(hex: $0.userInterfaceStyle == .dark ? 0xE3E1DA : 0xFCFCFA) }),
+                               Color(UIColor { UIColor(hex: $0.userInterfaceStyle == .dark ? 0xCFCCC3 : 0xEFEEEA) }))
 }
 
 enum Sleeve {

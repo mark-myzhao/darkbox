@@ -1,7 +1,7 @@
 import SwiftUI
 
-/// The finished picture on the whole screen, as it would be saved.
-/// A sideways swipe shows the next picture of the roll, a downward one goes back to the light table.
+/// The picture on the whole screen, as it would be saved, or the negative if it is not developed yet.
+/// A sideways swipe shows the next picture, a downward one goes back.
 struct LargeView: View {
     @Environment(Darkroom.self) private var room
     @State private var drag = CGSize.zero
@@ -14,30 +14,35 @@ struct LargeView: View {
                     .offset(drag)
                     .opacity(max(0.35, 1 - drag.height / 400))
                     .accessibilityElement()
-                    .accessibilityLabel("成片大图")
+                    .accessibilityLabel(room.frame?.exposure == nil ? "成片大图" : "负片大图，还没冲扫")
                     .accessibilityAddTraits(.isImage)
                     .accessibilityAction(named: "下一张") { room.step(1) }
                     .accessibilityAction(named: "上一张") { room.step(-1) }
             }
         }
         .ignoresSafeArea()
-        .overlay(alignment: .topTrailing) { closeKey }
+        .overlay(alignment: .topTrailing) { key("xmark", label: "返回", action: close) }
+        .overlay(alignment: .topLeading) {
+            if room.isViewing, room.frame?.exposure == nil {
+                key("slider.horizontal.3", label: "调整这一张") { room.workOnViewedFrame() }
+            }
+        }
         .statusBarHidden()
         .accessibilityAction(.escape, close)
         // The swiped picture stays where it was let go until the next one is there.
         .onChange(of: room.image.map { ObjectIdentifier($0) }) { if room.image != nil { drag = .zero } }
-        .onChange(of: room.problem) { if room.problem != nil, room.image == nil { close() } }      // it cannot be opened
+        .onChange(of: room.problem, initial: true) { if room.problem != nil, room.image == nil { close() } }      // it cannot be opened
     }
 
-    private var closeKey: some View {
-        Button(action: close) {
-            Image(systemName: "xmark").font(.system(size: 17, weight: .medium)).foregroundStyle(Color.cream)
+    private func key(_ icon: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: icon).font(.system(size: 17, weight: .medium)).foregroundStyle(Color.cream)
                 .frame(width: 44, height: 44)
                 .background(.black.opacity(0.5), in: Circle())
         }
         .buttonStyle(.plain)
         .padding(10)
-        .accessibilityLabel("返回")
+        .accessibilityLabel(label)
     }
 
     private func close() { room.isEnlarged = false }

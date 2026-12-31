@@ -164,11 +164,62 @@ final class DarkroomTests: XCTestCase {
 
     func testShotsAreCroppedToTheFormat() throws {
         for (format, aspect) in [(FilmFormat.f120, 1.0), (.f135, 1.5)] {
-            let url = disk.frame("crop.jpg")
-            try ImageLoading.cropShot(at: EngineTests.url("photo"), to: format).write(to: url)
-            let image = try ImageLoading.image(at: url, rawValues: false)
+            let photo = try ImageLoading.image(at: EngineTests.url("photo"), rawValues: false)
+            let image = try ImageLoading.crop(photo, to: format)
             XCTAssertEqual(Double(image.width) / Double(image.height), aspect, accuracy: 0.01)
         }
+    }
+
+    // MARK: The viewing table
+
+    func testShotsLieOnTheViewingTableAsNegativesUntilTheyAreDeveloped() async throws {
+        let room = openDarkroom()
+        let roll = try shoot(2, format: .f120, in: room)
+        let negatives = room.viewingDays.flatMap(\.frames)
+        XCTAssertEqual(negatives.map(\.file), roll.shots.reversed())
+        XCTAssertEqual(negatives.map(room.number(of:)), [2, 1])
+        XCTAssertTrue(negatives.allSatisfy { $0.finalTime == Timeline.negative })
+        let picture = try Lab.image(of: negatives[0], disk: disk)
+        XCTAssertEqual(picture.width, picture.height)
+
+        await room.develop()
+        room.playback.stop()
+        let developed = room.viewingDays.flatMap(\.frames)
+        XCTAssertEqual(developed.map(\.date), negatives.map(\.date))
+        XCTAssertTrue(developed.allSatisfy { $0.finalTime == 1 })
+    }
+
+    func testFramesOfOldLibrariesGetTheDateOfTheirFile() async throws {
+        let room = openDarkroom()
+        try await room.importPictures(incoming("photo"), intoNewRoll: true)
+        let frame = try XCTUnwrap(room.frame)
+        room.edit { $0.date = nil }
+        room.save()
+        XCTAssertEqual(openDarkroom().frames.first?.date, disk.date(of: disk.frame(frame.file)))
+    }
+
+    func testLookingAtPicturesLeavesTheOpenRollAlone() async throws {
+        let room = openDarkroom()
+        try await room.importPictures(incoming("photo"), intoNewRoll: true)
+        let imported = try XCTUnwrap(room.frame)
+        let roll = try shoot(1, in: room)
+        room.startViewing()
+        let all = room.viewingDays.flatMap(\.frames)
+        XCTAssertEqual(all.count, 2)
+        room.view(all[0])
+        XCTAssertTrue(room.step(1))         // from one roll to the next
+        XCTAssertFalse(room.step(1))
+        XCTAssertEqual(room.roll?.id, roll.id)
+        room.stopViewing()
+        XCTAssertTrue(room.isShooting)
+        XCTAssertNil(room.frame)
+
+        room.startViewing()
+        room.view(imported)
+        room.workOnViewedFrame()
+        XCTAssertFalse(room.isViewing)
+        XCTAssertEqual(room.roll?.id, imported.roll)
+        XCTAssertEqual(room.frame?.id, imported.id)
     }
 
     // MARK: Importing

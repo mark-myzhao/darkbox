@@ -31,6 +31,8 @@ final class Darkroom {
     var showsWholeScan = false
     /// Whether the finished picture fills the screen.
     var isEnlarged = false
+    /// Whether the pictures are laid out on the viewing table. The open roll stays as it is meanwhile.
+    private(set) var isViewing = false
     private(set) var pick: Pick?
     /// What is being worked on. While it is set, the current roll cannot be changed.
     private(set) var progress: String?
@@ -43,6 +45,7 @@ final class Darkroom {
 
     let playback = Playback()
     let previews: Previews
+    let slides: Slides
     let disk: Disk
     let renderer: Renderer?
     @ObservationIgnored private let textures: TextureCache?
@@ -58,6 +61,7 @@ final class Darkroom {
         self.renderer = renderer
         textures = renderer.map { TextureCache(disk: disk, renderer: $0) }
         previews = Previews(disk: disk, renderer: renderer)
+        slides = Slides(disk: disk, renderer: renderer)
     }
 
     // MARK: Looking things up
@@ -74,11 +78,27 @@ final class Darkroom {
     var isDeveloping: Bool { developingRoll != nil }
 
     private func roll(_ id: UUID) -> Roll? { rolls.first { $0.id == id } }
-    private func frame(_ id: UUID) -> Frame? { frames.first { $0.id == id } }
+    private func frame(_ id: UUID) -> Frame? {
+        if let developed = frames.first(where: { $0.id == id }) { return developed }
+        for roll in rolls {
+            if let file = roll.shots.first(where: { ShotName(file: $0)?.id == id }) { return exposedFrame(file, on: roll) }
+        }
+        return nil
+    }
     func frames(in roll: Roll) -> [Frame] { frames.filter { $0.roll == roll.id } }
 
+    func exposedFrames(on roll: Roll) -> [Frame] { roll.shots.compactMap { exposedFrame($0, on: roll) } }
+
+    /// An undeveloped picture. Nil for one from the first versions, whose names hold no id.
+    func exposedFrame(_ shot: String, on roll: Roll) -> Frame? {
+        guard let id = ShotName(file: shot)?.id, let film = roll.film, let paper = roll.paper else { return nil }
+        return Frame(id: id, roll: roll.id, name: roll.name, file: shot, date: disk.date(of: disk.shot(shot)),
+                     exposure: roll.exposure(of: shot), simulation: Simulation(film: film, paper: paper))
+    }
+
     func number(of frame: Frame) -> Int {
-        (frames.filter { $0.roll == frame.roll }.firstIndex { $0.id == frame.id } ?? 0) + 1
+        if frame.exposure != nil { return (roll(frame.roll)?.shots.firstIndex(of: frame.file) ?? 0) + 1 }
+        return (frames.filter { $0.roll == frame.roll }.firstIndex { $0.id == frame.id } ?? 0) + 1
     }
 
     /// The film name printed on the edge.
@@ -122,6 +142,7 @@ final class Darkroom {
         rolls = library.rolls
         frames = library.frames
         settings = library.settings
+        for i in frames.indices where frames[i].date == nil { frames[i].date = disk.date(of: disk.frame(frames[i].file)) }
         if library.version == nil, settings.border.filmWidth == 0.8 {       // the old default
             settings.border.filmWidth = BorderSettings().filmWidth
         }
@@ -173,7 +194,8 @@ final class Darkroom {
         let new = Roll(kind: .imported, name: Self.recovered)
         rolls.append(new)
         for (i, file) in lost.enumerated() {
-            frames.append(Frame(roll: new.id, name: "Darkbox_\(i + 1)", file: file, simulation: Simulation(film: settings.lastFilm)))
+            frames.append(Frame(roll: new.id, name: "Darkbox_\(i + 1)", file: file, date: disk.date(of: disk.frame(file)),
+                                simulation: Simulation(film: settings.lastFilm)))
         }
         if roll == nil { open(new) }
         return true
@@ -248,6 +270,7 @@ final class Darkroom {
         rolls.removeAll { $0.id == roll.id }
         if openRolls[roll.workspace] == roll.id { openRolls[roll.workspace] = nil }
         open(self.roll ?? rollsHere.last)
+        for frame in exposedFrames(on: roll) { previews.forget(frame.id) }
         guard save() else { return }        // keep the files as long as the saved library names them
         for frame in gone { discard(frame) }
         for shot in roll.shots { try? FileManager.default.removeItem(at: disk.shot(shot)) }
@@ -279,7 +302,7 @@ final class Darkroom {
             problem = "正在冲扫，这一张没有加进去"
             return
         }
-        let file = ShotName(roll: rollID, format: rolls[i].format).newFile()
+        let file = ShotName(roll: rollID, format: rolls[i].format).file
         do {
             try data.write(to: disk.shot(file), options: .atomic)
         } catch {
@@ -328,6 +351,7 @@ final class Darkroom {
             for frame in result.frames { discard(frame) }
             return
         }
+        for frame in exposedFrames(on: exposed) { previews.forget(frame.id) }
         for shot in exposed.shots {
             if result.damagedShots.contains(shot) {
                 disk.setAside(shot: shot)
@@ -348,10 +372,10 @@ final class Darkroom {
             progress = "冲扫 \(i + 1)/\(roll.shots.count)"
             let id = UUID()
             let frame = Frame(id: id, roll: roll.id, name: prefix + String(format: "_%02d", i + 1),
-                              file: id.uuidString + ".jpg", simulation: simulation)
+                              file: id.uuidString + ".jpg", date: disk.date(of: disk.shot(shot)), simulation: simulation)
             do {
                 try await Task.detached(priority: .userInitiated) {
-                    try Lab.develop(shot: shot, format: roll.format, scale: roll.shotScales?[shot] ?? 1, to: frame.file, disk: disk)
+                    try Lab.develop(shot: shot, exposure: roll.exposure(of: shot), to: frame.file, disk: disk)
                 }.value
                 made.append(frame)
             } catch DarkboxError.unreadableImage {
@@ -383,10 +407,12 @@ final class Darkroom {
             progress = "正在载入 \(i + 1)/\(pictures.count)"
             let id = UUID(), file = id.uuidString + Frame.importedSuffix, disk = disk
             let analysis: NegativeMath.Analysis?        // nil for a digital photo
+            let date: Date?
             do {
                 guard let data = await picture.load() else { throw DarkboxError.unreadableImage }
-                analysis = try await Task.detached(priority: .userInitiated) {
-                    try Lab.takeIn(data, id: id, file: file, detectNegative: detectNegative, disk: disk)
+                (analysis, date) = try await Task.detached(priority: .userInitiated) {
+                    (try Lab.takeIn(data, id: id, file: file, detectNegative: detectNegative, disk: disk),
+                     ImageLoading.dateTaken(at: disk.frame(file)))
                 }.value
             } catch DarkboxError.unreadableImage {
                 failures += 1
@@ -398,7 +424,7 @@ final class Darkroom {
             let kind: Roll.Kind = analysis == nil ? .imported : .negative
             let roll = targets[kind] ?? (intoNewRoll ? addRoll(kind) : rollForPictures(kind)).id
             targets[kind] = roll
-            var frame = Frame(id: id, roll: roll, name: picture.name, file: file)
+            var frame = Frame(id: id, roll: roll, name: picture.name, file: file, date: date ?? .now)
             frame.analysis = analysis
             if analysis == nil { frame.simulation = Simulation(film: settings.lastFilm) }
             frames.append(frame)
@@ -434,6 +460,49 @@ final class Darkroom {
         }
         refreshTiles()
         save()
+    }
+
+    // MARK: The viewing table
+
+    /// The pictures that were taken on one day.
+    struct Day: Identifiable {
+        var id: Date
+        var frames: [Frame]
+    }
+
+    /// Everything on this side, the latest first. Rolls that are still in the camera lie there as negatives.
+    var viewingDays: [Day] {
+        let all = rollsHere.flatMap { $0.isDeveloped ? frames(in: $0) : exposedFrames(on: $0) }
+        func date(_ frame: Frame) -> Date { frame.date ?? .distantPast }
+        return Dictionary(grouping: all.reversed()) { Calendar.current.startOfDay(for: date($0)) }
+            .map { Day(id: $0, frames: $1.sorted { date($0) > date($1) }) }
+            .sorted { $0.id > $1.id }
+    }
+
+    func startViewing() {
+        guard !isBusy else { return }
+        playback.stop()
+        isViewing = true
+    }
+
+    /// Goes back to the open roll.
+    func stopViewing() {
+        isViewing = false
+        open(roll)
+    }
+
+    /// Shows a picture from the viewing table on the whole screen, without opening its roll.
+    func view(_ frame: Frame) {
+        select(frame)
+        isEnlarged = true
+    }
+
+    /// Leaves the viewing table for the roll of the picture that is shown.
+    func workOnViewedFrame() {
+        guard let frame, let roll = roll(frame.roll) else { return }
+        isEnlarged = false
+        isViewing = false
+        open(roll)
     }
 
     // MARK: The frame on the table
@@ -473,7 +542,7 @@ final class Darkroom {
     /// Returns false at the end of the roll.
     @discardableResult
     func step(_ offset: Int) -> Bool {
-        let here = strip
+        let here = isViewing ? viewingDays.flatMap(\.frames) : strip
         guard let i = here.firstIndex(where: { $0.id == frameID }), here.indices.contains(i + offset) else { return false }
         select(here[i + offset])
         return true
@@ -549,7 +618,7 @@ final class Darkroom {
         progress = "正在重新载入"
         let oldRoll = moved.roll, disk = disk
         let source = moved
-        moved = Frame(id: source.id, roll: source.roll, name: source.name, file: source.file)
+        moved = Frame(id: source.id, roll: source.roll, name: source.name, file: source.file, date: source.date)
         if source.simulation == nil {
             moved.simulation = Simulation(film: settings.lastFilm)
         } else {
@@ -608,9 +677,9 @@ final class Darkroom {
     func texture(for frame: Frame) async throws -> MTLTexture {
         guard let renderer else { throw DarkboxError.noGPU }
         if let cached = textures?.cached(frame) { return cached }
-        let url = disk.frame(frame.file), isNegative = frame.simulation == nil
+        let disk = disk
         return try await Task.detached(priority: .userInitiated) {
-            try autoreleasepool { try renderer.texture(from: ImageLoading.image(at: url, rawValues: isNegative)) }
+            try autoreleasepool { try renderer.texture(from: Lab.image(of: frame, disk: disk)) }
         }.value
     }
 
@@ -652,10 +721,10 @@ final class Darkroom {
         return finishedJob(for: frame, image: image)
     }
 
-    /// The finished picture, or a moment of its development while that plays.
+    /// The picture on the whole screen: finished, or a moment of its development while that plays.
     func enlargedJob() -> RenderJob? {
         guard var job = finishedJob() else { return nil }
-        job.time = playback.time
+        if job.frame.exposure == nil { job.time = playback.time }
         return job
     }
 
@@ -663,11 +732,11 @@ final class Darkroom {
         guard let renderer else { return nil }
         let film = borders.border(for: frame, image: image, settings: settings.border, filmName: label(of: frame),
                                   number: number(of: frame), renderer: renderer)
-        return RenderJob(frame: frame, image: image, border: film, dissolve: settings.video.dissolve)
+        return RenderJob(frame: frame, image: image, border: film, time: frame.finalTime, dissolve: settings.video.dissolve)
     }
 
     private func refreshTiles() {
-        guard let frame, let image, !isLocked else { return }
+        guard let frame, let image, !isLocked, !isViewing else { return }
         previews.refreshTiles(for: RenderJob(frame: frame, image: image))
     }
 }

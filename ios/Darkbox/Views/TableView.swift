@@ -87,7 +87,6 @@ struct TableView: View {
             }
             .frame(width: g.size.width, height: g.size.height)
         }
-        .fullScreenCover(isPresented: Bindable(room).isEnlarged) { LargeView() }
         .simultaneousGesture(DragGesture(minimumDistance: 40).onEnded { v in
             guard room.pick == nil, abs(v.translation.width) > abs(v.translation.height) * 1.6 else { return }
             room.step(v.translation.width < 0 ? 1 : -1)

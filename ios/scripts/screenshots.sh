@@ -4,8 +4,8 @@
 set -euo pipefail
 device="$1"; app="$2"; out="$3"; id=io.github.mark-myzhao.darkbox
 fixtures="$(cd "$(dirname "$0")/../DarkboxTests/Fixtures" && pwd)"
-scenes="${SCENES-start load shoot ready developed large film rolls negative developing border export about}"
-dark="${DARK-start film shoot load}"
+scenes="${SCENES-start load shoot ready developed viewing viewed large film rolls negative developing border export about}"
+dark="${DARK-start film shoot load viewing}"
 mkdir -p "$out"
 
 shoot() { # file name, scene, appearance

@@ -51,6 +51,8 @@ struct PixelBuffer {
 enum ImageLoading {
     static let sRGB = CGColorSpace(name: CGColorSpace.sRGB)!
     static let longEdge = 4096
+    /// For shots, of which the lens may keep only a small part.
+    static let shotLongEdge = 8192
 
     /// Decodes with the camera's orientation applied. `rawValues` keeps the stored channel values instead of
     /// converting them to sRGB, which would clip the orange of a negative.
@@ -80,17 +82,28 @@ enum ImageLoading {
         return (NegativeMath.analyse(scan: scan.bytes, width: scan.width, height: scan.height, crop: crop, frame: frame.bytes), frame)
     }
 
+    /// When the camera says the picture was taken.
+    static func dateTaken(at url: URL) -> Date? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let exif = properties[kCGImagePropertyExifDictionary] as? [CFString: Any],
+              let text = exif[kCGImagePropertyExifDateTimeOriginal] as? String else { return nil }
+        let format = DateFormatter()
+        format.locale = Locale(identifier: "en_US_POSIX")
+        format.dateFormat = "yyyy:MM:dd HH:mm:ss"
+        return format.date(from: text)
+    }
+
     /// Crops a shot to the format: 3:2 (or 2:3 when held upright) on 135, square on 120.
     /// `scale` is the size relative to the largest crop of that shape.
-    static func cropShot(at url: URL, to format: FilmFormat, scale: Double = 1) throws -> Data {
-        let image = try image(at: url, longEdge: 8192, rawValues: false)
+    static func crop(_ image: CGImage, to format: FilmFormat, scale: Double = 1) throws -> CGImage {
         let w = Double(image.width), h = Double(image.height)
         let a = format == .f120 ? 1 : w >= h ? 1.5 : 1 / 1.5
         let cw = (min(w, h * a) * scale).rounded(), ch = (min(h, w / a) * scale).rounded()
         guard let part = image.cropping(to: CGRect(x: ((w - cw) / 2).rounded(), y: ((h - ch) / 2).rounded(), width: cw, height: ch)) else {
             throw DarkboxError.unreadableImage
         }
-        return try jpeg(part, quality: 0.95)
+        return part
     }
 
     static func jpeg(_ image: CGImage, quality: Double) throws -> Data {

@@ -2,7 +2,7 @@ import AVFoundation
 import PhotosUI
 import SwiftUI
 
-/// The back of a camera. What is taken stays hidden until the whole roll is developed.
+/// The back of a camera. What is taken is only seen as a negative until the whole roll is developed.
 struct ShootView: View {
     @Environment(Darkroom.self) private var room
     @Environment(\.sleeve) private var sleeve
@@ -10,7 +10,6 @@ struct ShootView: View {
     @Binding var sheet: Sheet?
     @State private var camera = Camera()
     @State private var blink = false
-    @State private var wheel = 0.0
     @State private var confirming = false
     @State private var picks: [PhotosPickerItem] = []
 
@@ -137,7 +136,8 @@ struct ShootView: View {
 
     private func bottom(_ roll: Roll) -> some View {
         HStack {
-            WindWheel(turn: wheel).frame(width: 74, height: 30)
+            LastShot(frame: roll.shots.last.flatMap { room.exposedFrame($0, on: roll) }) { room.startViewing() }
+                .disabled(room.isBusy || camera.isTaking)
             Spacer()
             Button(action: shoot) {
                 ZStack {
@@ -183,7 +183,6 @@ struct ShootView: View {
                 return
             }
             withAnimation { room.addShot(data, to: roll.id, scale: scale) }
-            withAnimation(.easeInOut(duration: 0.35)) { wheel += 1 }
         }
         Task { try? await Task.sleep(for: .milliseconds(110)); withAnimation(.easeOut(duration: 0.12)) { blink = false } }
     }
@@ -215,20 +214,34 @@ struct ShutterStyle: ButtonStyle {
     }
 }
 
-struct WindWheel: View, Animatable {
-    var turn: Double
-    var animatableData: Double { get { turn } set { turn = newValue } }
+/// A small lit window with the latest negative. It leads to the viewing table.
+private struct LastShot: View {
+    @Environment(Darkroom.self) private var room
+    var frame: Frame?
+    var action: () -> Void
+
     var body: some View {
-        Canvas { c, s in
-            c.fill(Path(CGRect(origin: .zero, size: s)), with: .color(Color(hex: 0x242422)))
-            let shift = turn.truncatingRemainder(dividingBy: 1) * 24
-            for x in stride(from: -24.0, to: s.width, by: 6) {
-                c.fill(Path(CGRect(x: x + shift, y: 0, width: 3, height: s.height)), with: .color(Color(hex: 0x4A4A46)))
+        let negative = frame.flatMap { room.previews.thumbnails[$0.id] }
+        Button(action: action) {
+            ZStack {
+                LinearGradient.lamp
+                if let negative {
+                    Image(decorative: negative, scale: 3).resizable().scaledToFit().padding(4)
+                        .id(frame?.id)
+                        .transition(.asymmetric(insertion: .move(edge: .trailing), removal: .move(edge: .leading)))
+                } else if frame == nil {
+                    Image(systemName: "square.grid.2x2").font(.system(size: 18, weight: .medium)).foregroundStyle(Color.filmBlack.opacity(0.6))
+                }
             }
+            .frame(width: 74, height: 56)
+            .animation(.easeInOut(duration: 0.35), value: negative == nil ? nil : frame?.id)
+            .machined(RoundedRectangle(cornerRadius: 6))
         }
-        .overlay(LinearGradient(colors: [.white.opacity(0.2), .clear, .black.opacity(0.6)], startPoint: .top, endPoint: .bottom))
-        .machined(RoundedRectangle(cornerRadius: 4))
-        .accessibilityHidden(true)
+        .buttonStyle(ShutterStyle())
+        .accessibilityLabel("观片台")
+        .task(id: frame?.id) {
+            if let frame, room.previews.thumbnails[frame.id] == nil { room.previews.refreshThumbnail(of: frame) }
+        }
     }
 }
 

@@ -2,7 +2,7 @@ import AVFoundation
 import Observation
 import UIKit
 
-/// The back camera. Pictures go straight to the roll; nothing is shown until the roll is developed.
+/// The back camera. Pictures go straight to the roll; only the negative is shown until the roll is developed.
 @MainActor @Observable
 final class Camera: NSObject {
     enum State { case idle, running, denied, unavailable }
