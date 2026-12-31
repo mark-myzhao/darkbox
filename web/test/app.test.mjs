@@ -276,12 +276,9 @@ test('an undeveloped roll survives and can be developed later', async t => {
 
 test('the viewing table shows every roll, and pictures stay where they were laid', async t => {
   const page = await openApp(await newContext(t));
-  await addPhotos(page, 16);                      // more than fit in the texture budget
+  await addPhotos(page, 6);
   await startRoll(page, 2);
-  const openTable = async () => {
-    await page.locator('#shtb').tap();
-    await page.waitForFunction(() => __app.tbI.length === 18 && __app.tbI.every(item => item.cv));
-  };
+  const isPainted = () => page.waitForFunction(() => __app.tbI.length === 8 && __app.tbI.every(item => item.cv));
   const card = n => page.evaluate(n => { const { x, y, width } = __app.tbI[n].el.getBoundingClientRect(); return { x: x + width / 2, y: y + width / 2 }; }, n);
   const lay = async (n, dx, dy) => {
     const { x, y } = await card(n);
@@ -294,24 +291,44 @@ test('the viewing table shows every roll, and pictures stay where they were laid
   };
   const isAt = (actual, expected) => assert.ok(Math.hypot(actual.x - expected.x, actual.y - expected.y) < 2, JSON.stringify([actual, expected]));
 
-  await openTable();
+  await page.locator('#shtb').tap();
+  await isPainted();
   const shot = await lay(0, 40, 90), photo = await lay(3, -50, 60);
   await relaunch(page);
-  await openTable();
-  isAt(await card(0), shot);
-  isAt(await card(3), photo);
 
-  // The last photo was painted first, so its texture is gone again by now.
+  // The photos belong to a roll that is not open, so none of them is loaded yet.
+  await page.locator('#shtb').tap();
   const { x, y } = await card(2);
   await page.touchscreen.tap(x, y);
   await page.waitForFunction(() => document.getElementById('big').open && document.getElementById('bigi').naturalWidth > 0);
   await page.evaluate(() => __app.bigClose());
+  await isPainted();
+  isAt(await card(0), shot);
+  isAt(await card(3), photo);
   await page.locator('#tbx').tap();
   await page.waitForFunction(() => document.body.dataset.state === 'shoot');
 
   await develop(page);
   assert.equal(await page.evaluate(() => __app.F.at(-1).tb !== undefined), true, 'the developed picture keeps its place');
   assert.deepEqual(page.errors, []);
+});
+
+test('closing the viewing table while it paints leaves the open photo on screen', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 6, { negative: true });
+  await addPhotos(page, 1);
+  await relaunch(page);                           // the negatives are not loaded now
+  const shown = () => page.evaluate(() => document.getElementById('cv').toDataURL());
+  const before = await shown();
+  for (const delay of [0, 50, 100, 200]) {
+    await page.evaluate(async delay => {
+      __app.tableOpen();
+      await new Promise(resolve => setTimeout(resolve, delay));
+      __app.tableClose();
+      await new Promise(resolve => setTimeout(resolve, 600));
+    }, delay);
+    assert.ok(await shown() === before, `closed after ${delay} ms`);
+  }
 });
 
 // Replaces the camera with a still picture: red grows from left to right, green downwards.
@@ -742,7 +759,7 @@ test('a shot still being encoded stays on its roll when another one is opened', 
 test('each shot keeps the exposure compensation it was taken with, also after a relaunch', async t => {
   const page = await openApp(await newContext(t));
   await startRoll(page, 1);
-  await page.locator('#ec').press('ArrowRight');
+  await page.locator('#ec .wheel').tap({ position: { x: 45, y: 15 } });   // its right half
   await page.evaluate(() => {
     document.getElementById('shut').click();
     document.getElementById('ec').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));   // before it is encoded
