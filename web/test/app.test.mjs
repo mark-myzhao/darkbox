@@ -630,24 +630,33 @@ test('the roll menu opens from the camera while the film strip is away', async t
 test('imported photos share the film of their roll, which cannot be changed', async t => {
   const page = await openApp(await newContext(t));
   const rolls = () => page.evaluate(() => __app.rolls.map(roll => [roll.film, __app.F.filter(frame => frame.roll === roll.id && frame.sim.film === roll.film).length]));
-  const importPhotos = async film => {
+  const importPhotos = async (film, buffer = photo) => {
     await chooseFilm(page, film);
     await page.locator('#nrimp').tap();
     const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#nrph').tap()]);
-    await chooser.setFiles({ name: 'photo.jpg', mimeType: 'image/jpeg', buffer: photo });
-    await page.waitForFunction(film => __app.F.at(-1)?.sim.film === film && Darkbox.isReady(__app.F.at(-1)), film);
+    await chooser.setFiles({ name: 'photo.jpg', mimeType: 'image/jpeg', buffer });
   };
+  const isShown = film => page.waitForFunction(film => __app.F.at(-1)?.sim.film === film && Darkbox.isReady(__app.F.at(-1)), film);
   const photo = Buffer.from(await page.evaluate(async () => {
     const canvas = Object.assign(document.createElement('canvas'), { width: 600, height: 400 });
     canvas.getContext('2d').fillRect(0, 0, 300, 400);
     return [...new Uint8Array(await (await new Promise(done => canvas.toBlob(done, 'image/jpeg'))).arrayBuffer())];
   }));
   await importPhotos('kodak_gold_200');
+  await isShown('kodak_gold_200');
   await importPhotos('kodak_ektar_100');
+  await isShown('kodak_ektar_100');
   await relaunch(page);
   await addPhotos(page, 1);                       // joins the open roll
   assert.deepEqual(await rolls(), [['kodak_gold_200', 1], ['kodak_ektar_100', 2]]);
   assert.deepEqual(await page.evaluate(() => ['lockbox', 'films'].map(id => document.getElementById(id).offsetHeight > 0)), [true, false]);
+
+  await startRoll(page, 1);
+  await importPhotos('kodak_gold_200', Buffer.from('not a picture'));
+  await page.waitForFunction(() => document.getElementById('msg').textContent.startsWith('打不开'));
+  await page.waitForFunction(() => __app.rolls.length === 3);
+  assert.equal(await page.evaluate(() => document.body.dataset.state), 'shoot');   // back on the roll in the camera
+  assert.deepEqual(await page.evaluate(() => __app.rolls.map(roll => roll.shots.length)), [0, 0, 1]);
   assert.deepEqual(page.errors, []);
 });
 
