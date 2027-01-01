@@ -3127,12 +3127,12 @@ big.addEventListener('pointerup',bup);big.addEventListener('pointercancel',bup);
 // Pictures come only through tablePic and tableShot, one at a time, so a host page can load a frame before it is drawn.
 const TB={W:1000,X0:300,GAP:14,CELL:179,HEAD:52,PIC:320,HI:1800};
 // On the table the film edge lets the lamp through: the sprocket holes are open and the base passes a little light.
-// The engine paints holes as black (print) or paper white (negative); outside the picture window those become clear.
+// The engine paints the holes in the light table's white; outside the picture window those become clear, and in a negative the base too.
 function tbThru(c,b,neg,rot){if(!b)return c;const w=c.width,h=c.height,g=c.getContext('2d'),sw=((rot||0)%2===1)!==!b.alongX,W=b.win;
   const x0=Math.floor((sw?W[1]:W[0])*w)-1,x1=Math.ceil((sw?W[3]:W[2])*w)+1,y0=Math.floor((sw?W[0]:W[1])*h)-1,y1=Math.ceil((sw?W[2]:W[3])*h)+1,im=g.getImageData(0,0,w,h),p=im.data;
   for(let y=0;y<h;y++){const row=y>=y0&&y<y1;for(let x=0;x<w;x++){if(row&&x>=x0&&x<x1){x=x1-1;continue}const i=(y*w+x)*4;let k;
       if(neg){const m=Math.max(247-p[i],242-p[i+1],232-p[i+2]);k=.84*Math.max(0,Math.min(1,(m-6)/30))}
-      else{const l=Math.max(p[i],p[i+1],p[i+2]);k=Math.max(0,Math.min(1,(l-1.5)/1.5))*(.88+.12*Math.min(1,l/60))}
+      else{const m=Math.max(247-p[i],242-p[i+1],232-p[i+2]);k=Math.max(0,Math.min(1,(m-4)/24))*(.88+.12*Math.min(1,Math.max(p[i],p[i+1],p[i+2])/60))}
       p[i+3]=Math.round(255*k)}}
   g.putImageData(im,0,0);return c}
 async function tablePic(x,W){if(x.sim&&!x.sim.lp)await simLoad(x);const n=F.filter(y=>y.roll===x.roll).indexOf(x)+1,b=x.ref?null:E.border(x,B.fmt,dlabel(x).toUpperCase(),n,B.font,B.w.full),[w,h]=E.outSize(x,b,W);

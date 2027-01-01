@@ -43,7 +43,7 @@ float dev=smoothstep(.10,.36,t+.04-.08*vn(q*vec2(3.,2.2)+7.)),fx=r(.36,.5),mk=r(
 vec3 film=vec3(.80,.70,.66)*exp(-n*dev*vec3(2.3,2.6,2.9)*1.1)+g*.05*(1.-fx);
 vec3 x=mix(film,c,smoothstep(0.,1.,clamp(fx*1.6-.6*n,0.,1.)));
 x=mix(x,mix((1.-pos)*(fl>.5?smoothstep(.12,.3,c.r):1.),pos,rv),mk);
-x=mix(x,vec3(.97,.95,.91),hole);pos*=1.-hole;float rim=B.b*(1.-im);x=mix(x,x*.55,rim*.8);pos=mix(pos,vec3(.4,.23,.1),rim*.75);                  // Sprocket holes let the light table through, so they are pure black after inversion
+x=mix(x,vec3(.97,.95,.91),hole);pos=mix(pos,vec3(.97,.95,.91),hole);float rim=B.b*(1.-im);x=mix(x,x*.55,rim*.8);pos=mix(pos,vec3(.4,.23,.1),rim*.75);                  // Sprocket holes are open: the light table's soft white shows through them, in the negative and in the final picture alike
 float lp=dot(pos,vec3(.3,.55,.15));                              // Inversion no longer has a wipe line; the whole frame changes together
 vec3 xp=mix(mix(x,vec3(.84,.82,.78),.7*smoothstep(0.,.4,iv)),pos,smoothstep(0.,1.,clamp((iv-.12)/.88*1.75-.75*sqrt(lp),0.,1.)));   // Print: expose to paper white first, shadows develop first
 x=mix(xp,mix(x,pos,smoothstep(0.,1.,iv)),max(iw,rv));                    // Dissolve: the negative melts straight into the positive
