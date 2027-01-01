@@ -563,6 +563,30 @@ test('the finder keeps its shape and the shutter stays on small screens', async 
   }
 });
 
+test('the camera cannot be dragged up and down, and what scrolls still does', async t => {
+  const page = await openApp(await newContext(t));
+  const touch = await page.context().newCDPSession(page);
+  await page.evaluate(() => { window.pans = 0; addEventListener('pointercancel', () => pans++, true); });
+  // The browser cancels the pointer when it takes a touch over to scroll, even on a page that fits.
+  const pansAfter = async (selector, x, y) => {
+    const box = await page.locator(selector).boundingBox(), from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const send = (type, ...touchPoints) => touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+    await page.evaluate(() => { pans = 0; });
+    await send('touchStart', from);
+    for (let i = 1; i <= 5; i++) await send('touchMove', { x: from.x + x * i / 5, y: from.y + y * i / 5 });
+    await send('touchEnd');
+    return page.evaluate(() => pans);
+  };
+  await page.evaluate(() => __app.openNew('shoot'));
+  assert.equal(await pansAfter('#nr .car', 0, 100), 0, 'cartons, up and down');
+  assert.equal(await pansAfter('#nr .car', -100, 0), 1, 'cartons, sideways');
+  await page.keyboard.press('Escape');
+  await startRoll(page, 0);
+  for (const selector of ['.band', '#finder', '.cam-bot']) assert.equal(await pansAfter(selector, 0, 100), 0, selector);
+  await page.setViewportSize({ width: 740, height: 343 });
+  assert.equal(await pansAfter('#finder', 0, 100), 0, 'finder, sideways phone');
+});
+
 test('an update does not take the library away from another window', async t => {
   const context = await newContext(t), first = await openApp(context);
   assert.equal(await first.evaluate(() => Darkbox.ownsLibrary()), true);
