@@ -156,8 +156,10 @@ enum Shader {
         float3 film = float3(.80, .70, .66) * exp(-n * dev * float3(2.3, 2.6, 2.9) * 1.1) + g * .05 * (1. - fixing);
         float3 x = mix(film, c, smoothstep(0., 1., clamp(fixing * 1.6 - .6 * n, 0., 1.)));
         x = mix(x, mix((1. - pos) * (U.showsWholeScan > .5 ? smoothstep(.12, .3, c.r) : 1.), pos, U.isReversal), unmasking);
-        x = mix(x, float3(.97, .95, .91), hole);
-        pos *= 1. - hole;
+        // The lamp of a light table shines through the holes, in the negative as in the print.
+        float3 lamp = float3(.97, .95, .91);
+        x = mix(x, lamp, hole);
+        pos = mix(pos, lamp, hole);
         float rim = B.b * (1. - im);
         x = mix(x, x * .55, rim * .8);
         pos = mix(pos, float3(.4, .23, .1), rim * .75);
