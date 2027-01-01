@@ -125,6 +125,7 @@ struct TableView: View {
             .foregroundStyle(Color.ink)
             .padding(.horizontal, 10).padding(.vertical, 5)
             .background(Color.paper.opacity(0.92), in: RoundedRectangle(cornerRadius: 7))
+            .padding(.top, 10)          // below the roll's pack
             .padding(.trailing, 44)
             .allowsHitTesting(false)
         }

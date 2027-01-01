@@ -332,6 +332,12 @@ final class DarkroomTests: XCTestCase {
         XCTAssertEqual(openDarkroom().roll?.kind, .imported)
     }
 
+    func testEveryFilmHasAPackInEveryFormat() {
+        for film in FilmCatalog.shared.films {
+            for format in film.formats { XCTAssertNotNil(RollPack.picture(of: film.id, format: format), "\(film.id) \(format.rawValue)") }
+        }
+    }
+
     func testImportedPhotosKeepTheFilmOfTheirRoll() async throws {
         let room = openDarkroom()
         try await room.importPictures(incoming("photo"), as: .imported, onNewRollOf: FilmChoice(film: "kodak_ektar_100", format: .f120))

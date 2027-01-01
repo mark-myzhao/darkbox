@@ -1,17 +1,15 @@
 import SwiftUI
 
-/// The film strip, pulled out of its canister.
+/// The film strip, pulled out of its roll. The picture of the roll is a `RollPack` over its start.
 struct StripView: View {
+    static let height = 76.0
     @Environment(Darkroom.self) private var room
     @Binding var sheet: Sheet?
     var importMore: () -> Void
 
     var body: some View {
         HStack(spacing: 0) {
-            Button { sheet = .rolls } label: { Canister(roll: room.roll) }
-                .buttonStyle(.plain)
-                .disabled(room.isBusy)
-                .zIndex(1)
+            rollKey
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
                     LazyHStack(spacing: 14) {
@@ -22,11 +20,18 @@ struct StripView: View {
                 }
                 .onChange(of: room.frameID, initial: true) { withAnimation { proxy.scrollTo(room.frameID, anchor: .center) } }
             }
+            .background(Color.filmBlack)
+            .overlay(alignment: .top) { Sprockets().padding(.top, 4) }
+            .overlay(alignment: .bottom) { Sprockets().padding(.bottom, 4) }
         }
-        .frame(height: 76)
-        .background(Color.filmBlack)
-        .overlay(alignment: .top) { Sprockets().padding(.top, 4) }
-        .overlay(alignment: .bottom) { Sprockets().padding(.bottom, 4) }
+        .frame(height: Self.height)
+    }
+
+    private var rollKey: some View {
+        Button { sheet = .rolls } label: { Color.table.frame(width: RollPack.width(for: room.roll)) }
+            .buttonStyle(.plain)
+            .disabled(room.isBusy)
+            .accessibilityLabel(tr("当前这一卷：\(room.roll?.title ?? tr("没有"))。换一卷或装新卷"))
     }
 
     private var addButton: some View {
@@ -45,52 +50,13 @@ struct StripView: View {
 struct Sprockets: View {
     var body: some View {
         Canvas { c, size in
-            for x in stride(from: 62.0, to: size.width, by: 15) {
+            for x in stride(from: 2.0, to: size.width, by: 15) {
                 c.fill(Path(roundedRect: CGRect(x: x, y: 0, width: 8, height: 6), cornerRadius: 1.5), with: .color(.table))
             }
         }
         .frame(height: 6)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
-    }
-}
-
-/// The roll at the start of the strip: a 135 cassette or a 120 paper roll, whose film leaves to the right.
-struct Canister: View {
-    var roll: Roll?
-
-    var body: some View {
-        ZStack {
-            color.overlay(Color(hex: 0x8A7F68).opacity(0.08)).padding(label)
-            // See-through where the label is, which is printed in the film's colour.
-            Image(isPaperRoll ? "PaperRoll" : "Cassette").resizable()
-            VStack(spacing: 4) {
-                Text(roll?.title ?? tr("新卷")).font(.system(size: 11, weight: .bold)).lineLimit(2).multilineTextAlignment(.center)
-                    .minimumScaleFactor(0.8)
-                Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
-            }
-            .foregroundStyle(Color.filmBlack)
-            .padding(.top, isPaperRoll ? 14 : 0)        // below the tape
-            .padding(.horizontal, 2)
-            .padding(label)
-        }
-        .frame(width: 56, height: 72)
-        .compositingGroup()     // one shadow for all of it, and none on the label
-        .shadow(color: .black.opacity(0.5), radius: 2.5, y: 2)
-        .padding(.leading, 4).padding(.trailing, 2)
-        .contentShape(Rectangle())
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(tr("当前这一卷：\(roll?.title ?? tr("没有"))。换一卷或装新卷"))
-        .accessibilityAddTraits(.isButton)
-    }
-
-    private var color: Color { roll.map(Sleeve.color(of:)) ?? .cream }
-
-    private var isPaperRoll: Bool { roll?.format == .f120 }
-
-    /// How far the label stays from the edges of the picture, as it was rendered.
-    private var label: EdgeInsets {
-        isPaperRoll ? EdgeInsets(top: 4, leading: 5.5, bottom: 4, trailing: 2) : EdgeInsets(top: 12.8, leading: 2.5, bottom: 7, trailing: 2)
     }
 }
 

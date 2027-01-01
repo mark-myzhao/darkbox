@@ -38,6 +38,9 @@ struct MainView: View {
             }
             if !isPureViewing { Band(sheet: $sheet).transition(.move(edge: .top)) }
         }
+        .overlay(alignment: .topLeading) {
+            if !room.isShooting, !room.isViewing { RollPack(roll: room.roll).padding(.top, Band.height) }       // over the band
+        }
         .accessibilityHidden(room.isEnlarged)
         .background {
             Color.table

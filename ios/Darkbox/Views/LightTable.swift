@@ -37,7 +37,7 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
     private let scroll = UIScrollView()
     private let table = UIView()
     private let loupe = LoupeView()
-    private var marks: [UILabel] = []
+    private var marks: [TapeLabel] = []
     /// Only the pictures on the screen and just around it.
     private var slides: [UUID: SlideView] = [:]
     /// Where the finger is that turns the loupe's ring, as an angle around the loupe.
@@ -118,31 +118,15 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
         let visibleTop = scroll.contentOffset.y + insets.top, visibleEnd = scroll.contentOffset.y + bounds.height - insets.bottom
         scroll.contentSize = CGSize(width: bounds.width, height: height > visibleTop ? max(height, visibleEnd) : height)
         marks.forEach { $0.removeFromSuperview() }
-        marks = layout.groups.map { group in
-            let mark = UILabel()
-            mark.attributedText = Self.heading(of: group)
+        marks = layout.groups.enumerated().map { i, group in
+            let mark = TapeLabel(name: group.name, date: group.date, head: group.film.map { UIColor(Sleeve.color($0)) } ?? UIColor(hex: 0x9A968C),
+                                 tilt: i.isMultiple(of: 2) ? -0.7 : 0.5)
             mark.accessibilityLabel = [group.name, group.date?.formatted(.dateTime.year().month(.wide).day().locale(Localization.shared.language.locale))].compactMap { $0 }.joined(separator: "，")
-            mark.accessibilityTraits = .header
-            mark.frame = CGRect(x: group.origin.x, y: group.origin.y + 12, width: TableLayout.width - 2 * group.origin.x, height: 32)
+            mark.center = CGPoint(x: group.origin.x - 2, y: group.origin.y + 27.5)
             table.addSubview(mark)
             return mark
         }
         showVisibleSlides()
-    }
-
-    private static func heading(of group: TableLayout.Group) -> NSAttributedString {
-        func part(_ text: String, size: CGFloat, opacity: CGFloat) -> NSAttributedString {
-            NSAttributedString(string: text, attributes: [
-                .font: UIFont(name: "BricolageGrotesque-Bold", size: size) ?? .boldSystemFont(ofSize: size),
-                .foregroundColor: UIColor(hex: 0x0E0E0E).withAlphaComponent(opacity),
-            ])
-        }
-        let text = NSMutableAttributedString(attributedString: part(group.name, size: 24, opacity: 1))
-        if let date = group.date {
-            let day = Calendar.current.dateComponents([.month, .day], from: date)
-            text.append(part(String(format: "  %02d.%02d", day.month ?? 0, day.day ?? 0), size: 13, opacity: 0.5))
-        }
-        return text
     }
 
     /// Lays out what is on the screen, and lets go of what is not.
