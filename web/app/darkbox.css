@@ -68,7 +68,7 @@ body[data-state="shoot"] { touch-action: none; }
 }
 
 /* The roll key stays at the start of the strip, so the open frame must stop beside it, not under it. */
-@media (max-width: 999px) { .strip { scroll-padding-left: 112px; } }
+@media (max-width: 999px) { .strip { scroll-padding-left: 90px; } }
 @media (min-width: 1000px) { .strip { scroll-padding-top: 138px; } }
 
 /* Above the camera, which covers the whole screen when the phone is held sideways. */
