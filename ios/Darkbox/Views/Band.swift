@@ -19,9 +19,9 @@ struct Band: View {
             .accessibilityHidden(true)
             HStack(spacing: 0) {
                 if !room.isViewing {
-                    key(LightTableIcon(), label: tr("观片台")) { room.startViewing() }.disabled(room.isBusy)
+                    key("square.grid.2x2", label: tr("观片台")) { room.startViewing() }.disabled(room.isBusy)
                 }
-                key(Image(systemName: "gearshape"), label: tr("设置")) { sheet = .settings }
+                key("gearshape", label: tr("设置")) { sheet = .settings }
             }
         }
         .padding(.leading, 16).padding(.trailing, 6)
@@ -36,9 +36,9 @@ struct Band: View {
         .zIndex(1)
     }
 
-    private func key(_ icon: some View, label: String, action: @escaping () -> Void) -> some View {
+    private func key(_ icon: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            icon.font(.system(size: 20, weight: .medium)).foregroundStyle(Color.filmBlack)
+            Image(systemName: icon).font(.system(size: 20, weight: .medium)).foregroundStyle(Color.filmBlack)
                 .frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -53,27 +53,5 @@ struct Band: View {
         if room.isViewing { return "\(room.viewedRolls.reduce(0) { $0 + $1.frames.count }) EXP" }
         if room.isShooting, let r = room.roll { return "\(r.format.rawValue)-\(r.format.capacity)" }
         return room.frame == nil ? "" : "\(room.strip.count) EXP"
-    }
-}
-
-/// A light table with two pictures on it, seen at an angle. Its lines are as thick as those of the system's symbols.
-private struct LightTableIcon: View {
-    var body: some View {
-        Canvas { context, _ in
-            func draw(width: Double, closed: Bool = true, _ points: [CGPoint]) {
-                let path = Path {
-                    $0.addLines(points)
-                    if closed { $0.closeSubpath() }
-                }
-                context.stroke(path, with: .foreground, style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
-            }
-            func point(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: 12 + x, y: y) }
-            draw(width: 1.8, [point(-7.9, 1), point(7.9, 1), point(11, 13), point(11, 16), point(-11, 16), point(-11, 13)])
-            draw(width: 1.8, closed: false, [point(-11, 13), point(11, 13)])
-            for side in [-1.0, 1] {
-                draw(width: 1.5, [point(side * 1.5, 4.2), point(side * 5.4, 4.2), point(side * 6.2, 9.6), point(side * 1.7, 9.6)])
-            }
-        }
-        .frame(width: 24, height: 17)
     }
 }
