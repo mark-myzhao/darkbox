@@ -2351,6 +2351,26 @@ body[data-rfmt="120"] .rollart::after { left: calc(261 * var(--k) - 7.5px); top:
 #tb .tb-day::before { content: ""; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, var(--tbc, #9A968C) 0 10px, rgba(0, 0, 0, .18) 10px 10.6px, transparent 10.6px), repeating-linear-gradient(90deg, rgba(255, 255, 255, .0) 0 2.2px, rgba(120, 96, 50, .055) 2.2px 3px), linear-gradient(rgba(255, 255, 255, .5), rgba(255, 255, 255, 0) 38%, rgba(90, 70, 30, .1)), #EFE4C6; clip-path: polygon(0 0, 1.6px 12%, .3px 24%, 1.9px 37%, .2px 50%, 1.7px 63%, .4px 76%, 1.8px 89%, .2px 100%, calc(100% - 1.5px) 100%, calc(100% - .2px) 88%, calc(100% - 1.9px) 75%, calc(100% - .4px) 62%, calc(100% - 1.7px) 49%, calc(100% - .2px) 36%, calc(100% - 1.8px) 23%, calc(100% - .3px) 11%, calc(100% - 1.4px) 0); }
 #tb .tb-day b { font-weight: inherit; white-space: nowrap; }
 #tb .tb-day span { font: 700 10.5px/1 ui-monospace, "SF Mono", Menlo, monospace; letter-spacing: .04em; font-variant-numeric: tabular-nums; color: #B23A26; opacity: .82; padding: 2.5px 4px 2px; border: 1px solid currentColor; border-radius: 2px; rotate: -2deg; mix-blend-mode: multiply; }
+/* Phones: a slimmer strip (60px, was 76) with smaller perforations, so the roll key at its head can be smaller too.
+   120 film has no perforations at all, on any screen. */
+@media (max-width: 999px) {
+  .strip { height: 60px; background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='5'%3E%3Crect x='2.500' width='8' height='5' rx='1.500' fill='%23ECECE8'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='5'%3E%3Crect x='2.500' width='8' height='5' rx='1.500' fill='%23ECECE8'/%3E%3C/svg%3E"); background-position: 0 3px, 0 calc(100% - 3px); }
+  :root[data-theme="dark"] .strip { background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='5'%3E%3Crect x='2.500' width='8' height='5' rx='1.500' fill='%2334342F'/%3E%3C/svg%3E"), url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='13' height='5'%3E%3Crect x='2.500' width='8' height='5' rx='1.500' fill='%2334342F'/%3E%3C/svg%3E"); }
+  .strip .frame { height: 38px; }
+  .strip .frame canvas, .strip .frame img { width: 51px; height: 34px; }
+  .strip .frame-add { width: 51px; height: 36px; }
+  .rollbtn { height: 60px; width: 65px; }
+  body[data-rfmt="120"] .rollbtn { width: 64px; }
+  .rollart { --k: .183px; --top: calc(30px - var(--mid) * var(--k)); }
+  body[data-rfmt="120"] .rollart { --k: .133px; }
+  .rollart::before { height: 60px; width: 22px; }
+  #rollartn, body[data-rfmt="120"] #rollartn { font-size: 8px; }
+  html:root body[data-rfmt="120"] .strip { background-image: none; }
+}
+@media (min-width: 1000px) {
+  html body[data-rfmt="120"] .strip { background-image: linear-gradient(90deg, transparent 20%, rgba(255,255,255,.035) 50%, transparent 80%), linear-gradient(#0E0E0E, #0E0E0E), linear-gradient(#0E0E0E, #0E0E0E), linear-gradient(#0E0E0E, #0E0E0E), linear-gradient(90deg, rgba(0,0,0,.26), rgba(0,0,0,0)); }
+  html[data-theme="dark"] body[data-rfmt="120"] .strip { background-image: linear-gradient(90deg, transparent 20%, rgba(255,255,255,.04) 50%, transparent 80%), linear-gradient(#000, #000), linear-gradient(#000, #000), linear-gradient(#000, #000), linear-gradient(90deg, rgba(0,0,0,.5), rgba(0,0,0,0)); }
+}
 /*CRAFT2-END*/
 </style>
 </head>
