@@ -9,16 +9,16 @@ struct LoadFilmSheet: View {
     @State private var isImportMenuOpen = false
     /// The box in the middle. Set once the shelf is there, because it does not scroll before that.
     @State private var box: String?
-    /// The box that is drawn over the others. It changes halfway, where two boxes look the same.
-    @State private var front: String?
     private let firstBox: String
     @State private var push: Int
     /// What was chosen last. Films that do not come in it are loaded as 135, and the choice stays for the next one.
     @State private var wantedFormat = FilmFormat.f135
     private let boxes = FilmCatalog.shared.boxes
     private nonisolated static let spacing = 26.0
-    /// From the middle of the chosen box to that of the next, on every width of screen.
-    private nonisolated static let neighbourDistance = 243.0
+    private nonisolated static let neighbourScale = 0.56
+    /// From the middle of the chosen box to that of the next, on every width of screen. It leaves a gap of 22 points between
+    /// 135 boxes, also halfway, because one grows as much as the other shrinks.
+    private nonisolated static let neighbourDistance = 256.0
 
     init(last: String, importPictures: @escaping (_ kind: Roll.Kind, _ choice: FilmChoice) -> Void) {
         let film = FilmCatalog.shared.film(last)
@@ -142,13 +142,11 @@ struct LoadFilmSheet: View {
                         if film.id != box { Color.clear.contentShape(Rectangle()).onTapGesture { show(film) } }
                     }
                     .visualEffect { content, box in
-                        // The neighbours stand further back on the same ground, partly behind the chosen box.
+                        // The neighbours stand further back on the same ground. This runs in the same frame as the scrolling.
                         let place = Self.place(of: box), distance = abs(place)
-                        return content.scaleEffect(1 - 0.28 * distance, anchor: .bottom).opacity(1 - 0.4 * distance)
+                        return content.scaleEffect(1 - (1 - Self.neighbourScale) * distance, anchor: .bottom).opacity(1 - 0.45 * distance)
                             .offset(x: (Self.neighbourDistance - box.size.width - Self.spacing) * place)
                     }
-                    .onGeometryChange(for: Bool.self) { abs(Self.place(of: $0)) < 0.5 } action: { if $0 { front = film.id } }
-                    .zIndex(film.id == front ? 1 : 0)
                     .accessibilityElement(children: .contain)
                     .accessibilityLabel(film.name)
                     .accessibilityHidden(film.id != (box ?? firstBox))

@@ -84,6 +84,28 @@ async function startRoll(page, shots) {
   }
 }
 
+// Walks through the app and calls check(page, screen) on each screen. Sheets and menus are in the page all the time.
+async function onEveryScreen(page, check) {
+  await check(page, 'empty');
+  await startRoll(page, 1);
+  await check(page, 'camera');
+  await page.locator('#shback').tap();
+  await check(page, 'left camera');
+  await addPhotos(page, 1);
+  await check(page, 'photo');
+  await addPhotos(page, 1, { negative: true });
+  await check(page, 'negative');
+  await click(page, '#rollbtn');
+  await check(page, 'roll menu');
+  await click(page, '#rollbtn');
+  await page.evaluate(() => __app.tableOpen());
+  await page.waitForFunction(() => __app.tbI.every(item => item.cv));
+  await page.locator('#tblp').press('Enter');
+  await check(page, 'viewing table');
+  await page.evaluate(() => { __app.tableClose(); Darkbox.showNotice('3 张没有冲出来，留在待冲扫的卷里', 'reload', 'dismiss'); });
+  await check(page, 'notice');
+}
+
 async function removeOpenPhoto(page) {
   await click(page, '#rm');
   await click(page, '#delgo');
@@ -341,7 +363,11 @@ test('the viewing table shows every roll, and pictures stay where they were laid
   const { x, y } = await card(2);
   await page.touchscreen.tap(x, y);
   await page.waitForFunction(() => document.getElementById('big').open && document.getElementById('bigi').naturalWidth > 0);
-  await page.evaluate(() => __app.bigClose());
+  const close = await page.locator('#tbx').boundingBox();
+  await page.touchscreen.tap(close.x + close.width / 2, close.y + close.height / 2);   // a tap goes back, and presses nothing under it
+  await page.waitForFunction(() => !document.getElementById('big').open);
+  await page.waitForTimeout(300);
+  assert.deepEqual(await page.evaluate(() => ['big', 'tb'].map(id => document.getElementById(id).open)), [false, true]);
   await isPainted();
   isAt(await card(0), shot);
   isAt(await card(3), photo);
@@ -360,8 +386,8 @@ test('the viewing table shows every roll, and pictures stay where they were laid
   assert.deepEqual(page.errors, []);
 });
 
-test('a tapped film box comes to rest in the middle', async t => {
-  const page = await openApp(await newContext(t, { reducedMotion: 'no-preference' }));
+for (const reducedMotion of ['no-preference', 'reduce']) test(`a tapped film box comes to rest in the middle, larger than the others (reduced motion: ${reducedMotion})`, async t => {
+  const page = await openApp(await newContext(t, { reducedMotion }));
   await page.evaluate(() => __app.openNew('shoot'));
   const chosen = () => page.evaluate(() => document.querySelector('#nr .slide[aria-current]').dataset.v);
   for (let n = 0; n < 3; n++) {
@@ -371,9 +397,48 @@ test('a tapped film box comes to rest in the middle', async t => {
     await page.waitForFunction(before => document.querySelector('#nr .slide[aria-current]').dataset.v !== before, before);
     await page.waitForFunction(() => {
       const middle = element => { const { left, width } = element.getBoundingClientRect(); return left + width / 2; };
-      return Math.abs(middle(document.querySelector('#nr .slide[aria-current] .ctn')) - middle(document.getElementById('nrc'))) < 2;
+      const slide = document.querySelector('#nr .slide[aria-current]'), [box, other] = [slide, slide.previousElementSibling].map(slide => slide.querySelector('.ctn'));
+      return Math.abs(middle(box) - middle(document.getElementById('nrc'))) < 2 && box.getBoundingClientRect().width > 1.5 * other.getBoundingClientRect().width;
     });
   }
+});
+
+test('the loupe comes out by a tap, moves by its glass, turns by its ring, and goes back at the edge', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 2);
+  await page.locator('#tbb').tap();
+  await page.locator('#tblp').focus();   // must not scroll the table, or the touches below miss
+  const touch = await page.context().newCDPSession(page);
+  const loupe = () => page.evaluate(() => {
+    const { x, y, width } = document.getElementById('tblp').getBoundingClientRect();
+    return { x: x + width / 2, y: y + width / 2, isOut: document.getElementById('tblp').getAttribute('aria-expanded') === 'true' };
+  });
+  const dragTo = async (x, y, from) => {
+    from ??= await loupe();
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [from] });
+    for (const step of [.5, 1]) await touch.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from.x + (x - from.x) * step, y: from.y + (y - from.y) * step }] });
+    await touch.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+  };
+  const { width } = page.viewportSize(), rest = await loupe();
+  await page.touchscreen.tap(width - 20, rest.y);
+  assert.equal((await loupe()).isOut, true);
+  await dragTo(150, 200);
+  const { x, y, isOut } = await loupe();
+  assert.deepEqual([Math.round(x), Math.round(y), isOut], [150, 200, true]);
+  const strength = () => page.locator('#tblp').getAttribute('aria-description');
+  const before = await strength();
+  const ring = await page.evaluate(() => document.getElementById('tblp').offsetWidth * .457);
+  await dragTo(x, y + ring, { x: x + ring, y });   // from the right of the ring to its bottom
+  assert.notEqual(await strength(), before);
+  assert.deepEqual(await loupe(), { x, y, isOut });
+  await dragTo(width - 5, 200);
+  assert.deepEqual(await loupe(), rest);
+
+  await page.touchscreen.tap(width - 20, rest.y);
+  await dragTo(150, 450);
+  await page.setViewportSize({ width: 740, height: 343 });
+  await page.waitForFunction(() => document.getElementById('tblp').getAttribute('aria-expanded') === 'false');
+  assert.deepEqual(page.errors, []);
 });
 
 test('a touch that stops the gliding viewing table opens nothing', async t => {
@@ -502,6 +567,30 @@ test('the finder keeps its shape and the shutter stays on small screens', async 
   }
 });
 
+test('the camera cannot be dragged up and down, and what scrolls still does', async t => {
+  const page = await openApp(await newContext(t));
+  const touch = await page.context().newCDPSession(page);
+  await page.evaluate(() => { window.pans = 0; addEventListener('pointercancel', () => pans++, true); });
+  // The browser cancels the pointer when it takes a touch over to scroll, even on a page that fits.
+  const pansAfter = async (selector, x, y) => {
+    const box = await page.locator(selector).boundingBox(), from = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+    const send = (type, ...touchPoints) => touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+    await page.evaluate(() => { pans = 0; });
+    await send('touchStart', from);
+    for (let i = 1; i <= 5; i++) await send('touchMove', { x: from.x + x * i / 5, y: from.y + y * i / 5 });
+    await send('touchEnd');
+    return page.evaluate(() => pans);
+  };
+  await page.evaluate(() => __app.openNew('shoot'));
+  assert.equal(await pansAfter('#nr .car', 0, 100), 0, 'cartons, up and down');
+  assert.equal(await pansAfter('#nr .car', -100, 0), 1, 'cartons, sideways');
+  await page.keyboard.press('Escape');
+  await startRoll(page, 0);
+  for (const selector of ['.band', '#finder', '.cam-bot']) assert.equal(await pansAfter(selector, 0, 100), 0, selector);
+  await page.setViewportSize({ width: 740, height: 343 });
+  assert.equal(await pansAfter('#finder', 0, 100), 0, 'finder, sideways phone');
+});
+
 test('an update does not take the library away from another window', async t => {
   const context = await newContext(t), first = await openApp(context);
   assert.equal(await first.evaluate(() => Darkbox.ownsLibrary()), true);
@@ -588,9 +677,36 @@ test('scanned slides keep their own colours, also after a relaunch', async t => 
   assert.deepEqual(page.errors, []);
 });
 
-test('a long press selects nothing', async t => {
+test('the page and the manifest name icons that exist, in the stated size', async t => {
   const page = await openApp(await newContext(t));
-  assert.deepEqual(await page.evaluate(() => ['shut', 'shfilm', 'bl'].map(id => getComputedStyle(document.getElementById(id)).userSelect)), ['none', 'none', 'text']);
+  const wrong = await page.evaluate(async () => {
+    const { icons } = await (await fetch(document.querySelector('link[rel=manifest]').href)).json();
+    const links = [...document.querySelectorAll('link[rel=icon], link[rel=apple-touch-icon]')].map(link => ({ src: link.href }));
+    const sizeOf = async src => { const { width, height } = await createImageBitmap(await (await fetch(src)).blob()); return `${width}x${height}`; };
+    const found = await Promise.all([...icons, ...links].map(async ({ src, sizes }) => ({ src, sizes, size: await sizeOf(src).catch(() => 'missing') })));
+    return found.filter(({ sizes, size }) => size === 'missing' || (sizes && sizes !== size));
+  });
+  assert.deepEqual(wrong, []);
+});
+
+test('only input fields can be selected, on every screen', async t => {
+  await onEveryScreen(await openApp(await newContext(t)), async (page, screen) => assert.deepEqual(await page.evaluate(() =>
+    [...document.body.querySelectorAll('*')].filter(element => !element.matches('input, textarea') && getComputedStyle(element).userSelect !== 'none').map(element => element.outerHTML.slice(0, 80))), [], screen));
+});
+
+test('every setting shows what was chosen, and keeps it', async t => {
+  const page = await openApp(await newContext(t, { reducedMotion: 'no-preference' }));
+  const choices = { setlang: 'en', setth: 'dark', setfl: 'on' };
+  const chosen = () => page.evaluate(ids => ids.map(id => document.querySelector(`#${id} [aria-checked=true]`).dataset.v), Object.keys(choices));
+  await page.locator('#aboutb').tap();
+  for (const [id, value] of Object.entries(choices)) await page.locator(`#${id} [data-v=${value}]`).tap();
+  assert.deepEqual(await chosen(), Object.values(choices));
+  await relaunch(page);
+  assert.deepEqual(await chosen(), Object.values(choices));
+  await page.emulateMedia({ reducedMotion: 'reduce' });   // no flicker then, and the setting says why
+  await page.locator('#aboutb').tap();
+  assert.ok(await page.locator('#setflw').isVisible());
+  assert.ok(await page.locator('#setfl [data-v=on]').isDisabled());
 });
 
 // Runs in the page: how well one-pixel stripes survived.
@@ -709,6 +825,7 @@ test('removal takes the photo that was asked about', async t => {
   await page.evaluate(() => { window.asked = __app.F[0]; });
   await click(page, '#rm');
   await addPhotos(page, 2);
+  await page.evaluate(() => { asked.image.texture = null; });   // as if dropped to save memory
   await click(page, '#delgo');
   await ready(page);
   assert.deepEqual(await page.evaluate(() => [__app.F.length, __app.F.includes(asked)]), [2, false]);
@@ -733,6 +850,13 @@ test('deleting a roll removes its photos and shots from storage', async t => {
   await flush(page);
   assert.equal(await storedCount(page), 2);   // original and preview
   assert.deepEqual(page.errors, []);
+});
+
+test('a new roll can be shot while scans are open', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 1, { negative: true });
+  await startRoll(page, 1);
+  assert.deepEqual((await summary(page)).shots, [0, 1]);
 });
 
 test('after deleting the last scans a new roll can be loaded', async t => {
@@ -797,7 +921,7 @@ test('a half-shot roll can be left, and taken up again after a relaunch', async 
 
 test('in English no Chinese text is left', async t => {
   const page = await openApp(await newContext(t, { locale: 'en-US' }));
-  const checkTexts = async place => assert.deepEqual(await page.evaluate(() => {
+  await onEveryScreen(page, async (page, screen) => assert.deepEqual(await page.evaluate(() => {
     const isChinese = text => /[\u3000-\u303f\u4e00-\u9fff\uff00-\uffef]/.test(text) && !['暗盒', '中文'].includes(text.trim());
     const found = [], walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT | NodeFilter.SHOW_ELEMENT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -805,23 +929,7 @@ test('in English no Chinese text is left', async t => {
       else for (const name of ['aria-label', 'title', 'placeholder', 'alt', 'data-tip']) if (isChinese(node.getAttribute(name) || '')) found.push(`${name}: ${node.getAttribute(name)}`);
     }
     return found;
-  }), [], place);
-
-  await checkTexts('empty');
-  await startRoll(page, 1);
-  await checkTexts('camera');
-  await page.locator('#shback').tap();
-  await checkTexts('left camera');
-  await addPhotos(page, 1);
-  await checkTexts('photo');
-  await addPhotos(page, 1, { negative: true });
-  await checkTexts('negative');
-  await page.evaluate(() => __app.tableOpen());
-  await page.waitForFunction(() => __app.tbI.every(item => item.cv));
-  await page.locator('#tbloupe').tap();
-  await checkTexts('viewing table');
-  await page.evaluate(() => { __app.tableClose(); Darkbox.showNotice('3 张没有冲出来，留在待冲扫的卷里', 'reload', 'dismiss'); });
-  await checkTexts('notice');
+  }), [], screen));
   assert.deepEqual(page.errors, []);
 });
 

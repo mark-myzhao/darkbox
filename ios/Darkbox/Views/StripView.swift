@@ -14,7 +14,7 @@ struct StripView: View {
                 .zIndex(1)
             ScrollViewReader { proxy in
                 ScrollView(.horizontal, showsIndicators: false) {
-                    LazyHStack(spacing: 6) {
+                    LazyHStack(spacing: 14) {
                         ForEach(room.strip) { f in FrameThumb(frame: f).id(f.id) }
                         if room.roll != nil, !room.isCameraRoll { addButton }
                     }
@@ -55,42 +55,42 @@ struct Sprockets: View {
     }
 }
 
+/// The roll at the start of the strip: a 135 cassette or a 120 paper roll, whose film leaves to the right.
 struct Canister: View {
     var roll: Roll?
-    private var color: Color {
-        guard let roll else { return .cream }
-        return Sleeve.color(of: roll)
-    }
 
     var body: some View {
-        VStack(spacing: 4) {
-            Text(roll?.title ?? tr("新卷")).font(.system(size: 11, weight: .bold)).lineLimit(2).multilineTextAlignment(.center)
-                .minimumScaleFactor(0.8)
-            Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
+        ZStack {
+            color.overlay(Color(hex: 0x8A7F68).opacity(0.08)).padding(label)
+            // See-through where the label is, which is printed in the film's colour.
+            Image(isPaperRoll ? "PaperRoll" : "Cassette").resizable()
+            VStack(spacing: 4) {
+                Text(roll?.title ?? tr("新卷")).font(.system(size: 11, weight: .bold)).lineLimit(2).multilineTextAlignment(.center)
+                    .minimumScaleFactor(0.8)
+                Image(systemName: "chevron.down").font(.system(size: 9, weight: .bold))
+            }
+            .foregroundStyle(Color.filmBlack)
+            .padding(.top, isPaperRoll ? 14 : 0)        // below the tape
+            .padding(.horizontal, 2)
+            .padding(label)
         }
-        .foregroundStyle(Color.filmBlack)
-        .padding(.horizontal, 3)
-        .frame(width: 54, height: 72)
-        .background {
-            LinearGradient(stops: [.init(color: .black.opacity(0.28), location: 0), .init(color: .white.opacity(0.35), location: 0.3),
-                                   .init(color: .clear, location: 0.55), .init(color: .black.opacity(0.3), location: 1)],
-                           startPoint: .leading, endPoint: .trailing)
-                .background(color)
-        }
-        .overlay { Grain() }
-        .overlay(alignment: .top) { cap }
-        .overlay(alignment: .bottom) { cap }
-        .clipShape(UnevenRoundedRectangle(bottomTrailingRadius: 4, topTrailingRadius: 4))
-        .shadow(color: .black.opacity(0.7), radius: 4, x: 3)
+        .frame(width: 56, height: 72)
+        .compositingGroup()     // one shadow for all of it, and none on the label
+        .shadow(color: .black.opacity(0.5), radius: 2.5, y: 2)
+        .padding(.leading, 4).padding(.trailing, 2)
+        .contentShape(Rectangle())
         .accessibilityElement(children: .ignore)
         .accessibilityLabel(tr("当前这一卷：\(roll?.title ?? tr("没有"))。换一卷或装新卷"))
         .accessibilityAddTraits(.isButton)
     }
 
-    private var cap: some View {
-        LinearGradient(colors: [Color(hex: 0x77756C), Color(hex: 0xE4E1D6), Color(hex: 0x8A887E)], startPoint: .leading, endPoint: .trailing)
-            .frame(height: 6)
-            .overlay(Rectangle().fill(.black.opacity(0.5)).frame(height: 1), alignment: .bottom)
+    private var color: Color { roll.map(Sleeve.color(of:)) ?? .cream }
+
+    private var isPaperRoll: Bool { roll?.format == .f120 }
+
+    /// How far the label stays from the edges of the picture, as it was rendered.
+    private var label: EdgeInsets {
+        isPaperRoll ? EdgeInsets(top: 4, leading: 5.5, bottom: 4, trailing: 2) : EdgeInsets(top: 12.8, leading: 2.5, bottom: 7, trailing: 2)
     }
 }
 
@@ -101,7 +101,7 @@ struct FrameThumb: View {
     var body: some View {
         let on = room.frameID == frame.id
         Button { room.select(frame) } label: {
-            HStack(spacing: 6) {
+            HStack(spacing: 12) {       // room for the outline of the chosen picture
                 Text("▸\(room.number(of: frame))").font(.latin(10, heavy: true)).foregroundStyle(Sleeve.yellow)
                 Group {
                     if let t = room.previews.thumbnails[frame.id] {

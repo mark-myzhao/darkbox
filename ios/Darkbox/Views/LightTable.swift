@@ -4,7 +4,6 @@ import UIKit
 /// The pictures on the viewing table, which scrolls up and down. They can be picked up and laid somewhere else.
 struct LightTable: UIViewRepresentable {
     var layout: TableLayout
-    var hasLoupe: Bool
     var loupeStrength: Double
     /// Space at the top and the bottom that keys may cover.
     var insets: UIEdgeInsets
@@ -16,7 +15,6 @@ struct LightTable: UIViewRepresentable {
         var open: (Frame) -> Void
         var move: (SlidePlace) -> Void
         var tapTable: () -> Void
-        var closeLoupe: () -> Void
         var setLoupeStrength: (Double) -> Void
     }
 
@@ -27,16 +25,14 @@ struct LightTable: UIViewRepresentable {
         v.insets = insets
         v.layout = layout
         if !v.isTurningRing { v.loupeStrength = loupeStrength }
-        v.hasLoupe = hasLoupe
     }
 }
 
 final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     var actions: LightTable.Actions
-    var insets = UIEdgeInsets.zero { didSet { if insets != oldValue { scroll.contentInset = insets } } }
+    var insets = UIEdgeInsets.zero { didSet { if insets != oldValue { changeInsets() } } }
     var layout = TableLayout() { didSet { if layout != oldValue { placeAll() } } }
     var loupeStrength = 1.0 { didSet { if loupeStrength != oldValue { changeStrength() } } }
-    var hasLoupe = false { didSet { if hasLoupe != oldValue { showLoupe() } } }
 
     private let scroll = UIScrollView()
     private let table = UIView()
@@ -47,6 +43,11 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
     /// Where the finger is that turns the loupe's ring, as an angle around the loupe.
     private var ringAngle: CGFloat?
     var isTurningRing: Bool { ringAngle != nil }
+    private let loupeDrag = UIPanGestureRecognizer()
+    /// Where the finger touched the loupe. The drag only begins some way from there.
+    private var loupeTouch = CGPoint.zero
+    /// From that finger to the loupe's middle.
+    private var loupeGrip = CGPoint.zero
     private var lifted: (slide: SlideView, grip: CGPoint)?
     private var fittedSize = CGSize.zero
     /// Makes the table as wide as the screen.
@@ -61,12 +62,15 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
         scroll.alwaysBounceVertical = true
         scroll.addSubview(table)
         addSubview(scroll)
-        loupe.isHidden = true
         loupe.onLoad = { [weak self] in self?.updateLoupe() }
-        loupe.onClose = { [weak self] in self?.actions.closeLoupe() }
-        loupe.onNextStrength = { [weak self] in
+        loupe.onActivate = { [weak self] in
             guard let self else { return }
-            self.actions.setLoupeStrength(LoupeView.strength(after: loupeStrength))
+            glideLoupe(out: !loupe.isInUse)
+        }
+        loupe.onAdjust = { [weak self] step in
+            guard let self else { return }
+            loupeStrength = LoupeView.strength(loupeStrength, changedBy: step)
+            self.actions.setLoupeStrength(loupeStrength)
         }
         addSubview(loupe)
         let tap = UITapGestureRecognizer(target: self, action: #selector(tapped))
@@ -76,7 +80,11 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
         hold.minimumPressDuration = 0.3
         hold.delegate = self
         scroll.addGestureRecognizer(hold)
-        loupe.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(loupeDragged)))
+        loupeDrag.addTarget(self, action: #selector(loupeDragged))
+        loupeDrag.maximumNumberOfTouches = 1    // a second finger would make it jump
+        loupeDrag.delegate = self
+        loupe.addGestureRecognizer(loupeDrag)
+        loupe.addGestureRecognizer(UITapGestureRecognizer(target: self, action: #selector(loupeTapped)))
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -88,9 +96,15 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
         guard bounds.size != fittedSize, bounds.width > 0 else { return }
         fittedSize = bounds.size
         scroll.frame = bounds
-        loupe.center = CGPoint(x: bounds.midX, y: bounds.midY)
+        loupe.isInUse = false
+        loupe.center = loupeCorner
         scroll.contentOffset = CGPoint(x: 0, y: -insets.top)
         placeAll()
+    }
+
+    private func changeInsets() {
+        scroll.contentInset = insets
+        if !loupe.isInUse { loupe.center = loupeCorner }
     }
 
     private func placeAll() {
@@ -187,7 +201,8 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
 
     /// A touch that stops the moving table is not a tap on a picture.
     func gestureRecognizer(_ recognizer: UIGestureRecognizer, shouldReceive touch: UITouch) -> Bool {
-        !(recognizer is UITapGestureRecognizer) || !scroll.isDecelerating
+        if recognizer == loupeDrag, loupeDrag.numberOfTouches == 0 { loupeTouch = touch.location(in: self) }
+        return !(recognizer is UITapGestureRecognizer) || !scroll.isDecelerating
     }
 
     /// A finger that rests on the empty table must not keep it from moving.
@@ -226,9 +241,42 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
 
     // MARK: The loupe
 
-    private func showLoupe() {
-        loupe.isHidden = !hasLoupe
-        updateLoupe()
+    /// Where its middle is while it rests: above the keys, with about a third of it on the screen.
+    private var loupeCorner: CGPoint {
+        CGPoint(x: bounds.maxX + LoupeView.diameter * 0.19, y: bounds.maxY - insets.bottom - LoupeView.diameter / 2)
+    }
+
+    /// Where its middle may be let go. Anywhere else it goes back to its corner.
+    private var loupeArea: CGRect {
+        let edge: CGFloat = 12
+        return bounds.inset(by: insets).inset(by: UIEdgeInsets(top: edge, left: edge, bottom: 0, right: edge))
+    }
+
+    /// The middle of the picture that is nearest to the middle of the screen, where often only a gap is. The middle of the
+    /// screen if there is none in reach.
+    private var loupeTarget: CGPoint {
+        let middle = CGPoint(x: bounds.midX, y: bounds.midY), start = table.convert(middle, from: self)
+        func distance(_ slide: TableLayout.Slide) -> CGFloat { hypot(slide.center.x - start.x, slide.center.y - start.y) }
+        guard let nearest = layout.slides.min(by: { distance($0) < distance($1) }) else { return middle }
+        let target = table.convert(nearest.center, to: self)
+        return loupeArea.contains(target) ? target : middle
+    }
+
+    /// Takes the loupe to a picture, or back to its corner.
+    private func glideLoupe(out: Bool) {
+        let target = out ? loupeTarget : loupeCorner
+        scroll.isUserInteractionEnabled = false     // the second tap of two must not open the picture below
+        UIView.animate(withDuration: UIAccessibility.isReduceMotionEnabled ? 0 : 0.32, delay: 0, options: .curveEaseOut) { [self] in
+            loupe.center = target
+            updateLoupe()
+            loupe.isInUse = out
+        } completion: { [scroll] _ in
+            scroll.isUserInteractionEnabled = true
+        }
+    }
+
+    @objc private func loupeTapped() {
+        if !loupe.isInUse { glideLoupe(out: true) }
     }
 
     private func changeStrength() {
@@ -236,34 +284,35 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
         updateLoupe()
     }
 
-    /// A finger on the ring turns it, which sets the strength. Anywhere else it moves the loupe.
+    /// A finger on the ring turns it, which sets the strength. Anywhere else, or while the loupe rests, it moves the loupe.
     @objc private func loupeDragged(_ pan: UIPanGestureRecognizer) {
-        let move = pan.translation(in: self), point = pan.location(in: self)
-        if pan.state == .began { ringAngle = loupe.ringAngle(at: CGPoint(x: point.x - move.x, y: point.y - move.y)) }
-        if let last = ringAngle {
-            let angle = loupe.angle(at: point)
-            loupeStrength = LoupeView.strength(loupeStrength, turnedBy: remainder(angle - last, 2 * .pi))
-            ringAngle = angle
-            if pan.state == .ended || pan.state == .cancelled {
-                ringAngle = nil
-                loupeStrength = (loupeStrength * 10).rounded() / 10     // as the key shows it
-                actions.setLoupeStrength(loupeStrength)
-            }
+        let point = pan.location(in: self), hasEnded = pan.state == .ended || pan.state == .cancelled
+        if pan.state == .began {
+            ringAngle = loupe.isInUse ? loupe.ringAngle(at: loupeTouch) : nil
+            loupeGrip = CGPoint(x: loupe.center.x - loupeTouch.x, y: loupe.center.y - loupeTouch.y)
+        }
+        if let ringAngle {
+            turnRing(from: ringAngle, to: loupe.angle(at: point), hasEnded: hasEnded)
         } else {
-            pan.setTranslation(.zero, in: self)
-            moveLoupe(to: CGPoint(x: loupe.center.x + move.x, y: loupe.center.y + move.y))
+            moveLoupe(to: CGPoint(x: point.x + loupeGrip.x, y: point.y + loupeGrip.y), hasEnded: hasEnded)
         }
     }
 
-    private func moveLoupe(to point: CGPoint) {
-        let area = bounds.inset(by: insets)     // never lost under the keys
-        loupe.center = CGPoint(x: min(area.maxX, max(area.minX, point.x)), y: min(area.maxY, max(area.minY, point.y)))
-        loupe.placeKeys(onLeft: loupe.frame.maxX > bounds.maxX)
-        updateLoupe()
+    private func turnRing(from last: CGFloat, to angle: CGFloat, hasEnded: Bool) {
+        loupeStrength = LoupeView.strength(loupeStrength, turnedBy: remainder(angle - last, 2 * .pi))
+        ringAngle = hasEnded ? nil : angle
+        if hasEnded { actions.setLoupeStrength(loupeStrength) }
     }
 
+    private func moveLoupe(to point: CGPoint, hasEnded: Bool) {
+        loupe.center = point
+        loupe.isInUse = true        // an animation here would cancel the drag
+        updateLoupe()
+        if hasEnded, !loupeArea.contains(point) { glideLoupe(out: false) }
+    }
+
+    /// Lays the pictures below the loupe out in it. Also while it rests, so that they are in place when it glides out.
     private func updateLoupe() {
-        guard hasLoupe else { return }
         let point = table.convert(loupe.center, from: self)
         loupe.show(Array(slides.values), around: point, scale: scale * CGFloat(loupeStrength)) { [actions] in await actions.picture($0, true) }
     }

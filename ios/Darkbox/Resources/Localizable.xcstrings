@@ -507,6 +507,17 @@
         }
       }
     },
+    "安全灯图标" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Safelight icon"
+          }
+        }
+      }
+    },
     "宽体字" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1024,17 +1035,6 @@
         }
       }
     },
-    "收起放大镜" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Put the loupe away"
-          }
-        }
-      }
-    },
     "放下相机" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1046,24 +1046,24 @@
         }
       }
     },
-    "放大倍数" : {
+    "放大 %@ 倍" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Magnification"
+            "value" : "Enlarges %@ times"
           }
         }
       }
     },
-    "放大镜" : {
+    "放大镜图标" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Loupe"
+            "value" : "Loupe icon"
           }
         }
       }
@@ -1178,24 +1178,13 @@
         }
       }
     },
-    "暗盒图标" : {
+    "暗盒" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Darkbox icon"
-          }
-        }
-      }
-    },
-    "暗盒筒图标" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Cassette icon"
+            "value" : "Darkbox"
           }
         }
       }
@@ -1651,17 +1640,6 @@
         }
       }
     },
-    "白色纸盒图标" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "White carton icon"
-          }
-        }
-      }
-    },
     "相纸" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1728,6 +1706,17 @@
         }
       }
     },
+    "系统已减弱动态效果" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Reduce Motion is on"
+          }
+        }
+      }
+    },
     "红通道过曝 %@" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1779,6 +1768,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Tint"
+          }
+        }
+      }
+    },
+    "胶卷图标" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Film icon"
           }
         }
       }
@@ -1867,6 +1867,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Light table"
+          }
+        }
+      }
+    },
+    "观片镜" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Loupe"
           }
         }
       }
@@ -2124,6 +2135,17 @@
         }
       }
     },
+    "镜头图标" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Lens icon"
+          }
+        }
+      }
+    },
     "风景" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2142,17 +2164,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Saturation"
-          }
-        }
-      }
-    },
-    "黑色纸盒图标" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Black carton icon"
           }
         }
       }
