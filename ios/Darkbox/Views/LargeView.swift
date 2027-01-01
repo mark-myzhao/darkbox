@@ -1,7 +1,7 @@
 import SwiftUI
 
 /// The picture on the whole screen, as it would be saved, or the negative if it is not developed yet.
-/// A sideways swipe shows the next picture, a downward one goes back. So does a tap on a negative.
+/// A sideways swipe shows the next picture, a downward one goes back. So does a tap, if it was opened from the viewing table.
 struct LargeView: View {
     @Environment(Darkroom.self) private var room
     @State private var drag = CGSize.zero
@@ -12,7 +12,7 @@ struct LargeView: View {
             Color(hex: 0x0B0A09).opacity(room.isViewing ? 0.9 : 1)      // the viewing table shows through
             if let renderer = room.renderer {
                 ZoomPicture(job: room.enlargedJob(), renderer: renderer, onSwipe: { drag = $0 }, onSwipeEnd: finish, onHold: hold,
-                            onZoom: { isZoomed = $0 }, onPinchOut: close, onTap: room.frame?.exposure == nil ? nil : close)
+                            onZoom: { isZoomed = $0 }, onPinchOut: close, onTap: room.isViewing ? close : nil)
                     .offset(drag)
                     .opacity(max(0.35, 1 - drag.height / 400))
                     .accessibilityElement()
