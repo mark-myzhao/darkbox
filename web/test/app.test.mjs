@@ -111,11 +111,16 @@ async function removeOpenPhoto(page) {
   await click(page, '#delgo');
 }
 
-// Imports film scans through the loading sheet, with the box of the given film chosen.
-async function importFilm(page, film, files) {
+// Opens the loading sheet with the box of the given film in the middle.
+async function chooseFilm(page, film) {
   await page.evaluate(() => __app.openNew('shoot'));
   await page.evaluate(film => document.querySelector(`#nr .slide[data-v=${film}]`).scrollIntoView({ inline: 'center', block: 'nearest', behavior: 'instant' }), film);
   await page.waitForFunction(film => document.querySelector('#nr .slide[aria-current]')?.dataset.v === film, film);
+}
+
+// Imports film scans through the loading sheet, with the box of the given film chosen.
+async function importFilm(page, film, files) {
+  await chooseFilm(page, film);
   await page.locator('#nrimp').tap();
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#nrneg').tap()]);
   await chooser.setFiles(files);
@@ -258,7 +263,7 @@ test('the developing line shows the stages of the photo, and touch moves through
   assert.equal(await stage(), '显影');
   const lastStage = () => page.evaluate(() => [...document.querySelectorAll('#slot canvas')].at(-1).toDataURL());
   const before = await lastStage();
-  await page.locator('#films .tile').first().tap();
+  await click(page, '#spaper [data-v=kodak_2383]');
   await page.waitForFunction(before => [...document.querySelectorAll('#slot canvas')].at(-1).toDataURL() !== before, before);
 
   const touch = await page.context().newCDPSession(page);
@@ -308,10 +313,10 @@ test('photos and adjustments come back looking the same', async t => {
     exposure.dispatchEvent(new Event('change'));
   });
   await addPhotos(page, 2, { negative: true });
-  const before = [await displayed(page, '导入 1'), await displayed(page, '底片 1')].flat();
+  const before = [await displayed(page, 'PORTRA 400'), await displayed(page, '底片 1')].flat();
   await relaunch(page);
   assert.equal(await page.evaluate(() => document.body.dataset.kind), 'negative');
-  const after = [await displayed(page, '导入 1'), await displayed(page, '底片 1')].flat();
+  const after = [await displayed(page, 'PORTRA 400'), await displayed(page, '底片 1')].flat();
   const difference = Math.max(...after.map((value, i) => Math.abs(value - before[i])));
   assert.ok(difference < 3, `colours moved by ${difference}`);
   assert.equal((await summary(page)).frames, 4);
@@ -353,13 +358,13 @@ test('the viewing table shows every roll, and pictures stay where they were laid
     return target;
   };
 
-  await page.locator('#shtb').tap();
+  await page.locator('#tbb').tap();
   await isPainted();
   const shot = await lay(0, 40, 90), photo = await lay(3, -50, 60);
   await relaunch(page);
 
   // The photos belong to a roll that is not open, so none of them is loaded yet.
-  await page.locator('#shtb').tap();
+  await page.locator('#tbb').tap();
   const { x, y } = await card(2);
   await page.touchscreen.tap(x, y);
   await page.waitForFunction(() => document.getElementById('big').open && document.getElementById('bigi').naturalWidth > 0);
@@ -620,6 +625,30 @@ test('the roll menu opens from the camera while the film strip is away', async t
   await page.locator('#shmemo').tap();
   await page.locator('#rollmenu [role=menuitemradio]').first().tap({ timeout: 5000 });
   assert.equal((await summary(page)).state, 'work');
+});
+
+test('imported photos share the film of their roll, which cannot be changed', async t => {
+  const page = await openApp(await newContext(t));
+  const rolls = () => page.evaluate(() => __app.rolls.map(roll => [roll.film, __app.F.filter(frame => frame.roll === roll.id && frame.sim.film === roll.film).length]));
+  const importPhotos = async film => {
+    await chooseFilm(page, film);
+    await page.locator('#nrimp').tap();
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.locator('#nrph').tap()]);
+    await chooser.setFiles({ name: 'photo.jpg', mimeType: 'image/jpeg', buffer: photo });
+    await page.waitForFunction(film => __app.F.at(-1)?.sim.film === film && Darkbox.isReady(__app.F.at(-1)), film);
+  };
+  const photo = Buffer.from(await page.evaluate(async () => {
+    const canvas = Object.assign(document.createElement('canvas'), { width: 600, height: 400 });
+    canvas.getContext('2d').fillRect(0, 0, 300, 400);
+    return [...new Uint8Array(await (await new Promise(done => canvas.toBlob(done, 'image/jpeg'))).arrayBuffer())];
+  }));
+  await importPhotos('kodak_gold_200');
+  await importPhotos('kodak_ektar_100');
+  await relaunch(page);
+  await addPhotos(page, 1);                       // joins the open roll
+  assert.deepEqual(await rolls(), [['kodak_gold_200', 1], ['kodak_ektar_100', 2]]);
+  assert.deepEqual(await page.evaluate(() => ['lockbox', 'films'].map(id => document.getElementById(id).offsetHeight > 0)), [true, false]);
+  assert.deepEqual(page.errors, []);
 });
 
 test('everything imported as a negative stays one', async t => {
@@ -999,11 +1028,12 @@ test('a shot still being encoded is developed with the others', async t => {
 test('a shot still being encoded stays on its roll when another one is opened', async t => {
   const page = await openApp(await newContext(t));
   await addPhotos(page, 1);
+  await page.evaluate(() => { __app.rolls[0].name = 'photos'; });
   await startRoll(page, 0);
   const shootAndLeave = () => page.evaluate(() => {
     document.getElementById('shut').click();
     document.getElementById('dev').click();
-    openRollNamed('导入 1');
+    openRollNamed('photos');
   });
   await shootAndLeave();
   await page.waitForFunction(() => __app.rolls[1].shots.length === 1);
@@ -1166,7 +1196,7 @@ test('a slow photo does not undo switching to another roll', async t => {
   await flush(page);
   await page.reload();
   await page.waitForFunction(() => self.Darkbox?.isOpen);
-  await page.evaluate(() => openRollNamed('导入 1'));
+  await page.evaluate(() => openRollNamed('PORTRA 400'));
   await page.waitForTimeout(2500);
   assert.equal(await page.evaluate(() => document.body.dataset.kind), 'digital');
 });
@@ -1289,7 +1319,7 @@ test('an update replaces an untouched page at once, and is offered on a used one
   await publish(1);
   await page.waitForFunction(() => self.publishedVersion === 1);
   await ready(page);
-  await page.locator('h1').tap();
+  await page.locator('.band').tap();
   await publish(2);
   await page.getByRole('button', { name: '重新载入' }).tap();
   await page.waitForFunction(() => self.publishedVersion === 2);

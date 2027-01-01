@@ -222,13 +222,6 @@ async function bigShow(){const x=f(),q=++bseq,wanted=()=>q===bseq;
     find: 'openLast();return}}all()};',
     replace: "openLast();return}}solve();F.forEach((_,i)=>thumb(i));if(cur<0){ui();draw()}else sel(cur)};"
   },
-  {
-    // From artifact 1798770611-0661, whose other changes are not synced yet: drop this with the next sync,
-    // if that closes on the click too. Closing on pointerup lets the click press the table's buttons.
-    name: 'a tap on a picture opened from the viewing table goes back to it',
-    find: "if(e.type==='pointerup')bzoom(bz>1?1:2.5,e.clientX,e.clientY,true);return}",
-    replace: "if(e.type==='pointerup'){if(tb.open&&bz<=1)big.addEventListener('click',bigClose,{once:true});else bzoom(bz>1?1:2.5,e.clientX,e.clientY,true)}return}"
-  },
   // The viewing table shows frames of every roll, so most of them are not prepared, and preparing
   // them may drop the texture of the frame behind the table.
   {
@@ -268,6 +261,56 @@ async function bigShow(){const x=f(),q=++bseq,wanted=()=>q===bseq;
   r.state=ids.length?'done':'shooting';loads--;
   $('shmsg').textContent='';if(failed.length)Darkbox.showNotice(failed.length+' 张没有冲出来，留在待冲扫的卷里','dismiss');
   if(!ids.length){openRoll(r);return}`
+  },
+  // Changes from artifact 1798773984-70bd that Mingyu asked for. Its new roll key is still to be
+  // approved, so the version is not synced as a whole yet; the sync makes this block obsolete.
+  {
+    // Closing on pointerup would let the click of the same tap press the table's buttons.
+    name: 'a tap on a picture opened from the viewing table goes back to it',
+    find: "if(e.type==='pointerup')bzoom(bz>1?1:2.5,e.clientX,e.clientY,true);return}",
+    replace: "if(e.type==='pointerup'){if(tb.open&&bz<=1)big.addEventListener('click',bigClose,{once:true});else bzoom(bz>1?1:2.5,e.clientX,e.clientY,true)}return}"
+  },
+  {
+    name: 'imported photos belong to a roll of one film',
+    find: "let n=0;if(newImp){newImp=false;newRoll('sim')}loads++;",
+    replace: `let n=0,R=roll();if(newImp||!R||!(R.ph||R.kind==='sim')){newImp=false;const m=FM(baseOf(SIM.film))||LM.films[0];prune();R=newRoll('shoot',{film:SIM.film,paper:paperFor(SIM.film)||SIM.paper,fmt:fmtFor(m.id),cap:fmtFor(m.id)==='135'?36:12,name:FM(SIM.film).label,ph:true})}const lk=R.ph?{film:R.film,paper:R.paper}:{film:SIM.film,paper:SIM.paper};loads++;`
+  },
+  {
+    name: 'imported photos get the film of their roll',
+    find: "roll:rollFor('sim').id,base:null,gray:null,sim:{film:SIM.film,paper:SIM.paper,ev:EV0}};",
+    replace: 'roll:R.id,base:null,gray:null,sim:{...lk,ev:EV0}};'
+  },
+  {
+    name: 'photos can be added to an imported roll',
+    find: "r&&r.imp?body.dataset.imp='1'",
+    replace: "r&&(r.imp||r.ph)?body.dataset.imp='1'"
+  },
+  {
+    name: 'no mark in the header',
+    find: '<h1 class="wordmark" aria-label="暗盒">',
+    through: '</h1>',
+    replace: '<h1 class="wordmark" aria-label="暗盒"></h1>'
+  },
+  {
+    name: 'the heading takes no room in the header',
+    find: '.band .wordmark { display: flex; align-items: center; margin: 0; }',
+    replace: '.band .wordmark { width: 0; height: 34px; margin: 0; overflow: hidden; font-size: 0; }'
+  },
+  {
+    name: 'no second key to the viewing table on the camera',
+    find: "/* Header mark: printed in the board's ink like the rest of the box */",
+    replace: '#shtb { display: none !important; }\n.cam-r .btn { min-width: 84px; }'
+  },
+  {
+    name: 'viewing table icon',
+    find: 'id="tbb" aria-label="观片台" aria-haspopup="dialog"><svg',
+    through: '</svg>',
+    replace: 'id="tbb" aria-label="观片台" aria-haspopup="dialog"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M5 6.500h14l2.500 10.500h-19z"/><path d="M2.500 17v2.500h19V17"/><path d="M8.200 9.500h3l-.3 4.500H7.300zM13 9.500h3l.9 4.500h-3.600z" stroke-width="1.500"/></svg>'
+  },
+  {
+    name: 'longer lamp slider',
+    find: '.tb-bar .tb-sl { flex: none; width: 92px;',
+    replace: '.tb-bar .tb-sl { flex: none; width: clamp(92px, 100vw - 290px, 180px);'
   }
 ];
 

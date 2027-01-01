@@ -73,7 +73,7 @@ body[data-state="shoot"] { touch-action: none; }
 /* In an app opened from the Home Screen, iOS blurs whatever is under the status bar unless a fixed
    or sticky element with a plain background-color is at the top; it then extends that colour.
    The negative offset lets the header scroll away with the page, its shadow included. */
-body .band { position: sticky; top: calc(-1 * var(--band-h) - 20px); }
+body .band { position: sticky; top: calc(-1 * var(--band-h) - 20px); transition: none; }   /* install.js has iOS read the colour again at once */
 /* The colour must include the dark theme's dimming, which upstream does with a filter. */
 :root[data-theme="dark"] .band {
   filter: none !important;

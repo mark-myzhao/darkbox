@@ -20,10 +20,20 @@ if (navigator.serviceWorker) {
   });
 }
 {
-  const themeColor = document.querySelector('meta[name="theme-color"]');
+  const themeColor = document.querySelector('meta[name="theme-color"]'), header = document.querySelector('.band');
+  let shown;
   const sync = () => {
     const sleeve = getComputedStyle(document.body).getPropertyValue('--sleeve').trim();
+    const colour = getComputedStyle(header).backgroundColor;
     if (sleeve) themeColor.content = sleeve;
+    if (colour === shown) return;
+    shown = colour;
+    // In an app opened from the Home Screen, iOS 26 colours the status bar like the sticky header. It
+    // kept the old colour when only the colour changed, so make it look at the header afresh.
+    header.style.position = 'static';
+    header.getBoundingClientRect();
+    header.style.position = '';
   };
-  new MutationObserver(sync).observe(document.body, { attributes: true, attributeFilter: ['style'] });
+  for (const element of [document.body, document.documentElement])
+    new MutationObserver(sync).observe(element, { attributes: true, attributeFilter: ['style', 'data-theme'] });
 }
