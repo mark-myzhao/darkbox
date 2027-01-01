@@ -1026,6 +1026,40 @@ test('closing the app while developing loses nothing', async t => {
   assert.deepEqual(await summary(reopened), { frames: 4, readable: 4, shots: [0], state: 'work', notice: '' });
 });
 
+test('locking the phone during the rewind does not hold up developing and saving', async t => {
+  const context = await newContext(t, { reducedMotion: 'no-preference' }), page = await openApp(context);
+  await startRoll(page, 2);
+  await page.evaluate(() => {
+    __app.develop();
+    window.requestAnimationFrame = () => 0;   // what a hidden page gets
+    Object.defineProperty(document, 'hidden', { get: () => true });
+    document.dispatchEvent(new Event('visibilitychange'));
+  });
+  await page.waitForFunction(() => __app.rolls[0].state === 'done');
+  await flush(page);
+  await page.close();
+  const reopened = await openApp(context);
+  assert.deepEqual(await summary(reopened), { frames: 2, readable: 2, shots: [0], state: 'work', notice: '' });
+});
+
+test('two rolls developed shortly after each other are both finished', async t => {
+  const page = await openApp(await newContext(t, { reducedMotion: 'no-preference' }));
+  await startRoll(page, 2);
+  await click(page, '#shback');
+  await startRoll(page, 1);
+  await page.evaluate(async () => {
+    __app.rolls[0].name = 'first';
+    __app.develop();
+    while (!__app.F.length) await new Promise(resolve => setTimeout(resolve));   // its picture is ready, its rewind still runs
+    openRollNamed('first');
+    __app.develop();
+  });
+  await page.waitForFunction(() => __app.rolls.every(roll => roll.state === 'done'));
+  await ready(page);
+  await relaunch(page);
+  assert.equal((await summary(page)).readable, 3);
+});
+
 test('the finder stays visible after a shot when motion is reduced', async t => {
   const page = await openApp(await newContext(t));
   await startRoll(page, 1);

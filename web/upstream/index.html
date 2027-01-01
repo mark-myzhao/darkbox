@@ -2468,20 +2468,21 @@ body[data-state="work"] .tool::before { inset: -3px -5px; }
 /*UNIFY-END*/
 /*MOTION-START*/
 /* Rewind: after Develop the roll's cassette stands in the finder, the strip runs back into it and the counter runs down to 00.
-   The cassette is the roll key's picture (720 units square; --lipx and --mid are its film slot), the progress text sits under it. */
+   The cassette is the roll key's picture, a square of 720 units; --lx and --my are its film slot and --fh the film's height, as shares of that square.
+   The square follows the finder's width, so nothing is cut on narrow phones. The progress text sits under it. */
 .rw { display: none; }
-body[data-shot="dev"] .rw { --k: .4px; --lipx: 529; --mid: 381; --fh: 327.6; display: block; position: absolute; left: calc(46% - var(--lipx) * var(--k)); top: calc(44% - var(--mid) * var(--k)); width: calc(720 * var(--k)); height: calc(720 * var(--k)); pointer-events: none; }
-body[data-shot="dev"][data-fmt="120"] .rw { --k: .3px; --lipx: 592.3; --mid: 392; --fh: 452; }
+body[data-shot="dev"] .rw { --lx: 73.47%; --my: 52.92%; --fh: 45.5%; --ft: 30.17%; display: block; position: absolute; left: 46%; top: 44%; width: min(288px, 77%); aspect-ratio: 1; transform: translate(calc(0px - var(--lx)), calc(0px - var(--my))); pointer-events: none; }
+body[data-shot="dev"][data-fmt="120"] .rw { --lx: 82.26%; --my: 54.44%; --fh: 62.78%; --ft: 23.06%; width: min(216px, 58%); }
 .rw > i { position: absolute; inset: 0; background: center / 100% 100% no-repeat; }
 .rw-t { background-color: color-mix(in oklab, var(--sleeve) 94%, #8A7F68); -webkit-mask: var(--s3-duo135m) center / 100% 100% no-repeat; mask: var(--s3-duo135m) center / 100% 100% no-repeat; }
 .rw > .rw-s { z-index: 2; background-image: var(--s3-duo135); filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .5)); }
 body[data-fmt="120"] .rw-t { -webkit-mask-image: var(--s3-duo120m); mask-image: var(--s3-duo120m); }
 body[data-fmt="120"] .rw > .rw-s { background-image: var(--s3-duo120); }
 .rw[data-art] .rw-t { display: none; }
-.rw-film { --h: calc(var(--fh) * var(--k)); display: none; position: absolute; z-index: 1; left: calc(var(--lipx) * var(--k) - 2px); top: calc((var(--mid) - var(--fh) / 2) * var(--k)); width: 150vw; height: var(--h); overflow: hidden; }
+.rw-film { display: none; position: absolute; z-index: 1; left: calc(var(--lx) - 2px); top: var(--ft); width: 150vw; height: var(--fh); overflow: hidden; container-type: size; }
 body[data-rw] .rw-film { display: block; }
 .rw-film::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 28px; background: linear-gradient(90deg, rgba(0, 0, 0, .85), rgba(0, 0, 0, .3) 40%, transparent); }
-.rw-film i { position: absolute; inset: 0; border-radius: 0 3px 3px 0; background:
+.rw-film i { --h: 100cqh; position: absolute; inset: 0; border-radius: 0 3px 3px 0; background:
     linear-gradient(90deg, #1B0B08 52%, transparent 0) 0 6% / calc(var(--h) * .136) 8.5% repeat-x,
     linear-gradient(90deg, #1B0B08 52%, transparent 0) 0 94% / calc(var(--h) * .136) 8.5% repeat-x,
     linear-gradient(90deg, transparent 2.6%, #3A2A20 0 97.4%, transparent 0) 0 50% / calc(var(--h) * 1.086) 68.6% repeat-x,
@@ -2879,7 +2880,7 @@ try{tbFlick=localStorage.getItem('darkbox-flicker')==='1'}catch(_){}
   seg('setfl',v=>{tbFlick=v==='on';try{tbFlick?localStorage.setItem('darkbox-flicker','1'):localStorage.removeItem('darkbox-flicker')}catch(_){}show()});mq.addEventListener('change',show);show()}
 // Sounds are off until chosen in the settings. They are synthesised: short bursts of filtered noise, nothing is loaded
 let sndOn=false,actx=null;try{sndOn=localStorage.getItem('darkbox-sound')==='1'}catch(_){}
-function snd(){if(!sndOn)return null;try{actx=actx||new(self.AudioContext||self.webkitAudioContext)();if(actx.state==='suspended')actx.resume();return actx}catch(_){return null}}
+function snd(){if(!sndOn)return null;try{actx=actx||new(self.AudioContext||self.webkitAudioContext)();if(actx.state!=='running')actx.resume().catch(()=>{});return actx}catch(_){return null}}
 function tick(a,out,t,f,g,d){const n=Math.ceil(a.sampleRate*d),b=a.createBuffer(1,n,a.sampleRate),c=b.getChannelData(0);for(let i=0;i<n;i++)c[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);const s=a.createBufferSource(),q=a.createBiquadFilter(),v=a.createGain();s.buffer=b;q.type='bandpass';q.frequency.value=f;q.Q.value=1.2;v.gain.value=g;s.connect(q).connect(v).connect(out);s.start(t)}
 // film advance: a run of ratchet clicks that slows down, then the lever's stop
 function sndAdvance(){const a=snd();if(!a)return;const t=a.currentTime+.16;for(let i=0;i<7;i++)tick(a,a.destination,t+i*.024+i*i*.0012,2600+i*90,.11,.018);tick(a,a.destination,t+.25,900,.3,.05)}
@@ -3216,7 +3217,7 @@ function ecUi(){const r=roll(),v=r&&r.ec||0;$('ecv').textContent=v?(v>0?'+':'−
   e.addEventListener('pointermove',ev=>{if(!d)return;const dx=ev.clientX-d.x;if(Math.abs(dx)>4)d.moved=true;if(!d.moved)return;off=d.off+dx;w.style.backgroundPositionX=off+'px';const i=Math.max(0,Math.min(ECS.length-1,d.i+Math.round(dx/STEP)));if(i!==ecI(roll()))ecSet(i)});
   const up=ev=>{if(d&&!d.moved){if(d.out)ecSet(3);else{const r=w.getBoundingClientRect();ecSet(d.i+(ev.clientX>=r.left+r.width/2?1:-1));off+=ev.clientX>=r.left+r.width/2?STEP:-STEP;w.style.backgroundPositionX=off+'px'}}d=null};e.addEventListener('pointerup',up);e.addEventListener('pointercancel',()=>{d=null});
   e.addEventListener('keydown',ev=>{const k=ev.key,s=k==='ArrowRight'||k==='ArrowUp'?1:k==='ArrowLeft'||k==='ArrowDown'?-1:0;if(s){ev.preventDefault();ecSet(ecI(roll())+s)}else if(k==='Home'||k==='0'){ev.preventDefault();ecSet(3)}})}
-function takeShot(b){const r=roll();if(!r||r.state!=='shooting'||r.shots.length>=r.cap||!b)return;b.ec=r.ec||0;r.shots.push(b);const fd=$('finder');fd.classList.remove('snap');void fd.offsetWidth;fd.classList.add('snap');const c=$('cam');c.classList.remove('adv');void c.offsetWidth;c.classList.add('adv');$('shn').dataset.prev=$('shn').textContent;sndAdvance();rollMenu();shootUi()}
+function takeShot(b){const r=roll();if(!r||r.state!=='shooting'||r.shots.length>=r.cap||!b)return;b.ec=r.ec||0;r.shots.push(b);const fd=$('finder');fd.classList.remove('snap');void fd.offsetWidth;fd.classList.add('snap');const c=$('cam');c.classList.remove('adv');void c.offsetWidth;c.classList.add('adv');$('shn').dataset.prev=$('shn').textContent;clearTimeout(advT);advT=setTimeout(()=>{c.classList.remove('adv');delete $('shn').dataset.prev},700);sndAdvance();rollMenu();shootUi()}
 $('shut').onclick=()=>{const v=$('vf');if(cam&&v.videoWidth){const w=v.videoWidth,h=v.videoHeight,g=frameOf(roll(),w,h),cw=g.fw,ch=g.fh;   // the part of the live view inside the bright frame
   const c=document.createElement('canvas');c.width=cw;c.height=ch;c.getContext('2d').drawImage(v,(w-cw)/2,(h-ch)/2,cw,ch,0,0,cw,ch);c.toBlob(takeShot,'image/jpeg',.95)}else $('shf').click()};
 $('shf').onchange=e=>{const fs=[...e.target.files];e.target.value='';for(const b of fs)takeShot(b)};
@@ -3227,13 +3228,15 @@ async function develop(){const r=roll();if(!r||r.state!=='shooting'||!r.shots.le
   for(const s of r.shots){$('shmsg').textContent='冲扫 '+(++n)+'/'+r.shots.length;try{const b=await cropTo(s,r.fmt),im=await E.loadPhoto(b),x={...im,at:r.at||Date.now(),...((r.tbs||[])[n-1]?{tb:r.tbs[n-1]}:{}),blob:b,ref:null,name:r.name.replace(/\s+/g,'')+'_'+String(n).padStart(2,'0'),demo:false,rot:0,rot0:0,flip:false,adj:zero(),stock:'sim', roll:r.id,base:null,gray:null,sim:{film:r.film,paper:r.paper,ev:+Math.max(-2,Math.min(1.5,EV0+(s.ec||0))).toFixed(1)}};await simLoad(x);ids.push(push(x))}catch(_){}}
   await rwP;r.shots=[];delete r.tbs;r.state='done';loads--;$('shmsg').textContent='';if(!ids.length){rolls.splice(rolls.indexOf(r),1);cr.digital=null;openRoll(rolls.find(q=>q.kind!=='neg'));return}for(const i of ids)thumb(i);setTab('look');sel(ids[0]);T=START();play()}
 // Rewind: the strip runs back into the roll's cassette and the counter runs down to 00, in about a second; a tap on the finder skips it
-let rwEnd=null,rwP=null;
+let rwEnd=null,rwP=null,advT=0;
 function rewind(n){const a=$('rollartn').parentNode,w=$('rw');w.children[1].style.backgroundImage=a.children[1].style.backgroundImage;a.dataset.art?w.dataset.art=a.dataset.art:delete w.dataset.art;
   const D=matchMedia('(prefers-reduced-motion: reduce)').matches?0:Math.min(1.1,.7+n*.02);
-  return new Promise(res=>{let raf=0,t0=0,mute=()=>{};const end=()=>{cancelAnimationFrame(raf);mute();rwEnd=null;delete body.dataset.rw;$('shn').textContent='00';res()};if(!D){setTimeout(end,0);return}
-    rwEnd=end;body.dataset.rw='1';w.style.setProperty('--rwd',D+'s');mute=sndRewind(D);
-    const step=t=>{t0=t0||t;const p=Math.min(1,(t-t0)/(D*1000)),e=p*p*(3-2*p);$('shn').textContent=String(Math.round(n*(1-e))).padStart(2,'0');if(p<1)raf=requestAnimationFrame(step);else{mute=()=>{};setTimeout(()=>{if(rwEnd===end)end()},160)}};raf=requestAnimationFrame(step)})}
-$('finder').addEventListener('click',()=>{if(rwEnd)rwEnd()});$('shut').addEventListener('pointerdown',snd);
+  // The rewind must end by itself whatever happens to the page: a timer backs up the frame clock, and a hidden page ends it at once.
+  // Only the newest rewind owns the finder, and only the roll it belongs to gets its numbers
+  return new Promise(res=>{let raf=0,t0=0,late=0,done=false,mute=()=>{};const r=roll(),show=k=>{if(roll()===r)$('shn').textContent=String(k).padStart(2,'0')},end=()=>{if(done)return;done=true;clearTimeout(late);cancelAnimationFrame(raf);document.removeEventListener('visibilitychange',end);mute();if(rwEnd===end){rwEnd=null;delete body.dataset.rw}show(0);res()};if(!D){setTimeout(end,0);return}
+    rwEnd=end;body.dataset.rw='1';late=setTimeout(end,D*1000+500);document.addEventListener('visibilitychange',end);w.style.setProperty('--rwd',D+'s');mute=sndRewind(D);
+    const step=t=>{t0=t0||t;const p=Math.min(1,(t-t0)/(D*1000)),e=p*p*(3-2*p);show(Math.round(n*(1-e)));if(p<1)raf=requestAnimationFrame(step);else{mute=()=>{};setTimeout(end,160)}};raf=requestAnimationFrame(step)})}
+$('finder').addEventListener('click',()=>{if(rwEnd)rwEnd()});for(const k of['pointerdown','pointerup','click'])$('shut').addEventListener(k,snd);
 $('dev').onclick=develop;
 // ---------- Export ----------
 let dl=null;if(self.claude?.use)claude.use('downloads').then(d=>dl=d);
