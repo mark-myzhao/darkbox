@@ -758,6 +758,26 @@ function measureStripes(picture) {
   return { width: picture.width, contrast: sum / 99 };
 }
 
+test('the open frame is never hidden under the roll key', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 9, { width: 600, height: 400 });
+  for (const [width, height, side] of [[393, 700, 'x'], [1280, 620, 'y']]) {
+    await page.setViewportSize({ width, height });
+    await page.evaluate(() => { __app.go(8, 1); document.querySelector('#thumbs [aria-current]').scrollIntoView(); });
+    await page.locator('#cv').tap();
+    await page.waitForFunction(() => document.getElementById('bigi').naturalWidth > 0);
+    for (let n = 0; n < 8; n++) {
+      await page.evaluate(() => __app.bigGo(-1));
+      const overlap = await page.evaluate(side => {
+        const [key, frame] = ['rollbtn', 'thumbs'].map(id => document.getElementById(id)).map((element, i) => (i ? element.querySelector('[aria-current]') : element).getBoundingClientRect());
+        return side === 'x' ? key.right - frame.left : key.bottom - frame.top;
+      }, side);
+      assert.ok(overlap <= 0, `${width}×${height}, ${n + 1} back: ${overlap}px under the key`);
+    }
+    await page.evaluate(() => __app.bigClose());
+  }
+});
+
 test('the large view shows full detail, and follows a swipe to a photo that is not loaded yet', async t => {
   const page = await openApp(await newContext(t));
   await addPhotos(page, 1, { width: 2400, height: 1600, stripes: true });

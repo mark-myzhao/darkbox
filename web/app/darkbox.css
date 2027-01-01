@@ -67,6 +67,10 @@ body[data-state="shoot"] { touch-action: none; }
   body[data-state="shoot"] .cam { padding: 10px max(12px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left)) !important; }
 }
 
+/* The roll key stays at the start of the strip, so the open frame must stop beside it, not under it. */
+@media (max-width: 999px) { .strip { scroll-padding-left: 112px; } }
+@media (min-width: 1000px) { .strip { scroll-padding-top: 138px; } }
+
 /* Above the camera, which covers the whole screen when the phone is held sideways. */
 #rollmenu { z-index: 41; }
 
