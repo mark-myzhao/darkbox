@@ -332,6 +332,30 @@ final class DarkroomTests: XCTestCase {
         XCTAssertEqual(openDarkroom().roll?.kind, .imported)
     }
 
+    func testImportedPhotosKeepTheFilmOfTheirRoll() async throws {
+        let room = openDarkroom()
+        try await room.importPictures(incoming("photo"), as: .imported, onNewRollOf: FilmChoice(film: "kodak_ektar_100", format: .f120))
+        room.playback.stop()
+        XCTAssertEqual(room.roll?.name, "EKTAR 100")
+        XCTAssertEqual(room.roll?.format, .f120)
+        XCTAssertTrue(room.isLocked)
+        room.loadCamera(film: "kodak_portra_400", format: .f135)        // the film chosen last is another one now
+        room.leaveCamera()
+        try await room.importPictures(incoming("photo"), as: .imported, onNewRollOf: nil)
+        room.playback.stop()
+        XCTAssertEqual(room.rolls.count, 1)
+        XCTAssertEqual(room.strip.map(\.simulation), Array(repeating: Simulation(film: "kodak_ektar_100"), count: 2))
+    }
+
+    func testPhotosWithoutAFilmForTheirRollCanChangeIt() async throws {
+        let room = openDarkroom()
+        try await room.importPictures(incoming("photo"), as: .imported, onNewRollOf: nil)
+        room.playback.stop()
+        XCTAssertFalse(room.isLocked)
+        room.setFilm("kodak_ektar_100")
+        XCTAssertEqual(room.frame?.simulation?.film, "kodak_ektar_100")
+    }
+
     func testScannedReversalFilmIsShownAsItIs() async throws {
         let room = openDarkroom()
         try await room.importPictures(incoming("photo"), as: .reversal, onNewRollOf: FilmChoice(film: "fujifilm_provia_100f", format: .f120))

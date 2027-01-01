@@ -10,7 +10,6 @@ struct Band: View {
 
     var body: some View {
         HStack(spacing: 10) {
-            ApertureMark()
             Spacer(minLength: 0)
             VStack(alignment: .trailing, spacing: 0) {
                 Text(mark).font(.box(15, .extraBold)).lineLimit(1).minimumScaleFactor(0.7)
@@ -20,9 +19,9 @@ struct Band: View {
             .accessibilityHidden(true)
             HStack(spacing: 0) {
                 if !room.isViewing {
-                    key("square.grid.2x2", label: tr("观片台")) { room.startViewing() }.disabled(room.isBusy)
+                    key(LightTableIcon(), label: tr("观片台")) { room.startViewing() }.disabled(room.isBusy)
                 }
-                key("gearshape", label: tr("设置")) { sheet = .settings }
+                key(Image(systemName: "gearshape"), label: tr("设置")) { sheet = .settings }
             }
         }
         .padding(.leading, 16).padding(.trailing, 6)
@@ -37,9 +36,9 @@ struct Band: View {
         .zIndex(1)
     }
 
-    private func key(_ icon: String, label: String, action: @escaping () -> Void) -> some View {
+    private func key(_ icon: some View, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
-            Image(systemName: icon).font(.system(size: 20, weight: .medium)).foregroundStyle(Color.filmBlack)
+            icon.font(.system(size: 20, weight: .medium)).foregroundStyle(Color.filmBlack)
                 .frame(width: 44, height: 44).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -57,33 +56,24 @@ struct Band: View {
     }
 }
 
-/// The mark of the app, printed on the band: a disc with an aperture of six blades left out.
-private struct ApertureMark: View {
-    private static let size = 32.0
-
+/// A light table with two pictures on it, seen at an angle. Its lines are as thick as those of the system's symbols.
+private struct LightTableIcon: View {
     var body: some View {
         Canvas { context, _ in
-            let middle = Self.size / 2
-            func point(_ radius: Double, _ degrees: Double) -> CGPoint {
-                let angle = Angle.degrees(degrees).radians
-                return CGPoint(x: middle + radius * cos(angle), y: middle + radius * sin(angle))
+            func draw(width: Double, closed: Bool = true, _ points: [CGPoint]) {
+                let path = Path {
+                    $0.addLines(points)
+                    if closed { $0.closeSubpath() }
+                }
+                context.stroke(path, with: .foreground, style: StrokeStyle(lineWidth: width, lineCap: .round, lineJoin: .round))
             }
-            func circle(_ radius: Double) -> Path {
-                Path(ellipseIn: CGRect(x: middle - radius, y: middle - radius, width: 2 * radius, height: 2 * radius))
+            func point(_ x: Double, _ y: Double) -> CGPoint { CGPoint(x: 12 + x, y: y) }
+            draw(width: 1.8, [point(-7.9, 1), point(7.9, 1), point(11, 13), point(11, 16), point(-11, 16), point(-11, 13)])
+            draw(width: 1.8, closed: false, [point(-11, 13), point(11, 13)])
+            for side in [-1.0, 1] {
+                draw(width: 1.5, [point(side * 1.5, 4.2), point(side * 5.4, 4.2), point(side * 6.2, 9.6), point(side * 1.7, 9.6)])
             }
-            context.fill(circle(15.5), with: .color(.filmBlack))
-            context.blendMode = .destinationOut
-            context.stroke(circle(11.6), with: .color(.black), lineWidth: 1.3)
-            let corners = stride(from: -90.0, to: 270, by: 60)
-            context.fill(Path { $0.addLines(corners.map { point(5, $0) }) }, with: .color(.black))
-            let blades = Path { path in
-                for corner in corners { path.addLines([point(5, corner), point(10.2, corner + 54.5)]) }
-            }
-            context.stroke(blades, with: .color(.black), style: StrokeStyle(lineWidth: 1.15, lineCap: .round))
         }
-        .frame(width: Self.size, height: Self.size)
-        .shadow(color: .white.opacity(0.22), radius: 0, y: 0.6)
-        .accessibilityElement()
-        .accessibilityLabel(tr("暗盒"))
+        .frame(width: 24, height: 17)
     }
 }

@@ -171,7 +171,8 @@ private struct LampSlider: View {
                 level = range.lowerBound + min(1, max(0, ($0.location.x - Self.knob / 2) / w)) * (range.upperBound - range.lowerBound)
             })
         }
-        .frame(width: 92, height: BarKey.size.height)
+        .containerRelativeFrame(.horizontal) { screen, _ in min(180, max(110, screen - 290)) }       // the keys need the rest
+        .frame(height: BarKey.size.height)
         .accessibilityElement()
         .accessibilityLabel(tr("灯箱亮度"))
         .accessibilityValue("\(Int((level * 100).rounded()))%")

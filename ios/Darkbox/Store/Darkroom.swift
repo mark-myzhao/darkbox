@@ -76,8 +76,8 @@ final class Darkroom {
     var hasNegatives: Bool { roll?.kind == .negative }
     /// Whether the open roll was shot in the app, which then holds the only copy of its pictures.
     var isCameraRoll: Bool { roll?.kind == .shot }
-    /// The film of a photo can be changed. Camera rolls and scanned reversal film are what they are.
-    var isLocked: Bool { isCameraRoll || roll?.kind == .reversal }
+    /// Whether the pictures have the film of their roll, which cannot be changed.
+    var isLocked: Bool { roll?.film != nil && !hasNegatives }
     var isBusy: Bool { progress != nil }
     var isDeveloping: Bool { developingRoll != nil }
 
@@ -279,10 +279,10 @@ final class Darkroom {
         for shot in roll.shots { try? FileManager.default.removeItem(at: disk.shot(shot)) }
     }
 
-    /// Scans are named after their film if it is known. Photos can each be put on another one.
+    /// A roll is named after its film if that is known.
     private func addRoll(_ kind: Roll.Kind, choice: FilmChoice? = nil) -> Roll {
         var new = Roll(kind: kind, name: "")
-        if new.isScanned, let choice {
+        if let choice {
             new.film = choice.film
             new.format = choice.format
             new.name = FilmCatalog.shared.film(choice.film).label
@@ -446,7 +446,10 @@ final class Darkroom {
             target = roll
             var frame = Frame(id: id, roll: roll.id, name: picture.name, file: file, date: date ?? .now)
             frame.analysis = analysis
-            if analysis == nil { frame.simulation = roll.film.map(Simulation.scan) ?? Simulation(film: settings.lastFilm) }
+            if analysis == nil {
+                let film = roll.film ?? settings.lastFilm
+                frame.simulation = kind == .reversal ? .scan(of: film) : Simulation(film: film)
+            }
             frames.append(frame)
             first = first ?? frame
             save()

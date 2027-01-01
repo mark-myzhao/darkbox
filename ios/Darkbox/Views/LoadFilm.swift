@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// Choosing the film for a new roll, one box at a time. It cannot be changed after shooting, like real film.
+/// Choosing the film for a new roll, one box at a time. It cannot be changed afterwards, like real film.
 struct LoadFilmSheet: View {
     @Environment(Darkroom.self) private var room
     @Environment(\.dismiss) private var dismiss

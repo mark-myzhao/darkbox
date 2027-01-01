@@ -123,7 +123,8 @@ struct Roll: Codable, Identifiable, Equatable {
     /// Negative rolls from older versions could be set to Gold 200, which has a measured profile. All others are worked
     /// out from the whole roll.
     var isGold = false
-    /// Fixed for good. Nil for photos, which each have their own, and for negatives of an unknown film.
+    /// Fixed for good. Nil for negatives of an unknown film, and for photos that each have their own: those imported in
+    /// older versions, recovered, or first taken for negatives.
     var film: String?
     var format: FilmFormat = .f135
     // Only for shot rolls.
