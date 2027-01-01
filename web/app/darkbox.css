@@ -56,6 +56,9 @@ body[data-state="shoot"] { touch-action: none; }
   .strip, .films, .adj-wall, #nr .car { touch-action: pan-x; }
 }
 
+/* iOS zooms into a field with smaller text, and on a fixed screen nobody could zoom back out. */
+#bl { font-size: 16px !important; }
+
 /* The camera's keys stay clear of the home indicator and, sideways, of the camera island. */
 @media (orientation: portrait) and (max-width: 999px) {
   body[data-state="shoot"] .cam { padding-bottom: max(14px, env(safe-area-inset-bottom) - 12px); }
