@@ -168,5 +168,42 @@ enum Shader {
         float opacity = U.baseOpacity < 1. ? mix(mix(U.baseOpacity, 1., B.r) * (1. - B.g), 1., im) : 1.;
         return float4((x + (h(fc) - .5) / 255.) * opacity, opacity);
     }
+
+    // The camera's finder for focusing by hand. Has to match `FinderLook`.
+    struct Finder {
+        float2 visible;         // part of the live picture that the finder shows
+        float aspect;           // width by height of the finder
+        float shift;            // how far the prisms move the picture, in finder widths
+        // Switches, 0 or 1.
+        float hasMicroprisms;
+        float isBlind;          // the sharp lens position is not known
+        float2 weights;         // of red and blue in the picture's brightness
+    };
+    // Like a real focusing screen: prisms in the middle move the picture sideways as long as it is out of focus. A split
+    // image has two, one above the other; a microprism field has many small pyramids, which break the picture up.
+    fragment float4 finder_fragment(V in [[stage_in]], constant Finder &F [[buffer(0)]],
+                                    texture2d<float> brightness [[texture(0)]], texture2d<float> colour [[texture(1)]]) {
+        const float radius = .15, pyramid = .02;
+        float2 p = (in.q - .5) * float2(1., 1. / F.aspect);      // in finder widths
+        float2 move = 0.;
+        float edge = length(p) - radius;
+        if (edge < 0.) {
+            if (F.hasMicroprisms > .5) {
+                const float2x2 turn = float2x2(float2(.7071, .7071), float2(-.7071, .7071));
+                float2 l = fract(turn * p / pyramid) - .5;
+                float2 side = abs(l.x) > abs(l.y) ? float2(sign(l.x), 0.) : float2(0., sign(l.y));
+                move = transpose(turn) * side * F.shift;
+            } else {
+                move.x = p.y < 0. ? F.shift : -F.shift;
+            }
+        }
+        float2 uv = .5 + (p + move) * float2(1., F.aspect) * F.visible;
+        uv = float2(uv.y, 1. - uv.x);       // the camera's pictures lie on their side
+        float y = brightness.sample(smp, uv).r;
+        float2 rb = y + 2. * (1. - F.weights) * (colour.sample(smp, uv).gr - 128. / 255.);
+        float3 c = saturate(float3(rb.x, (y - dot(F.weights, rb)) / (1. - F.weights.x - F.weights.y), rb.y));
+        if (edge < 0.) c *= 1. - .6 * F.isBlind;        // real prisms also turn dark when they cannot be used
+        return float4(mix(c, float3(1.), .5 * (1. - smoothstep(.001, .003, abs(edge)))), 1.);
+    }
     """
 }

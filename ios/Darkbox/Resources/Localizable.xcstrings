@@ -540,6 +540,28 @@
         }
       }
     },
+    "对焦方式：%@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Focusing: %@"
+          }
+        }
+      }
+    },
+    "对焦环" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Focus ring"
+          }
+        }
+      }
+    },
     "导入" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -859,6 +881,17 @@
         }
       }
     },
+    "微棱镜" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Microprism"
+          }
+        }
+      }
+    },
     "快门" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -954,6 +987,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Changes to the next focal length"
+          }
+        }
+      }
+    },
+    "换下一种" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Changes to the next one"
           }
         }
       }
@@ -1779,6 +1823,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Auto"
+          }
+        }
+      }
+    },
+    "裂像" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Split image"
           }
         }
       }

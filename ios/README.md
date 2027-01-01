@@ -15,6 +15,7 @@ Apps signed with a free account stop opening after 7 days. Press ⌘R again to r
 - `Darkbox/Engine`: negative conversion, film simulation, borders and video. The maths and the shader are ports of `engine.js`, the engine of the web version under `web/`.
 - `Darkbox/Store`: the app's state. `Darkroom` holds rolls and frames, `Lab` does the slow file work, `Disk` knows where files are, `Exporter` saves to Photos.
 - `Darkbox/Camera`, `Darkbox/Views`: the camera and the interface.
+- Focusing by hand (split image, microprisms) is simulated, because iOS does not tell how far out of focus a picture is. `Camera` lets autofocus find the sharp lens position, puts the lens back to where the ring stands, and the finder shader moves the picture by the difference. On a plain surface autofocus can be wrong, and iOS does not say so. The simulator has no camera, so try it on a phone. Builds started from Xcode show both positions in the finder.
 - `DarkboxTests`: compares the engine with pictures and numbers made by `engine.js`, and checks that rolls survive restarts and failures.
 - `Darkbox/Resources/Localizable.xcstrings`: the English texts. In the code every text is written in Chinese inside `tr(…)`, which gives it in the language chosen in the settings. `scripts/check-strings.js` finds texts that miss `tr` or their translation.
 - Type uses `scaledFont`, so that it follows the text size chosen in iOS. Only what stands on the camera, film, its boxes and the developing line has a fixed size.
