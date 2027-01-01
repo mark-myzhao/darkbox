@@ -27,7 +27,7 @@ struct CartonPrint {
 
 /// A film box standing on the table: the front, and the lid and the end that go back from it at an angle.
 struct Carton: View {
-    /// The 135 box is the taller one. Both stand on the same line.
+    /// How high the tallest box is.
     static let height = Shape.of(.f135).size.height
 
     private struct Shape {
@@ -77,7 +77,6 @@ struct Carton: View {
             face.frame(width: shape.front.width, height: shape.front.height).offset(y: shape.depth.height)
         }
         .frame(width: shape.size.width, height: shape.size.height, alignment: .topLeading)
-        .frame(height: Self.height, alignment: .bottom)
         .foregroundStyle(Color.filmBlack)
     }
 
@@ -245,37 +244,36 @@ private struct Barcode: View {
     }
 }
 
-/// The front of the loaded film's box, on the panel. Its film cannot be changed.
-struct FilmBox: View {
+/// The box of the loaded film in a tray, on the panel. The film cannot be changed.
+struct FilmTray: View {
+    /// Such a phone is often narrow too, for example with a zoomed display.
+    @Environment(\.isShortScreen) private var isShortScreen
     var film: FilmStock
     var format: FilmFormat
 
     var body: some View {
-        HStack(spacing: 0) {
-            VStack(alignment: .leading) {
-                Text(film.label).font(.box(26, .extraBold)).lineLimit(1).minimumScaleFactor(0.6)
-                Spacer()
+        HStack(spacing: 10) {
+            Carton(film: film.box, format: format).scaleEffect(isShortScreen ? 0.28 : 0.42)
+                .frame(width: isShortScreen ? 96 : 150, height: isShortScreen ? 70 : 96).allowsHitTesting(false).accessibilityHidden(true)
+            VStack(alignment: .leading, spacing: 8) {
                 HStack {
-                    Text(film.isNegative ? tr("负片") : tr("反转片")).font(.system(size: 13, weight: .semibold))
-                    Spacer()
-                    Image(systemName: "lock").font(.system(size: 13, weight: .semibold)).accessibilityLabel(tr("已锁定"))
+                    Text(film.label).font(.box(24, .extraBold)).minimumScaleFactor(0.6)
+                    Spacer(minLength: 0)
+                    Image(systemName: "lock").font(.system(size: 13, weight: .medium)).foregroundStyle(Color.mute)
+                        .accessibilityLabel(tr("已锁定"))
                 }
+                HStack(spacing: 8) {
+                    Text(film.isNegative ? tr("负片") : tr("反转片")).scaledFont(12) { .system(size: $0, weight: .medium) }
+                    Rectangle().fill(Color.edge).frame(width: 1, height: 14)
+                    (Text(format.rawValue + " ") + Text("\(format.capacity)").foregroundStyle(Color.ink) + Text(" EXP"))
+                        .scaledFont(12) { .latin($0, heavy: true) }
+                }
+                .foregroundStyle(Color.mute).minimumScaleFactor(0.5)
             }
-            .padding(EdgeInsets(top: 10, leading: 14, bottom: 10, trailing: 12))
-            VStack(spacing: 0) {
-                Text(format.rawValue).font(.latin(11, heavy: true))
-                Text("\(format.capacity)").font(.box(32, .extraBold))
-                Text("EXP").font(.latin(10, heavy: true)).kerning(1)
-            }
-            .foregroundStyle(Sleeve.color(film.id))
-            .frame(width: 74).frame(maxHeight: .infinity)
-            .background { Color(hex: 0x1B1915); Grain() }
+            .lineLimit(1)
         }
-        .foregroundStyle(Color.filmBlack)
-        .frame(height: 88)
-        .background(Board(color: Sleeve.color(film.id)))
-        .clipShape(RoundedRectangle(cornerRadius: 5))
-        .raised(RoundedRectangle(cornerRadius: 5))
+        .padding(EdgeInsets(top: 8, leading: 6, bottom: 8, trailing: 14))
+        .sunken(RoundedRectangle(cornerRadius: 10))
         .accessibilityElement(children: .combine)
     }
 }

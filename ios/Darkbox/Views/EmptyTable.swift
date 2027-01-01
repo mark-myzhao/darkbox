@@ -34,9 +34,9 @@ struct EmptyTable: View {
             }
             .padding(EdgeInsets(top: 14, leading: 0, bottom: 20, trailing: 0))
             .frame(maxWidth: .infinity)
-            .background { Grain().clipShape(RoundedRectangle(cornerRadius: 10)) }
+            .background { Grain().clipShape(RoundedRectangle(cornerRadius: 12)) }
         }
-        .buttonStyle(KeyStyle(radius: 10))
+        .buttonStyle(KeyStyle(radius: 12))
         .frame(width: 248)
     }
 

@@ -82,9 +82,10 @@ private struct Lamp: View {
             }
             BarKey(icon: "xmark", label: tr("离开观片台")) { room.stopViewing() }
         }
-        .padding(4)
-        .background(Color.keyBlack, in: Capsule())
-        .shadow(color: .black.opacity(0.35), radius: 6, y: 4)
+        .padding(.horizontal, 3).frame(height: 44)
+        .background(LinearGradient.key, in: Capsule())
+        .raised(Capsule())
+        .environment(\.colorScheme, .dark)
         .padding(.bottom, 10)
     }
 
@@ -132,7 +133,6 @@ enum LampStart {
 
 /// A key on the bar. It turns ivory while it is on.
 private struct BarKey: View {
-    static let size = CGSize(width: 40, height: 36)
     var icon: String
     var label: String
     var isOn = false
@@ -141,10 +141,11 @@ private struct BarKey: View {
     var body: some View {
         Button(action: action) {
             Image(systemName: icon).font(.system(size: 17, weight: .medium))
-                .foregroundStyle(isOn ? Color.filmBlack : .cream)
-                .frame(width: Self.size.width, height: Self.size.height)
-                .background { if isOn { Capsule().fill(LinearGradient.ivory) } }
-                .tallerTouchArea(4)      // as high as the bar
+                .foregroundStyle(isOn ? Color.filmBlack : .ink)
+                .frame(width: 36, height: 34)
+                .background { if isOn { Capsule().fill(LinearGradient.mainKey).raised(Capsule(), isPressed: true) } }
+                .frame(width: 40, height: 44)
+                .contentShape(Rectangle())
         }
         .buttonStyle(ShutterStyle())
         .accessibilityLabel(label)
@@ -155,15 +156,19 @@ private struct BarKey: View {
 private struct LampSlider: View {
     @Binding var level: Double
     private let range = 0.15...1.0
-    private static let knob = 18.0
+    private static let knob = 20.0
 
     var body: some View {
         GeometryReader { g in
             let w = g.size.width - Self.knob, x = (level - range.lowerBound) / (range.upperBound - range.lowerBound)
             ZStack(alignment: .leading) {
-                Capsule().fill(LinearGradient(colors: [.white.opacity(0.12), .white.opacity(0.75)], startPoint: .leading, endPoint: .trailing))
-                    .frame(height: 4)
-                Circle().fill(LinearGradient.ivory).frame(width: Self.knob, height: Self.knob).offset(x: w * x)
+                Capsule().fill(Color(hex: 0x141311).shadow(.inner(color: .black.opacity(0.8), radius: 1, y: 1))).frame(height: 6)
+                Capsule().fill(LinearGradient(colors: [.cream.opacity(0.1), .cream.opacity(0.75)], startPoint: .leading, endPoint: .trailing))
+                    .frame(width: w * x + Self.knob / 2, height: 6)
+                Circle().fill(LinearGradient.mainKey)
+                    .overlay { Circle().strokeBorder(.black.opacity(0.7), lineWidth: 1) }
+                    .shadow(color: .black.opacity(0.5), radius: 1.5, y: 2)
+                    .frame(width: Self.knob, height: Self.knob).offset(x: w * x)
             }
             .frame(maxHeight: .infinity)
             .contentShape(Rectangle())
@@ -172,7 +177,7 @@ private struct LampSlider: View {
             })
         }
         .containerRelativeFrame(.horizontal) { screen, _ in min(180, max(110, screen - 290)) }       // the keys need the rest
-        .frame(height: BarKey.size.height)
+        .frame(height: 44)
         .accessibilityElement()
         .accessibilityLabel(tr("灯箱亮度"))
         .accessibilityValue("\(Int((level * 100).rounded()))%")

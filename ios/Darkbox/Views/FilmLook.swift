@@ -29,14 +29,14 @@ struct FilmLook: View {
                 switch tray {
                 case .paper:
                     PaperSheets(selection: sim.paper) { room.setPaper($0) }
-                        .padding(10).sunken(RoundedRectangle(cornerRadius: 9)).padding(.horizontal, 16)
+                        .padding(10).sunken(RoundedRectangle(cornerRadius: 10)).padding(.horizontal, 16)
                 case .exposure:
                     ScaleSlider(title: tr("曝光"), isBare: true, value: exposure, range: Simulation.exposures, step: 0.1,
                                 neutral: sim.neutralExposure, format: exposureText) { room.finishEdit() }
-                        .padding(16).sunken(RoundedRectangle(cornerRadius: 9)).padding(.horizontal, 16)
+                        .padding(16).sunken(RoundedRectangle(cornerRadius: 10)).padding(.horizontal, 16)
                 case nil:
                     if room.isLocked {
-                        FilmBox(film: film, format: room.roll?.format ?? .f135).padding(.horizontal, 16)
+                        FilmTray(film: film, format: room.roll?.format ?? .f135).padding(.horizontal, 16)
                     } else {
                         wall(sim)
                     }
@@ -76,18 +76,20 @@ private struct TrayKey: View {
     var action: () -> Void
 
     var body: some View {
-        let shape = RoundedRectangle(cornerRadius: 9)
+        let shape = RoundedRectangle(cornerRadius: 8)
         Button(action: action) {
-            HStack(spacing: 8) {
-                Text(title).scaledFont(13) { .system(size: $0, weight: .medium) }.foregroundStyle(Color.mute)
-                Text(value).scaledFont(13) { .latin($0, heavy: true) }.monospacedDigit().lineLimit(1)
+            HStack(spacing: 6) {
+                Text(title).scaledFont(13) { .system(size: $0, weight: .medium) }.foregroundStyle(Color.mute).lineLimit(1).minimumScaleFactor(0.8)
                 Spacer(minLength: 0)
+                Text(value).scaledFont(13) { .latin($0, heavy: true) }.monospacedDigit().lineLimit(1).minimumScaleFactor(0.7)
+                    .padding(.horizontal, 7).frame(minHeight: 26)
+                    .sunken(RoundedRectangle(cornerRadius: 5))
                 Image(systemName: "chevron.down").font(.system(size: 11, weight: .bold)).foregroundStyle(Color.mute)
                     .rotationEffect(.degrees(isOpen ? 180 : 0))
             }
-            .padding(.horizontal, 12)
+            .padding(.horizontal, 10)
             .frame(minHeight: 40)
-            .background { if isOpen { Color.clear.sunken(shape) } else { shape.strokeBorder(Color.edge, lineWidth: 1) } }
+            .background { if isOpen { Color.clear.sunken(shape) } else { shape.fill(LinearGradient.key).raised(shape) } }
             .tallerTouchArea(2)
         }
         .buttonStyle(.plain)

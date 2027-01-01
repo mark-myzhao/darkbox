@@ -5,6 +5,7 @@ import SwiftUI
 struct PanelView: View {
     @Environment(Darkroom.self) private var room
     @Environment(\.isShortScreen) private var isShortScreen
+    @Environment(\.sleeve) private var sleeve
 
     var body: some View {
         VStack(spacing: 0) {
@@ -38,13 +39,10 @@ struct PanelView: View {
     }
 
     private var tabs: some View {
-        HStack(spacing: 0) {
-            ForEach(PanelTab.allCases, id: \.self) { t in
-                UnderlinedTab(title: title(t), isOn: room.tab == t, fillsWidth: true) { room.tab = t; room.setPick(nil) }
-            }
-        }
-        .frame(minHeight: 50)
-        .overlay(alignment: .top) { Rectangle().fill(Color.edge).frame(height: 1) }
+        Segments(options: PanelTab.allCases.map { ($0, title($0)) },
+                 selection: Binding { room.tab } set: { room.tab = $0; room.setPick(nil) }, mark: sleeve)
+            .padding(.horizontal, 14).padding(.vertical, 6)
+            .overlay(alignment: .top) { Rectangle().fill(Color.edge).frame(height: 1) }
     }
 }
 
@@ -53,14 +51,16 @@ struct LabeledRow<Content: View>: View {
     var title: String?
     /// How wide the longest name of the rows that stand together is.
     var titleWidth = (chinese: 44.0, english: 64.0)
+    var titleSize = 14.0
+    var titleColor = Color.mute
     @ViewBuilder var content: Content
-    @ScaledMetric private var textSize = 14.0
+    @ScaledMetric private var scale = 1.0
 
     var body: some View {
         RowOrColumn(spacing: 12) {
             if let title {
-                Text(title).font(.system(size: textSize, weight: .medium)).foregroundStyle(Color.mute).lineLimit(1).fixedSize()
-                    .frame(width: (Localization.shared.language == .chinese ? titleWidth.chinese : titleWidth.english) * textSize / 14, alignment: .leading)
+                Text(title).font(.system(size: titleSize * scale, weight: .medium)).foregroundStyle(titleColor).lineLimit(1).fixedSize()
+                    .frame(width: (Localization.shared.language == .chinese ? titleWidth.chinese : titleWidth.english) * scale, alignment: .leading)
                     .accessibilityHidden(true)      // the name of the group below
             }
             HStack(spacing: 12) { content }

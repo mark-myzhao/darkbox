@@ -7,6 +7,7 @@ struct TableView: View {
     /// When the compare key was touched, and what it did before.
     @State private var compareTouch = (start: Date.distantPast, wasComparing: false)
     @State private var isRemoving = false
+    private static let toolSize: CGFloat = 34
 
     var body: some View {
         VStack(spacing: 8) {
@@ -29,7 +30,7 @@ struct TableView: View {
 
     private var tools: some View {
         VStack(spacing: 0) {
-            ToolButton(icon: "rotate.left", label: tr("旋转 90°")) { room.rotate() }
+            RoundKey(icon: "rotate.left", label: tr("旋转 90°"), size: Self.toolSize) { room.rotate() }
             compareKey
             Menu {
                 Button(tr("镜像"), systemImage: "arrow.left.and.right") { room.flip() }
@@ -46,7 +47,7 @@ struct TableView: View {
                 }
                 Button(tr("移除这张"), systemImage: "trash", role: .destructive) { isRemoving = true }
             } label: {
-                Image(systemName: "ellipsis").font(.system(size: 19, weight: .bold)).frame(width: 44, height: 40).contentShape(Rectangle())
+                Image(systemName: "ellipsis").roundKeyFace(size: Self.toolSize)
             }
             .accessibilityLabel(tr("更多"))
             .confirmationDialog(room.isCameraRoll ? tr("这张照片只存在暗盒里，移除后找不回来。") : tr("从这一卷里移除？相册里的原图不受影响。"),
@@ -55,17 +56,13 @@ struct TableView: View {
                 Button(tr("取消"), role: .cancel) {}
             }
         }
-        .foregroundStyle(Color.ink)
-        .offset(x: 8)       // the icons stand at the edge of the screen, not their wide touch areas
+        .offset(x: 11)       // the keys stand at the edge of the screen, not their wider touch areas
     }
 
     /// Shows the original while it is held. A tap keeps it until the next tap.
     private var compareKey: some View {
         Image(systemName: "square.righthalf.filled")
-            .font(.system(size: 19, weight: .medium)).frame(width: 44, height: 40)
-            .foregroundStyle(room.isComparing ? Color.card : .ink)
-            .background { if room.isComparing { RoundedRectangle(cornerRadius: 7).fill(Color.ink).padding(.horizontal, 5).padding(.vertical, 3) } }
-            .contentShape(Rectangle())
+            .roundKeyFace(size: Self.toolSize, isOn: room.isComparing)
             .gesture(DragGesture(minimumDistance: 0).updating($holdsCompare) { _, holds, _ in holds = true })
             .onChange(of: holdsCompare) {
                 if holdsCompare {
@@ -140,18 +137,5 @@ struct TableView: View {
         if !analysis.hasOrangeMask { return tr("不像彩色负片，结果可能不对") }
         if analysis.clippedRed > 0.12 { return tr("红通道过曝 \("\(Int((analysis.clippedRed * 100).rounded()))%")") }
         return nil
-    }
-}
-
-struct ToolButton: View {
-    var icon: String
-    var label: String
-    var action: () -> Void
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: icon).font(.system(size: 19, weight: .medium)).frame(width: 44, height: 40).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
     }
 }

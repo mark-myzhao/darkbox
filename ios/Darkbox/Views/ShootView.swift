@@ -23,6 +23,7 @@ struct ShootView: View {
                 }
                 .padding(14)
                 .background { CameraBody() }
+                .environment(\.colorScheme, .dark)      // a black camera in both themes
                 if let problem = room.problem {
                     Text(problem).scaledFont(13) { .system(size: $0) }.foregroundStyle(Color.mute).multilineTextAlignment(.center)
                 }
@@ -52,14 +53,9 @@ struct ShootView: View {
 
     private func top(_ roll: Roll) -> some View {
         HStack {
-            Button { room.leaveCamera() } label: {
-                Image(systemName: "chevron.left").font(.system(size: 18, weight: .semibold)).foregroundStyle(Color.cream)
-                    .frame(width: 34, height: 44).contentShape(Rectangle())
-            }
-            .buttonStyle(ShutterStyle())
-            .disabled(room.isBusy || camera.isTaking)
-            .padding(.vertical, -6).padding(.leading, -8)       // easy to hit without making the row higher
-            .accessibilityLabel(tr("放下相机"))
+            RoundKey(icon: "chevron.left", label: tr("放下相机"), size: 30) { room.leaveCamera() }
+                .disabled(room.isBusy || camera.isTaking)
+                .padding(EdgeInsets(top: -6, leading: -13, bottom: -6, trailing: -4))       // easy to hit without taking more room
             Button { sheet = .rolls } label: {
                 HStack(spacing: 8) {
                     Text(roll.title).font(.box(16, .extraBold)).foregroundStyle(Color.filmBlack)
@@ -82,8 +78,7 @@ struct ShootView: View {
             }
             .monospacedDigit().foregroundStyle(Color.filmBlack)
             .padding(.horizontal, 11).frame(height: 32)
-            .background(LinearGradient.ivory.shadow(.inner(color: .black.opacity(0.35), radius: 2, y: 2)))
-            .machined(RoundedRectangle(cornerRadius: 6))
+            .readoutWindow()
             .accessibilityElement(children: .ignore)
             .accessibilityLabel(tr("已拍 \(roll.shots.count) 张，共 \(roll.format.capacity) 张"))
         }
@@ -145,7 +140,7 @@ struct ShootView: View {
         Button { room.setLens(Lens.next(after: roll.lens)) } label: {
             Text("\(roll.lens)mm").font(.latin(13, heavy: true)).foregroundStyle(Color.filmBlack)
                 .padding(.horizontal, 9).frame(height: 26)
-                .background(LinearGradient.ivory.opacity(0.94), in: Capsule())
+                .readoutWindow()
                 .padding(10).contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -161,15 +156,15 @@ struct ShootView: View {
                 .disabled(room.isBusy || roll.isFull)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button(action: shoot) {
-                ZStack {
-                    Circle().fill(AngularGradient(colors: [0xF6F3EA, 0xA9A69B, 0xF1EEE4, 0x8D8A80, 0xF6F3EA].map { Color(hex: $0) },
-                                                  center: .center, angle: .degrees(120)))
-                    Circle().fill(Color(hex: 0x0E0E0C)).padding(12)
-                    Circle().fill(sleeve).padding(14)
-                    Circle().fill(RadialGradient(colors: [.white.opacity(0.24), .clear], center: UnitPoint(x: 0.4, y: 0.35), startRadius: 0, endRadius: 24)).padding(14)
-                }
-                .frame(width: 74, height: 74)
-                .shadow(color: .black.opacity(0.6), radius: 3, y: 3)
+                Image("Shutter").resizable()
+                    .overlay {
+                        // The button is rendered white and takes the colour of the film, a little dulled.
+                        Circle().fill(sleeve).overlay { Circle().fill(Color(hex: 0xA3977C).opacity(0.14)) }
+                            .scaleEffect(0.745).blendMode(.multiply)
+                    }
+                    .compositingGroup()
+                    .frame(width: 72, height: 72)
+                    .shadow(color: .black.opacity(0.55), radius: 3, y: 3)
             }
             .buttonStyle(ShutterStyle())
             .disabled(camera.state != .running || camera.isTaking || roll.isFull || room.isBusy)
@@ -180,18 +175,14 @@ struct ShootView: View {
     }
 
     private func developKey(_ roll: Roll) -> some View {
-        Button { roll.isFull ? develop() : (confirming = true) } label: {
+        let shape = RoundedRectangle(cornerRadius: 8)
+        return Button { roll.isFull ? develop() : (confirming = true) } label: {
             Text(tr("冲扫")).font(.system(size: 16, weight: .bold)).foregroundStyle(roll.isFull ? Color.filmBlack : .cream)
                 .lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 6)
                 .frame(width: 84, height: 44)
-                .background {
-                    if roll.isFull {
-                        Board(color: sleeve)
-                    } else {
-                        LinearGradient(colors: [Color(hex: 0x3A3935), Color(hex: 0x2A2926)], startPoint: .top, endPoint: .bottom)
-                    }
-                }
-                .machined(RoundedRectangle(cornerRadius: 7))
+                .background { if roll.isFull { Board(color: sleeve) } else { LinearGradient.key } }
+                .clipShape(shape)
+                .raised(shape)
         }
         .buttonStyle(ShutterStyle())
         .disabled(roll.shots.isEmpty || room.isBusy || camera.isTaking)
@@ -256,12 +247,11 @@ private struct ExposureWheel: View {
             Button { stops = 0 } label: {
                 Text(text).font(.latin(13, heavy: true)).monospacedDigit().foregroundStyle(Color.filmBlack)
                     .frame(width: 46, height: 30)
-                    .background(LinearGradient.ivory.shadow(.inner(color: .black.opacity(0.35), radius: 2, y: 2)))
-                    .machined(RoundedRectangle(cornerRadius: 6))
+                    .readoutWindow()
                     .padding(.vertical, 7).contentShape(Rectangle())
             }
             .buttonStyle(.plain)
-            Ridges(turn: turn).frame(height: 30).frame(maxWidth: 74)
+            Wheel(turn: turn).frame(height: 30).frame(maxWidth: 74)
                 .machined(RoundedRectangle(cornerRadius: 4))
                 .padding(.vertical, 7)
                 .overlay {
@@ -304,19 +294,32 @@ private struct ExposureWheel: View {
     private static func turn(for stops: Double) -> Double { Double(index(of: stops) - 3) * spacing }
 }
 
-private struct Ridges: View, Animatable {
+/// A black thumb wheel with fine teeth, seen from its edge: they get narrower and darker where it turns away.
+private struct Wheel: View, Animatable {
+    /// How far the front has moved, in points.
     var turn: Double
     var animatableData: Double { get { turn } set { turn = newValue } }
+    private static let teeth = 44
+    /// The slot shows the wheel up to this angle on both sides.
+    private static let widest = 1.15
 
     var body: some View {
-        Canvas { c, s in
-            c.fill(Path(CGRect(origin: .zero, size: s)), with: .color(Color(hex: 0x242422)))
-            let shift = turn.truncatingRemainder(dividingBy: 6)
-            for x in stride(from: -6.0, to: s.width + 6, by: 6) {
-                c.fill(Path(CGRect(x: x + shift, y: 0, width: 3, height: s.height)), with: .color(Color(hex: 0x4A4A46)))
+        Canvas { context, size in
+            context.fill(Path(CGRect(origin: .zero, size: size)), with: .color(Color(hex: 0x0B0B0C)))
+            let radius = size.width / 2 / sin(Self.widest), pitch = 2 * Double.pi / Double(Self.teeth)
+            for tooth in 0..<Self.teeth {
+                let angle = remainder(Double(tooth) * pitch + turn / radius, 2 * .pi)
+                guard abs(angle) < Self.widest + pitch else { continue }
+                let left = size.width / 2 + radius * sin(angle - 0.32 * pitch), right = size.width / 2 + radius * sin(angle + 0.32 * pitch)
+                let light = 0.1 + 0.24 * pow(max(0, cos(angle + 0.15)), 3)
+                context.fill(Path(CGRect(x: left, y: 0, width: right - left, height: size.height)), with: .color(Color(white: light)))
+                context.fill(Path(CGRect(x: left, y: 0, width: 0.5, height: size.height)), with: .color(Color(white: light + 0.14)))
             }
         }
-        .overlay(LinearGradient(colors: [.black.opacity(0.6), .white.opacity(0.12), .black.opacity(0.6)], startPoint: .leading, endPoint: .trailing))
+        .overlay {
+            LinearGradient(stops: [.init(color: .black.opacity(0.5), location: 0), .init(color: .clear, location: 0.15),
+                                   .init(color: .clear, location: 0.85), .init(color: .black.opacity(0.5), location: 1)], startPoint: .top, endPoint: .bottom)
+        }
     }
 }
 
@@ -333,6 +336,12 @@ struct CameraBody: View {
 }
 
 private extension View {
+    /// A window in the camera that shows a setting.
+    func readoutWindow() -> some View {
+        background(LinearGradient.ivory.shadow(.inner(color: .black.opacity(0.35), radius: 2, y: 2)))
+            .machined(RoundedRectangle(cornerRadius: 6))
+    }
+
     /// Set into the camera body: a dark gap, and a rim that catches the light below.
     func machined<S: InsettableShape>(_ shape: S) -> some View {
         clipShape(shape)

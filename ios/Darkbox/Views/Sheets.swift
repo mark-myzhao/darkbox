@@ -79,8 +79,8 @@ struct RollsSheet: View {
             .accessibilityLabel(tr("删除\(r.title)"))
         }
         .background(Color.card)
-        .clipShape(RoundedRectangle(cornerRadius: 7))
-        .raised(RoundedRectangle(cornerRadius: 7))
+        .clipShape(RoundedRectangle(cornerRadius: 8))
+        .raised(RoundedRectangle(cornerRadius: 8))
     }
 
     private func state(_ r: Roll) -> String {

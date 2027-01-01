@@ -44,26 +44,21 @@ struct LoadFilmSheet: View {
                          unavailable: Set(FilmFormat.allCases).subtracting(film.formats))
                     .frame(width: 128)
                     .accessibilityElement(children: .contain).accessibilityLabel(tr("画幅"))
-                Button { dismiss() } label: {
-                    Image(systemName: "xmark").font(.system(size: 16, weight: .medium)).foregroundStyle(Color.mute)
-                        .frame(width: 44, height: 44).contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel(tr("关闭"))
+                RoundKey(icon: "xmark", label: tr("关闭"), size: 32) { dismiss() }
             }
             .padding(.leading, 20).padding(.trailing, 8)
             HStack(spacing: 0) {
                 ForEach(FilmStock.Use.allCases, id: \.self) { use in
-                    UnderlinedTab(title: use.title, isOn: film.use == use) {
+                    UseTab(use: use, mark: film.use == use ? Sleeve.color(film.id) : nil) {
                         if let first = boxes.first(where: { $0.use == use }) {
                             show(first)
                             AccessibilityNotification.Announcement(first.name).post()
                         }
                     }
                 }
-                Spacer()
+                Spacer(minLength: 0)
             }
-            .padding(.horizontal, 7)
+            .padding(.horizontal, 9)
             shelf
             ticks.padding(.bottom, 22)
             HStack(spacing: 8) {
@@ -100,7 +95,7 @@ struct LoadFilmSheet: View {
     }
 
     private var importMenu: some View {
-        let shape = RoundedRectangle(cornerRadius: 9), choice = FilmChoice(film: film.id, format: format(of: film))
+        let shape = RoundedRectangle(cornerRadius: 12), choice = FilmChoice(film: film.id, format: format(of: film))
         return VStack(spacing: 0) {
             importRow(tr("照片"), icon: "photo") { importPictures(.imported, choice) }
             importRow(tr("底片"), icon: "film") { importPictures(film.isNegative ? .negative : .reversal, choice) }
@@ -137,6 +132,7 @@ struct LoadFilmSheet: View {
                 ForEach(boxes) { film in
                     Carton(film: film, format: format(of: film), push: film.push == nil ? nil : $push,
                            turn: film.formats.count > 1 ? { turn(film) } : nil)
+                    .frame(height: Carton.height, alignment: .bottom)       // all stand on the same line
                     .containerRelativeFrame(.horizontal)
                     .overlay {
                         if film.id != box { Color.clear.contentShape(Rectangle()).onTapGesture { show(film) } }
@@ -195,6 +191,29 @@ struct LoadFilmSheet: View {
             if boxes.indices.contains(next) { show(boxes[next]) }
         }
         .padding(.vertical, -16)
+    }
+}
+
+/// A kind of film to jump to.
+private struct UseTab: View {
+    var use: FilmStock.Use
+    /// The colour of the chosen film, if it is of this kind.
+    var mark: Color?
+    var action: () -> Void
+
+    var body: some View {
+        let isOn = mark != nil
+        Button(action: action) {
+            Text(use.title).font(.system(size: 16, weight: isOn ? .bold : .medium)).lineLimit(1).minimumScaleFactor(0.8)
+                .foregroundStyle(isOn ? Color.ink : .mute)
+                .padding(.vertical, 12)
+                .overlay(alignment: .bottom) { if let mark { FilmMark(color: mark).padding(.bottom, 5) } }
+                .padding(.horizontal, 11)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .animation(.easeOut(duration: 0.18), value: isOn)
+        .accessibilityAddTraits(isOn ? .isSelected : [])
     }
 }
 

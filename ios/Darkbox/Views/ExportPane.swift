@@ -53,7 +53,7 @@ struct ExportPane: View {
                 Button { exporter.cancel() } label: { Text(tr("取消")).scaledFont(15) { .system(size: $0, weight: .semibold) }.lineLimit(1) }
                     .buttonStyle(KeyStyle()).frame(width: cancelWidth)
             }
-            .frame(minHeight: 54)
+            .frame(minHeight: PrimaryStyle.height)
         } else {
             RowOrColumn(spacing: 12) {
                 Button(action: save) {

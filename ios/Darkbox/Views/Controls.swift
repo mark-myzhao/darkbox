@@ -1,11 +1,11 @@
 import SwiftUI
 
-/// A light key, for everything that is not the main action.
+/// The key for everything that is not the main action.
 struct KeyStyle: ButtonStyle {
     /// Pressed in for good, like a tool in use.
     var isOn = false
     var height: CGFloat = 44
-    var radius: CGFloat = 7
+    var radius: CGFloat = 8
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
@@ -24,7 +24,7 @@ struct KeyStyle: ButtonStyle {
 
 /// The key for the main action of a screen.
 struct PrimaryStyle: ButtonStyle {
-    static let height: CGFloat = 52
+    static let height: CGFloat = 48
     /// Two equal choices side by side differ only in this.
     var isFilled = true
     /// Pressed in while the menu it opened is there.
@@ -32,7 +32,7 @@ struct PrimaryStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
 
     func makeBody(configuration: Configuration) -> some View {
-        let shape = RoundedRectangle(cornerRadius: 7)
+        let shape = RoundedRectangle(cornerRadius: 8)
         configuration.label
             .scaledFont(16) { .system(size: $0, weight: .bold) }
             .multilineTextAlignment(.center)
@@ -52,22 +52,30 @@ struct PrimaryStyle: ButtonStyle {
     }
 }
 
-/// A large dark key that floats over pictures.
+/// A key with only an icon.
 struct RoundKey: View {
     var icon: String
     var label: String
+    var size: CGFloat
     var action: () -> Void
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: icon).font(.system(size: 22, weight: .medium))
-                .foregroundStyle(Color.cream)
-                .frame(width: 56, height: 56)
-                .background(Color.keyBlack, in: Circle())
-                .shadow(color: .black.opacity(0.35), radius: 6, y: 4)
-        }
-        .buttonStyle(ShutterStyle())
-        .accessibilityLabel(label)
+        Button(action: action) { Image(systemName: icon).roundKeyFace(size: size) }
+            .buttonStyle(ShutterStyle())
+            .accessibilityLabel(label)
+    }
+}
+
+extension Image {
+    /// The look of a `RoundKey`, for what is not a plain button. It takes touches on at least 44 points.
+    func roundKeyFace(size: CGFloat, isOn: Bool = false) -> some View {
+        font(.system(size: size * 0.43, weight: .semibold))
+            .foregroundStyle(isOn ? Color.card : .ink)
+            .frame(width: size, height: size)
+            .background(isOn ? LinearGradient.mainKey : .key, in: Circle())
+            .raised(Circle())
+            .frame(minWidth: 44, minHeight: 44)
+            .contentShape(Rectangle())
     }
 }
 
@@ -77,6 +85,8 @@ struct Segments<Value: Hashable>: View {
     @Binding var selection: Value
     /// Shown, but cannot be chosen now.
     var unavailable: Set<Value> = []
+    /// Marks the chosen one with the colour of the film.
+    var mark: Color?
 
     var body: some View {
         HStack(spacing: 2) {
@@ -86,10 +96,12 @@ struct Segments<Value: Hashable>: View {
                     Text(option.title)
                         .scaledFont(15) { .latin($0, heavy: on) }
                         .lineLimit(1).minimumScaleFactor(0.6)
+                        .padding(.bottom, on && mark != nil ? 4 : 0)
                         .frame(maxWidth: .infinity, minHeight: 36)
+                        .overlay(alignment: .bottom) { if on, let mark { FilmMark(color: mark).padding(.bottom, 4) } }
                         .foregroundStyle(on ? Color.ink : Color.mute)
                         .background { if on { shape.fill(LinearGradient.key).raised(shape, isPressed: true) } }
-                        .contentShape(Rectangle())
+                        .tallerTouchArea(4)
                 }
                 .buttonStyle(.plain)
                 .disabled(unavailable.contains(option.value))
@@ -103,27 +115,11 @@ struct Segments<Value: Hashable>: View {
     }
 }
 
-/// A word that can be chosen, underlined when it is.
-struct UnderlinedTab: View {
-    var title: String
-    var isOn: Bool
-    /// Takes taps over the whole width it is given, not only on the word.
-    var fillsWidth = false
-    var action: () -> Void
-
+/// Lies under the chosen one of a few words.
+struct FilmMark: View {
+    var color: Color
     var body: some View {
-        Button(action: action) {
-            Text(title).scaledFont(16) { .system(size: $0, weight: isOn ? .bold : .medium) }.lineLimit(1).minimumScaleFactor(0.8)
-                .foregroundStyle(isOn ? Color.ink : Color.mute)
-                .padding(.vertical, 12)
-                .overlay(alignment: .bottom) { Capsule().frame(height: 2).scaleEffect(x: isOn ? 1 : 0).padding(.bottom, 6) }
-                .padding(.horizontal, 13)
-                .frame(maxWidth: fillsWidth ? .infinity : nil)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .animation(.easeOut(duration: 0.18), value: isOn)
-        .accessibilityAddTraits(isOn ? .isSelected : [])
+        Capsule().fill(color).strokeBorder(.black.opacity(0.25), lineWidth: 0.5).frame(width: 16, height: 3)
     }
 }
 

@@ -37,10 +37,11 @@ struct LargeView: View {
     private var keys: some View {
         HStack(spacing: 10) {
             if room.isViewing, room.frame?.exposure == nil {
-                RoundKey(icon: "slider.horizontal.3", label: tr("调整这一张")) { room.workOnViewedFrame() }
+                RoundKey(icon: "slider.horizontal.3", label: tr("调整这一张"), size: 56) { room.workOnViewedFrame() }
             }
-            RoundKey(icon: "xmark", label: tr("返回"), action: close)
+            RoundKey(icon: "xmark", label: tr("返回"), size: 56, action: close)
         }
+        .environment(\.colorScheme, .dark)      // like the ground
         .padding(EdgeInsets(top: 0, leading: 0, bottom: 10, trailing: 14))
     }
 

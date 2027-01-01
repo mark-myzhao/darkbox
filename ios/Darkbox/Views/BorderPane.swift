@@ -25,7 +25,7 @@ struct BorderPane: View {
                         TextField(room.frame.map(room.label(of:)) ?? "", text: label)
                             .scaledFont(15) { .latin($0) }.textInputAutocapitalization(.characters).autocorrectionDisabled().submitLabel(.done)
                             .padding(.horizontal, 12).frame(minHeight: 42)
-                            .sunken(RoundedRectangle(cornerRadius: 7))
+                            .sunken(RoundedRectangle(cornerRadius: 8))
                     }
                 }
             }

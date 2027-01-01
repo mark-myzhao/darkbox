@@ -17,14 +17,14 @@ struct Band: View {
             }
             .foregroundStyle(Color.filmBlack)
             .accessibilityHidden(true)
-            HStack(spacing: 0) {
+            HStack(spacing: 4) {
                 if !room.isViewing {
-                    key("square.grid.2x2", label: tr("观片台")) { room.startViewing() }.disabled(room.isBusy)
+                    RoundKey(icon: "square.grid.2x2", label: tr("观片台"), size: 36) { room.startViewing() }.disabled(room.isBusy)
                 }
-                key("gearshape", label: tr("设置")) { sheet = .settings }
+                RoundKey(icon: "gearshape", label: tr("设置"), size: 36) { sheet = .settings }
             }
         }
-        .padding(.leading, 16).padding(.trailing, 6)
+        .padding(.leading, 16).padding(.trailing, 10)
         .frame(height: Self.height)
         .background {
             Board(color: sleeve)
@@ -34,15 +34,6 @@ struct Band: View {
                 .shadow(color: .black.opacity(0.35), radius: 6, y: 3)
         }
         .zIndex(1)
-    }
-
-    private func key(_ icon: String, label: String, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: icon).font(.system(size: 20, weight: .medium)).foregroundStyle(Color.filmBlack)
-                .frame(width: 44, height: 44).contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel(label)
     }
 
     private var mark: String {

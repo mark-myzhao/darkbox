@@ -9,7 +9,7 @@ struct DevelopingLine: View {
             Button { room.togglePlay() } label: {
                 Image(systemName: room.playback.isPlaying ? "pause.fill" : "play.fill").font(.system(size: 13))
             }
-            .buttonStyle(KeyStyle(height: StageSlot.height, radius: 8))
+            .buttonStyle(KeyStyle(height: StageSlot.height))
             .frame(width: 44)
             .accessibilityLabel(room.playback.isPlaying ? tr("暂停") : tr("播放显影过程"))
             StageSlot().frame(maxWidth: 340)
