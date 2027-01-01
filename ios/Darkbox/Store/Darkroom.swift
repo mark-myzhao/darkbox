@@ -91,7 +91,7 @@ final class Darkroom {
     }
     func frames(in roll: Roll) -> [Frame] { frames.filter { $0.roll == roll.id } }
 
-    func exposedFrames(on roll: Roll) -> [Frame] { roll.shots.compactMap { exposedFrame($0, on: roll) } }
+    private func exposedFrames(on roll: Roll) -> [Frame] { roll.shots.compactMap { exposedFrame($0, on: roll) } }
 
     /// An undeveloped picture. Nil for one from the first versions, whose names hold no id.
     private func exposedFrame(_ shot: String, on roll: Roll) -> Frame? {
@@ -273,7 +273,6 @@ final class Darkroom {
         frames.removeAll { $0.roll == roll.id }
         rolls.removeAll { $0.id == roll.id }
         open(self.roll ?? latestRoll)
-        for frame in exposedFrames(on: roll) { previews.forget(frame.id) }
         guard save() else { return }        // keep the files as long as the saved library names them
         for frame in gone { discard(frame) }
         for shot in roll.shots { try? FileManager.default.removeItem(at: disk.shot(shot)) }
@@ -370,7 +369,6 @@ final class Darkroom {
             for frame in result.frames { discard(frame) }
             return
         }
-        for frame in exposedFrames(on: exposed) { previews.forget(frame.id) }
         for shot in exposed.shots {
             if result.damagedShots.contains(shot) {
                 disk.setAside(shot: shot)

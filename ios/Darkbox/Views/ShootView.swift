@@ -174,12 +174,8 @@ struct ShootView: View {
             .buttonStyle(ShutterStyle())
             .disabled(camera.state != .running || camera.isTaking || roll.isFull || room.isBusy)
             .accessibilityLabel(tr("快门"))
-            HStack(spacing: 6) {
-                LastShot(frame: roll.isFull ? room.exposedFrames(on: roll).last : nil) { room.startViewing() }
-                    .disabled(room.isBusy || camera.isTaking)
-                developKey(roll)
-            }
-            .frame(maxWidth: .infinity, alignment: .trailing)
+            developKey(roll)
+                .frame(maxWidth: .infinity, alignment: .trailing)
         }
     }
 
@@ -187,7 +183,7 @@ struct ShootView: View {
         Button { roll.isFull ? develop() : (confirming = true) } label: {
             Text(tr("冲扫")).font(.system(size: 16, weight: .bold)).foregroundStyle(roll.isFull ? Color.filmBlack : .cream)
                 .lineLimit(1).minimumScaleFactor(0.8).padding(.horizontal, 6)
-                .frame(width: 70, height: 44)
+                .frame(width: 84, height: 44)
                 .background {
                     if roll.isFull {
                         Board(color: sleeve)
@@ -321,37 +317,6 @@ private struct Ridges: View, Animatable {
             }
         }
         .overlay(LinearGradient(colors: [.black.opacity(0.6), .white.opacity(0.12), .black.opacity(0.6)], startPoint: .leading, endPoint: .trailing))
-    }
-}
-
-/// A small lit window with the last negative, once the roll is full. It leads to the viewing table.
-private struct LastShot: View {
-    @Environment(Darkroom.self) private var room
-    var frame: Frame?
-    var action: () -> Void
-
-    var body: some View {
-        let negative = frame.flatMap { room.previews.thumbnails[$0.id] }
-        Button(action: action) {
-            ZStack {
-                LinearGradient.lamp
-                if let negative {
-                    Image(decorative: negative, scale: 3).resizable().scaledToFit().padding(3)
-                        .id(frame?.id)
-                        .transition(.asymmetric(insertion: .move(edge: .trailing), removal: .move(edge: .leading)))
-                } else if frame == nil {
-                    Image(systemName: "square.grid.2x2").font(.system(size: 18, weight: .medium)).foregroundStyle(Color.filmBlack.opacity(0.6))
-                }
-            }
-            .frame(width: 46, height: 44)
-            .animation(.easeInOut(duration: 0.35), value: negative == nil ? nil : frame?.id)
-            .machined(RoundedRectangle(cornerRadius: 6))
-        }
-        .buttonStyle(ShutterStyle())
-        .accessibilityLabel(tr("观片台"))
-        .task(id: frame?.id) {
-            if let frame, room.previews.thumbnails[frame.id] == nil { room.previews.refreshThumbnail(of: frame) }
-        }
     }
 }
 
