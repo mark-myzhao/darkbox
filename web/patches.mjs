@@ -262,7 +262,7 @@ async function bigShow(){const x=f(),q=++bseq,wanted=()=>q===bseq;
   $('shmsg').textContent='';if(failed.length)Darkbox.showNotice(failed.length+' 张没有冲出来，留在待冲扫的卷里','dismiss');
   if(!ids.length){openRoll(r);return}`
   },
-  // Changes from artifact 1798773984-70bd that Mingyu asked for. Its new roll key is still to be
+  // Changes from artifact 1798774135-a4f5 that were asked for. Its new roll key is still to be
   // approved, so the version is not synced as a whole yet; the sync makes this block obsolete.
   {
     // Closing on pointerup would let the click of the same tap press the table's buttons.
