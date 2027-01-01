@@ -5,16 +5,19 @@ import UIKit
 final class LoupeView: UIView {
     /// Most of the width of an iPhone.
     static let diameter = min(300, max(240, (0.7 * min(UIScreen.main.bounds.width, UIScreen.main.bounds.height)).rounded()))
-    private static let rim: CGFloat = 26
+    private static let rim = diameter * 0.0867      // as it was rendered
     /// A finger may also touch the ring a little outside. Everything inside of it moves the loupe.
-    private static let ringReach: CGFloat = 18
+    private static let ringReach = 44 - rim
     private static let strengths = 2.0...5.0
     /// How much stronger one radian makes it. The ring turns 124 degrees from the weakest to the strongest.
     private static let gearing = 3 / (124 * Double.pi / 180)
     private let glass = UIView()
     /// Holds copies of the slides in the table's coordinates, whose origin lies in the middle of the glass.
     private let copies = UIView()
-    private let ring = UIImageView(image: LoupeView.ringImage)
+    /// Hides the pictures while the loupe is not in use.
+    private let cover = UIImageView(image: LoupeView.plainGlass)
+    private let grip = UIImageView(image: LoupeView.gripImage)
+    private let numerals = UIImageView(image: LoupeView.numeralsImage)
     private var images: [UIImageView] = []
     private var sharp: (frame: Frame, image: UIImage)?
     private var wanted: Frame?
@@ -35,16 +38,15 @@ final class LoupeView: UIView {
         copies.center = CGPoint(x: glass.bounds.midX, y: glass.bounds.midY)
         glass.addSubview(copies)
         addSubview(glass)
-        addSubview(ring)
-        addSubview(UIImageView(image: Self.light))
+        for part in [cover, UIImageView(image: Self.coating), UIImageView(image: Self.band), grip, numerals] { addSubview(part) }
         layer.addSublayer(Self.makeIndex())
         isAccessibilityElement = true
         accessibilityLabel = tr("观片镜")
         showUse()
         layer.shadowPath = UIBezierPath(ovalIn: bounds).cgPath
-        layer.shadowOpacity = 0.4
-        layer.shadowRadius = 12
-        layer.shadowOffset = CGSize(width: 0, height: 9)
+        layer.shadowOpacity = 0.5
+        layer.shadowRadius = 11
+        layer.shadowOffset = CGSize(width: 0, height: 11)
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -54,7 +56,7 @@ final class LoupeView: UIView {
     }
 
     private func showUse() {
-        copies.alpha = isInUse ? 1 : 0
+        cover.alpha = isInUse ? 0 : 1
         accessibilityTraits = isInUse ? [.button, .selected, .adjustable] : .button
     }
 
@@ -64,7 +66,10 @@ final class LoupeView: UIView {
     func setStrength(_ times: Double) {
         let number = times.formatted(.number.precision(.fractionLength(0...1)).locale(Localization.shared.language.locale))
         accessibilityValue = tr("放大 \(number) 倍")
-        ring.transform = CGAffineTransform(rotationAngle: Self.angle(of: times))
+        let angle = Self.angle(of: times)
+        numerals.transform = CGAffineTransform(rotationAngle: angle)
+        // All teeth of the grip look alike. Turned by less than one of them, it looks the same, but keeps its light in place.
+        grip.transform = CGAffineTransform(rotationAngle: remainder(angle, 2 * .pi / Self.teeth))
     }
 
     private static func angle(of times: Double) -> CGFloat { (times - strengths.lowerBound) / gearing }
@@ -96,48 +101,45 @@ final class LoupeView: UIView {
         UIGraphicsImageRenderer(size: CGSize(width: diameter, height: diameter)).image { actions($0.cgContext) }
     }
 
-    private static func clipToRing() {
-        let ring = circle(outer)
-        ring.append(circle(inner))
-        ring.usesEvenOddFillRule = true
-        ring.addClip()
+    /// The rendered barrel. Its grip turns, the band and the chrome do not. The band reaches a little under the grip, so that
+    /// no gap shows.
+    private static let gripImage = barrel(from: gripStart, to: 1), band = barrel(from: 0, to: gripStart + 0.01)
+    /// As parts of the radius, measured in the rendered picture.
+    private static let gripStart = 0.956, bandMiddle = 0.9144
+    private static let teeth: CGFloat = 120
+
+    private static func barrel(from start: Double, to end: Double) -> UIImage {
+        draw { _ in
+            let part = circle(outer * end)
+            part.append(circle(outer * start))
+            part.usesEvenOddFillRule = true
+            part.addClip()
+            UIImage(named: "LoupeBarrel")?.draw(in: CGRect(x: 0, y: 0, width: diameter, height: diameter))
+        }
     }
 
-    /// The knurled ring around the glass, engraved with the strengths. The weakest is on top.
-    private static let ringImage = draw { context in
-        clipToRing()
-        UIColor(hex: 0x161512).setFill()
-        context.fill(CGRect(x: 0, y: 0, width: diameter, height: diameter))
-        UIColor(hex: 0x45423B).setStroke()
-        let ridges = 150
-        for i in 0..<ridges {
-            let angle = CGFloat(i) / CGFloat(ridges) * 2 * .pi, ridge = UIBezierPath()
-            ridge.move(to: CGPoint(x: middle.x + cos(angle) * (inner + 2), y: middle.y + sin(angle) * (inner + 2)))
-            ridge.addLine(to: CGPoint(x: middle.x + cos(angle) * (outer - 1), y: middle.y + sin(angle) * (outer - 1)))
-            ridge.lineWidth = 1.6
-            ridge.stroke()
-        }
+    /// The strengths, painted on the band. The weakest is on top.
+    private static let numeralsImage = draw { context in
+        context.setShadow(offset: CGSize(width: 0, height: -0.5), blur: 0, color: UIColor(white: 0, alpha: 0.9).cgColor)
         for times in stride(from: strengths.lowerBound, through: strengths.upperBound, by: 0.5) {
             context.saveGState()
             context.translateBy(x: middle.x, y: middle.y)
             context.rotate(by: -angle(of: times))
-            context.translateBy(x: 0, y: rim / 2 - outer)
-            engrave(times)
+            context.translateBy(x: 0, y: -outer * bandMiddle)
+            paint(times)
             context.restoreGState()
         }
     }
 
-    /// A numeral on a dark plate for a whole number, and a tick between two of them.
-    private static func engrave(_ times: Double) {
-        let ivory = UIColor(hex: 0xF4F1E6)
+    /// A numeral for a whole number, and a tick between two of them.
+    private static func paint(_ times: Double) {
+        let white = UIColor(hex: 0xECE9E0)
         guard times == times.rounded() else {
-            ivory.setFill()
-            return UIBezierPath(rect: CGRect(x: -1, y: -4, width: 2, height: 8)).fill()
+            white.withAlphaComponent(0.6).setFill()
+            return UIBezierPath(rect: CGRect(x: -0.75, y: -3, width: 1.5, height: 6)).fill()
         }
-        UIColor(hex: 0x161512).setFill()
-        UIBezierPath(roundedRect: CGRect(x: -9, y: -10, width: 18, height: 20), cornerRadius: 3).fill()
         let numeral = NSAttributedString(string: "\(Int(times))", attributes: [
-            .font: UIFont(name: "BricolageGrotesque-Bold", size: 14) ?? .boldSystemFont(ofSize: 14), .foregroundColor: ivory,
+            .font: UIFont(name: "BricolageGrotesque-Bold", size: 13) ?? .boldSystemFont(ofSize: 13), .foregroundColor: white,
         ])
         let size = numeral.size()
         numeral.draw(at: CGPoint(x: -size.width / 2, y: -size.height / 2))
@@ -146,37 +148,37 @@ final class LoupeView: UIView {
     /// The amber mark above the barrel at which the strength is read.
     private static func makeIndex() -> CALayer {
         let path = UIBezierPath(), mark = CAShapeLayer()
-        path.move(to: CGPoint(x: middle.x - 6, y: -8))
-        path.addLine(to: CGPoint(x: middle.x + 6, y: -8))
+        path.move(to: CGPoint(x: middle.x - 5, y: -6))
+        path.addLine(to: CGPoint(x: middle.x + 5, y: -6))
         path.addLine(to: CGPoint(x: middle.x, y: 2))
         path.close()
         mark.path = path.cgPath
-        mark.fillColor = UIColor(hex: 0xF2B21C).cgColor
+        mark.fillColor = UIColor(hex: 0xFFC800).cgColor
+        mark.shadowOpacity = 0.6
+        mark.shadowRadius = 1
+        mark.shadowOffset = CGSize(width: 0, height: 1)
         return mark
     }
 
-    /// What stays in place while the ring turns: light from the upper left, the chrome that holds the glass, and the shadow
-    /// they throw on it.
-    private static let light = draw { context in
-        func gradient(_ stops: [(white: CGFloat, alpha: CGFloat, at: CGFloat)]) -> CGGradient? {
-            CGGradient(colorsSpace: nil, colors: stops.map { UIColor(white: $0.white, alpha: $0.alpha).cgColor } as CFArray,
-                       locations: stops.map { $0.at })
-        }
-        if let shadow = gradient([(0, 0, 0), (0, 0.4, 1)]) {
-            context.drawRadialGradient(shadow, startCenter: middle, startRadius: inner - 14, endCenter: middle, endRadius: inner, options: [])
-        }
-        context.saveGState()
-        clipToRing()
-        if let light = gradient([(1, 0.38, 0), (1, 0, 0.4), (0, 0, 0.6), (0, 0.45, 1)]) {
-            context.drawLinearGradient(light, start: CGPoint(x: diameter * 0.15, y: diameter * 0.15),
-                                       end: CGPoint(x: diameter * 0.85, y: diameter * 0.85),
-                                       options: [.drawsBeforeStartLocation, .drawsAfterEndLocation])
-        }
-        context.restoreGState()
-        UIColor(hex: 0xC9C6BD).setStroke()
-        let chrome = circle(inner)
-        chrome.lineWidth = 1.5
-        chrome.stroke()
+    /// On the glass: the shadow of the barrel, a reflection at the upper left, and the coloured edge of a coated lens.
+    private static let coating = draw { context in
+        circle(inner).addClip()
+        radial([(.black.withAlphaComponent(0), 0.88), (.black.withAlphaComponent(0.3), 1)], around: middle, radius: inner, in: context)
+        radial([(.white.withAlphaComponent(0.17), 0), (.white.withAlphaComponent(0), 1)],
+               around: CGPoint(x: diameter * 0.31, y: diameter * 0.22), radius: inner * 0.6, in: context)
+        radial([(UIColor(hex: 0x469678).withAlphaComponent(0), 0.9), (UIColor(hex: 0x469678).withAlphaComponent(0.1), 0.96),
+                (UIColor(hex: 0x784696).withAlphaComponent(0.16), 1)], around: middle, radius: inner, in: context)
+    }
+
+    private static let plainGlass = draw { context in
+        circle(inner).addClip()
+        radial([(UIColor(hex: 0xF4F7F6), 0), (UIColor(hex: 0xC9D1CF), 0.58), (UIColor(hex: 0x9AA5A6), 1)],
+               around: CGPoint(x: diameter * 0.35, y: diameter * 0.3), radius: inner * 2, in: context)
+    }
+
+    private static func radial(_ stops: [(color: UIColor, at: CGFloat)], around point: CGPoint, radius: CGFloat, in context: CGContext) {
+        guard let gradient = CGGradient(colorsSpace: nil, colors: stops.map(\.color.cgColor) as CFArray, locations: stops.map(\.at)) else { return }
+        context.drawRadialGradient(gradient, startCenter: point, startRadius: 0, endCenter: point, endRadius: radius, options: [])
     }
 
     // MARK: Without touch

@@ -1134,6 +1134,17 @@
         }
       }
     },
+    "暗盒" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Darkbox"
+          }
+        }
+      }
+    },
     "曝光" : {
       "extractionState" : "manual",
       "localizations" : {
