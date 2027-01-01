@@ -32,7 +32,7 @@ if(fl>.5)pos*=smoothstep(.12,.3,c.r);   // When showing the whole capture, the f
 vec3 src=c;float nf=0.;
 if(fm>.5){vec3 h=texture2D(ht,uv).rgb;h=max(h*h*LMAX-light(c,1.),0.)*vec3(1.,.25,0.)*ha;   // Halation: light scattered back from the film base, mostly into the red layer. Only what exceeds the light already here, so even areas keep their colour
 vec3 e=(sdec(c)+h)*ex,sl=smoothstep(-3.,3.,log2(max(e,1e-5)*16.));   // Grain is uneven exposure. Little light only develops the coarse grains of a colour's fast layer; more light brings in its slow layer, whose fine grains fill the gaps. Middle grey, .18/2.88 (the gain in luts.json), is halfway
-vec3 fast=(texture2D(gt,uv*gs*.75,-.5).rgb-.5)*.9,slow=(texture2D(gt,uv*gs*1.5+.5,-.5).rgb-.5)*.5;   // A third coarser and a third finer than the film's grain size; the offset keeps the two apart in the corner
+vec3 fast=(texture2D(gt,uv*gs*.75,-.5).rgb-.5)*.4,slow=(texture2D(gt,uv*gs*1.5+.5,-.5).rgb-.5)*.22;   // A third coarser and a third finer than the film's grain size; the offset keeps the two apart in the corner. Strengths are set against the rms granularity film makers publish where they do, 4 to 5 for negatives and 8 to 11 for slides; at middle grey these give about 4 to 10 and 7 to 9
 e=senc(min(e*exp(mix(fast,slow,sl)),1.));
 pos=lut(lp,e);c=mix(lut(ln,e),pos,rv);nf=dot(e,vec3(.3,.55,.15));}   // Digital photo: both the final and the virtual negative come from LUTs; reversal film has no negative
 

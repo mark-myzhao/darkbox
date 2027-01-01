@@ -131,8 +131,10 @@ enum Shader {
             // halfway.
             float3 slowShare = smoothstep(-3., 3., log2(max(e, 1e-5) * 16.));
             // A third coarser and a third finer than the film's grain size; the offset keeps the two apart in the corner.
-            float3 fast = (grain.sample(tile, uv * U.emulsion.xy * .75, bias(-.5)).rgb - .5) * .9;
-            float3 slow = (grain.sample(tile, uv * U.emulsion.xy * 1.5 + .5, bias(-.5)).rgb - .5) * .5;
+            // Strengths are set against the rms granularity film makers publish where they do, 4 to 5 for negatives and 8 to 11
+            // for slides; at middle grey these give about 4 to 10 and 7 to 9.
+            float3 fast = (grain.sample(tile, uv * U.emulsion.xy * .75, bias(-.5)).rgb - .5) * .4;
+            float3 slow = (grain.sample(tile, uv * U.emulsion.xy * 1.5 + .5, bias(-.5)).rgb - .5) * .22;
             e = senc(min(e * exp(mix(fast, slow, slowShare)), 1.));
             pos = lut(printLut, e, U.lutSize);
             c = mix(lut(negativeLut, e, U.lutSize), pos, U.isReversal);
