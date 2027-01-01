@@ -423,7 +423,8 @@ test('the loupe comes out by a tap, moves by its glass, turns by its ring, and g
   assert.deepEqual([Math.round(x), Math.round(y), isOut], [150, 200, true]);
   const strength = () => page.locator('#tblp').getAttribute('aria-description');
   const before = await strength();
-  await dragTo(x, y + 110, { x: x + 110, y });   // from the right of the ring to its bottom
+  const ring = await page.evaluate(() => document.getElementById('tblp').offsetWidth / 2 - 13);
+  await dragTo(x, y + ring, { x: x + ring, y });   // from the right of the ring to its bottom
   assert.notEqual(await strength(), before);
   assert.deepEqual(await loupe(), { x, y, isOut });
   await dragTo(width - 5, 200);
