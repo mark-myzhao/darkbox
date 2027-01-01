@@ -2,7 +2,7 @@ import SwiftUI
 
 /// The film strip, pulled out of its roll. The picture of the roll is a `RollPack` over its start.
 struct StripView: View {
-    static let height = 76.0
+    static let height = 60.0
     @Environment(Darkroom.self) private var room
     @Binding var sheet: Sheet?
     var importMore: () -> Void
@@ -21,8 +21,11 @@ struct StripView: View {
                 .onChange(of: room.frameID, initial: true) { withAnimation { proxy.scrollTo(room.frameID, anchor: .center) } }
             }
             .background(Color.filmBlack)
-            .overlay(alignment: .top) { Sprockets().padding(.top, 4) }
-            .overlay(alignment: .bottom) { Sprockets().padding(.bottom, 4) }
+            .overlay {
+                if room.roll?.format != .f120 {         // 120 film has no perforations
+                    VStack { Sprockets(); Spacer(); Sprockets() }.padding(.vertical, 3)
+                }
+            }
         }
         .frame(height: Self.height)
     }
@@ -37,8 +40,9 @@ struct StripView: View {
     private var addButton: some View {
         Button(action: importMore) {
             Image(systemName: "plus").font(.system(size: 18, weight: .medium)).foregroundStyle(.white)
-                .frame(width: 60, height: 42)
+                .frame(width: 51, height: 36)
                 .overlay(RoundedRectangle(cornerRadius: 3).strokeBorder(Color.cream.opacity(0.6), style: StrokeStyle(lineWidth: 1, dash: [4, 3])))
+                .frame(height: 50)          // easier to hit
                 .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
@@ -50,11 +54,11 @@ struct StripView: View {
 struct Sprockets: View {
     var body: some View {
         Canvas { c, size in
-            for x in stride(from: 2.0, to: size.width, by: 15) {
-                c.fill(Path(roundedRect: CGRect(x: x, y: 0, width: 8, height: 6), cornerRadius: 1.5), with: .color(.table))
+            for x in stride(from: 2.5, to: size.width, by: 13) {
+                c.fill(Path(roundedRect: CGRect(x: x, y: 0, width: 8, height: 5), cornerRadius: 1.5), with: .color(.table))
             }
         }
-        .frame(height: 6)
+        .frame(height: 5)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -76,7 +80,7 @@ struct FrameThumb: View {
                         Rectangle().fill(.white.opacity(0.08)).aspectRatio(1.5, contentMode: .fit)
                     }
                 }
-                .frame(height: 42)
+                .frame(height: 34)
                 .clipShape(RoundedRectangle(cornerRadius: 2))
                 .overlay(RoundedRectangle(cornerRadius: 3).stroke(Color.cream, lineWidth: on ? 1.5 : 0).padding(-2.5))
                 .opacity(on ? 1 : 0.72)

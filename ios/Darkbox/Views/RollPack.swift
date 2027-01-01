@@ -1,12 +1,13 @@
 import SwiftUI
 
 /// A film's small carton with its 135 cassette in front, or its 120 roll, whose film leaves to the right.
-/// It lies over the start of the strip and reaches up over the band. It is only a picture: the key below it is part of the strip.
+/// It lies over the start of the strip and reaches a little over the band. It is only a picture: the key below it is part of the strip.
 struct RollPack: View {
     var roll: Roll?
 
     var body: some View {
         let format = roll?.format ?? .f135, place = Place.of(format)
+        let top = StripView.height / 2 - place.middleY * place.scale
         ZStack(alignment: .topLeading) {
             Group {
                 if let printed = roll?.film.flatMap({ Self.picture(of: $0, format: format) }) {
@@ -18,12 +19,11 @@ struct RollPack: View {
             .compositingGroup()     // one shadow for all of it
             .shadow(color: .black.opacity(0.28), radius: 1.5, y: 1.5)
             .shadow(color: .black.opacity(0.22), radius: 7, y: 5)
-            shade.offset(x: place.film.x * place.scale - 1, y: place.film.y * place.scale)
-            Image(systemName: "chevron.down").font(.system(size: 8, weight: .bold)).foregroundStyle(Color(hex: 0x8C8A84))
-                .position(x: place.chevron.x * place.scale, y: place.chevron.y * place.scale)
+            shade.offset(x: place.filmX * place.scale - 1, y: -top)
+            chevron.position(x: place.cartonTop.x * place.scale, y: place.cartonTop.y * place.scale - 12.5)      // just over the carton
         }
         .frame(width: Place.side * place.scale, height: Place.side * place.scale)
-        .offset(x: Place.margin - place.cartonX * place.scale, y: -place.film.y * place.scale)
+        .offset(x: Place.margin - place.cartonX * place.scale, y: top)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
     }
@@ -31,7 +31,7 @@ struct RollPack: View {
     /// How much of the strip the pack covers, up to where the film leaves it.
     static func width(for roll: Roll?) -> Double {
         let place = Place.of(roll?.format ?? .f135)
-        return Place.margin + (place.film.x - place.cartonX) * place.scale
+        return Place.margin + (place.filmX - place.cartonX) * place.scale
     }
 
     /// Nil if the film was never sold in this format.
@@ -49,7 +49,7 @@ struct RollPack: View {
                 (roll.map(Sleeve.color(of:)) ?? .cream).overlay(Color(hex: 0x8A7F68).opacity(0.06)).mask { Image(uiImage: label).resizable() }
                 Image(uiImage: pack).resizable()
             }
-            Text(roll?.title ?? tr("新卷")).font(.box(11, .extraBold)).foregroundStyle(Color.filmBlack)
+            Text(roll?.title ?? tr("新卷")).font(.box(8, .extraBold)).foregroundStyle(Color.filmBlack)
                 .lineLimit(2).multilineTextAlignment(.center).minimumScaleFactor(0.7)
                 .frame(width: place.name.width * place.scale, height: place.name.height * place.scale)
                 .offset(x: place.name.minX * place.scale, y: place.name.minY * place.scale)
@@ -61,7 +61,16 @@ struct RollPack: View {
         LinearGradient(stops: [.init(color: .black.opacity(0.78), location: 0), .init(color: .black.opacity(0.42), location: 0.22),
                                .init(color: .black.opacity(0.12), location: 0.6), .init(color: .clear, location: 1)],
                        startPoint: .leading, endPoint: .trailing)
-            .frame(width: 30, height: StripView.height)
+            .frame(width: 22, height: StripView.height)
+    }
+
+    /// Says that there is a list to open.
+    private var chevron: some View {
+        Image(systemName: "chevron.down").font(.system(size: 7, weight: .bold)).foregroundStyle(Color.cream)
+            .frame(width: 15, height: 15)
+            .background(Color(hex: 0x1B1A17), in: Circle())
+            .background { Circle().stroke(.white.opacity(0.16), lineWidth: 2) }        // a fine edge around the badge
+            .shadow(color: .black.opacity(0.45), radius: 2, y: 1)
     }
 }
 
@@ -72,19 +81,22 @@ private struct Place {
     /// From the edge of the screen to the carton, in points.
     static let margin = 5.0
 
-    /// Makes the opening for the film as high as the strip.
+    /// Points per pixel.
     var scale: Double
     var cartonX: Double
-    /// The top of the opening.
-    var film: CGPoint
-    /// The front of the carton.
+    /// Where the film leaves the pack.
+    var filmX: Double
+    /// The middle of the cassette or roll, which lies in the middle of the strip.
+    var middleY: Double
+    /// The middle of the carton's front, at its upper edge.
+    var cartonTop: CGPoint
+    /// The room for the name on the carton.
     var name: CGRect
-    var chevron: CGPoint
 
     static func of(_ format: FilmFormat) -> Place { format == .f120 ? paperRoll : cassette }
 
-    private static let cassette = Place(scale: 0.3039, cartonX: 202.7, film: CGPoint(x: 529, y: 284.3),
-                                        name: CGRect(x: 206, y: 374, width: 106, height: 104), chevron: CGPoint(x: 255, y: 347))
-    private static let paperRoll = Place(scale: 0.1799, cartonX: 145.6, film: CGPoint(x: 592.3, y: 185),
-                                         name: CGRect(x: 152, y: 408, width: 220, height: 122), chevron: CGPoint(x: 256, y: 374))
+    private static let cassette = Place(scale: 0.183, cartonX: 202.7, filmX: 529, middleY: 381, cartonTop: CGPoint(x: 258, y: 369.3),
+                                        name: CGRect(x: 206, y: 374, width: 106, height: 104))
+    private static let paperRoll = Place(scale: 0.133, cartonX: 145.6, filmX: 592.3, middleY: 392, cartonTop: CGPoint(x: 261, y: 402.9),
+                                         name: CGRect(x: 152, y: 408, width: 220, height: 122))
 }
