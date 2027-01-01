@@ -223,10 +223,11 @@ async function bigShow(){const x=f(),q=++bseq,wanted=()=>q===bseq;
     replace: "openLast();return}}solve();F.forEach((_,i)=>thumb(i));if(cur<0){ui();draw()}else sel(cur)};"
   },
   {
-    // From artifact 1798770611-0661, whose other changes are not synced yet: drop this with the next sync.
+    // From artifact 1798770611-0661, whose other changes are not synced yet: drop this with the next sync,
+    // if that closes on the click too. Closing on pointerup lets the click press the table's buttons.
     name: 'a tap on a picture opened from the viewing table goes back to it',
     find: "if(e.type==='pointerup')bzoom(bz>1?1:2.5,e.clientX,e.clientY,true);return}",
-    replace: "if(e.type==='pointerup'){if(tb.open&&bz<=1)bigClose();else bzoom(bz>1?1:2.5,e.clientX,e.clientY,true)}return}"
+    replace: "if(e.type==='pointerup'){if(tb.open&&bz<=1)big.addEventListener('click',bigClose,{once:true});else bzoom(bz>1?1:2.5,e.clientX,e.clientY,true)}return}"
   },
   // The viewing table shows frames of every roll, so most of them are not prepared, and preparing
   // them may drop the texture of the frame behind the table.

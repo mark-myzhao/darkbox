@@ -363,7 +363,8 @@ test('the viewing table shows every roll, and pictures stay where they were laid
   const { x, y } = await card(2);
   await page.touchscreen.tap(x, y);
   await page.waitForFunction(() => document.getElementById('big').open && document.getElementById('bigi').naturalWidth > 0);
-  await page.touchscreen.tap(x, y);               // and a tap goes back
+  const close = await page.locator('#tbx').boundingBox();
+  await page.touchscreen.tap(close.x + close.width / 2, close.y + close.height / 2);   // a tap goes back, and presses nothing under it
   await page.waitForFunction(() => !document.getElementById('big').open);
   await page.waitForTimeout(300);
   assert.deepEqual(await page.evaluate(() => ['big', 'tb'].map(id => document.getElementById(id).open)), [false, true]);
