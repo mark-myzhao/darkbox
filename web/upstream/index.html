@@ -2466,6 +2466,37 @@ body[data-state="work"] .tool::before { inset: -3px -5px; }
   .key b { flex: none; padding: 0 6px; font-size: 12px; }
 }
 /*UNIFY-END*/
+/*MOTION-START*/
+/* Rewind: after Develop the roll's cassette stands in the finder, the strip runs back into it and the counter runs down to 00.
+   The cassette is the roll key's picture (720 units square; --lipx and --mid are its film slot), the progress text sits under it. */
+.rw { display: none; }
+body[data-shot="dev"] .rw { --k: .4px; --lipx: 529; --mid: 381; --fh: 327.6; display: block; position: absolute; left: calc(46% - var(--lipx) * var(--k)); top: calc(44% - var(--mid) * var(--k)); width: calc(720 * var(--k)); height: calc(720 * var(--k)); pointer-events: none; }
+body[data-shot="dev"][data-fmt="120"] .rw { --k: .3px; --lipx: 592.3; --mid: 392; --fh: 452; }
+.rw > i { position: absolute; inset: 0; background: center / 100% 100% no-repeat; }
+.rw-t { background-color: color-mix(in oklab, var(--sleeve) 94%, #8A7F68); -webkit-mask: var(--s3-duo135m) center / 100% 100% no-repeat; mask: var(--s3-duo135m) center / 100% 100% no-repeat; }
+.rw > .rw-s { z-index: 2; background-image: var(--s3-duo135); filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .5)); }
+body[data-fmt="120"] .rw-t { -webkit-mask-image: var(--s3-duo120m); mask-image: var(--s3-duo120m); }
+body[data-fmt="120"] .rw > .rw-s { background-image: var(--s3-duo120); }
+.rw[data-art] .rw-t { display: none; }
+.rw-film { --h: calc(var(--fh) * var(--k)); display: none; position: absolute; z-index: 1; left: calc(var(--lipx) * var(--k) - 2px); top: calc((var(--mid) - var(--fh) / 2) * var(--k)); width: 150vw; height: var(--h); overflow: hidden; }
+body[data-rw] .rw-film { display: block; }
+.rw-film::after { content: ""; position: absolute; left: 0; top: 0; bottom: 0; width: 28px; background: linear-gradient(90deg, rgba(0, 0, 0, .85), rgba(0, 0, 0, .3) 40%, transparent); }
+.rw-film i { position: absolute; inset: 0; border-radius: 0 3px 3px 0; background:
+    linear-gradient(90deg, #1B0B08 52%, transparent 0) 0 6% / calc(var(--h) * .136) 8.5% repeat-x,
+    linear-gradient(90deg, #1B0B08 52%, transparent 0) 0 94% / calc(var(--h) * .136) 8.5% repeat-x,
+    linear-gradient(90deg, transparent 2.6%, #3A2A20 0 97.4%, transparent 0) 0 50% / calc(var(--h) * 1.086) 68.6% repeat-x,
+    linear-gradient(#171412, #0C0A09 50%, #141110);
+  animation: rw var(--rwd, 1s) cubic-bezier(.45, 0, .25, 1) forwards; }
+body[data-fmt="120"] .rw-film i { background: linear-gradient(90deg, transparent 4%, #3A2A20 0 96%, transparent 0) 0 50% / calc(var(--h) * .99) 91% repeat-x, linear-gradient(#171412, #0C0A09 50%, #141110); }
+@keyframes rw { to { transform: translateX(-101%); } }
+body[data-shot="dev"] .tank { place-items: end center; padding-bottom: 16%; box-sizing: border-box; font-size: 22px; }
+body[data-rw] .tank { color: transparent; }
+/* Film advance: the counter is a drum, the old number rolls out under the new one */
+.cam.adv #shn { position: relative; animation-name: drum; }
+.cam.adv #shn[data-prev]::after { content: attr(data-prev); position: absolute; left: 0; top: 100%; animation: drum-out .3s linear .14s forwards; }
+@keyframes drum { from { transform: translateY(-100%); } }
+@keyframes drum-out { 0%, 90% { opacity: 1; } 100% { opacity: 0; } }
+/*MOTION-END*/
 /*CRAFT2-END*/
 </style>
 </head>
@@ -2565,6 +2596,7 @@ body[data-state="work"] .tool::before { inset: -3px -5px; }
           <i class="brite" aria-hidden="true"></i>
           <button class="fl" type="button" id="fl" aria-label="焦距"></button>
           <p class="tank" id="shmsg" role="status"></p>
+          <div class="rw" id="rw" aria-hidden="true"><i class="rw-t"></i><i class="rw-s"></i><span class="rw-film"><i></i></span></div>
         </div>
         <div class="cam-bot">
           <div class="ec" id="ec" role="slider" tabindex="0" aria-label="曝光补偿" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><output id="ecv">±0</output><i class="wheel" aria-hidden="true"></i></div>
@@ -2772,6 +2804,7 @@ body[data-state="work"] .tool::before { inset: -3px -5px; }
   <div class="set-row"><span id="l-lang">语言</span><div class="seg" role="radiogroup" aria-labelledby="l-lang" id="setlang"><button type="button" role="radio" aria-checked="true" data-v="zh">中文</button><button type="button" role="radio" aria-checked="false" data-v="en">English</button></div></div>
   <div class="set-row"><span id="l-look">外观</span><div class="seg" role="radiogroup" aria-labelledby="l-look" id="setth"><button type="button" role="radio" aria-checked="true" data-v="auto">跟随系统</button><button type="button" role="radio" aria-checked="false" data-v="light">浅色</button><button type="button" role="radio" aria-checked="false" data-v="dark">深色</button></div></div>
   <div class="set-row"><span><span id="l-fl">开灯闪烁</span><span class="set-why" id="setflw" hidden>系统已减弱动态效果</span></span><div class="seg" role="radiogroup" aria-labelledby="l-fl" id="setfl"><button type="button" role="radio" aria-checked="true" data-v="off">关</button><button type="button" role="radio" aria-checked="false" data-v="on">开</button></div></div>
+  <div class="set-row"><span id="l-snd">声音</span><div class="seg" role="radiogroup" aria-labelledby="l-snd" id="setsnd"><button type="button" role="radio" aria-checked="true" data-v="off">关</button><button type="button" role="radio" aria-checked="false" data-v="on">开</button></div></div>
   <h3 class="ab-h set-ab">关于</h3>
   <div class="ab-head"><b class="wordmark" aria-hidden="true">暗盒</b><h2 id="abt">Darkbox</h2><span id="abver"></span></div>
   <p class="ab-lead">把数码照片冲成胶片的样子。装一卷去拍，拍完一起冲扫；也可以导入照片，或者把翻拍的负片转成正片。</p>
@@ -2844,6 +2877,15 @@ try{tbFlick=localStorage.getItem('darkbox-flicker')==='1'}catch(_){}
 // with the system's reduced motion on the lamp never flickers: the row shows off, is disabled and says why
 {const mq=matchMedia('(prefers-reduced-motion: reduce)'),show=()=>{const c=mq.matches,g=$('setfl');setSeg('setfl',tbFlick&&!c?'on':'off');g.setAttribute('aria-disabled',String(c));for(const b of g.children)b.disabled=c;$('setflw').hidden=!c};
   seg('setfl',v=>{tbFlick=v==='on';try{tbFlick?localStorage.setItem('darkbox-flicker','1'):localStorage.removeItem('darkbox-flicker')}catch(_){}show()});mq.addEventListener('change',show);show()}
+// Sounds are off until chosen in the settings. They are synthesised: short bursts of filtered noise, nothing is loaded
+let sndOn=false,actx=null;try{sndOn=localStorage.getItem('darkbox-sound')==='1'}catch(_){}
+function snd(){if(!sndOn)return null;try{actx=actx||new(self.AudioContext||self.webkitAudioContext)();if(actx.state==='suspended')actx.resume();return actx}catch(_){return null}}
+function tick(a,out,t,f,g,d){const n=Math.ceil(a.sampleRate*d),b=a.createBuffer(1,n,a.sampleRate),c=b.getChannelData(0);for(let i=0;i<n;i++)c[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);const s=a.createBufferSource(),q=a.createBiquadFilter(),v=a.createGain();s.buffer=b;q.type='bandpass';q.frequency.value=f;q.Q.value=1.2;v.gain.value=g;s.connect(q).connect(v).connect(out);s.start(t)}
+// film advance: a run of ratchet clicks that slows down, then the lever's stop
+function sndAdvance(){const a=snd();if(!a)return;const t=a.currentTime+.16;for(let i=0;i<7;i++)tick(a,a.destination,t+i*.024+i*i*.0012,2600+i*90,.11,.018);tick(a,a.destination,t+.25,900,.3,.05)}
+// rewind: faster clicks for d seconds and the leader slipping in at the end; returns a function that silences it
+function sndRewind(d){const a=snd();if(!a)return()=>{};const o=a.createGain(),t=a.currentTime+.02;o.connect(a.destination);for(let i=0,x=0;x<d-.08;i++){tick(a,o,t+x,1900+300*Math.sin(i),.06,.014);x+=.05-.03*Math.sin(Math.PI*Math.min(1,x/d))}tick(a,o,t+d,700,.26,.06);return()=>{o.gain.value=0}}
+seg('setsnd',v=>{sndOn=v==='on';try{sndOn?localStorage.setItem('darkbox-sound','1'):localStorage.removeItem('darkbox-sound')}catch(_){}if(sndOn)sndAdvance()});setSeg('setsnd',sndOn?'on':'off');
 // Appearance: follows the system until light or dark is chosen in settings
 {const root=document.documentElement,mq=matchMedia('(prefers-color-scheme: dark)');let saved=null;try{saved=localStorage.getItem('theme')}catch(_){}if(saved!=='dark'&&saved!=='light')saved=null;
   const apply=()=>{root.dataset.theme=(saved?saved==='dark':mq.matches)?'dark':'light';setSeg('setth',saved||'auto')};mq.addEventListener('change',apply);
@@ -3174,16 +3216,24 @@ function ecUi(){const r=roll(),v=r&&r.ec||0;$('ecv').textContent=v?(v>0?'+':'−
   e.addEventListener('pointermove',ev=>{if(!d)return;const dx=ev.clientX-d.x;if(Math.abs(dx)>4)d.moved=true;if(!d.moved)return;off=d.off+dx;w.style.backgroundPositionX=off+'px';const i=Math.max(0,Math.min(ECS.length-1,d.i+Math.round(dx/STEP)));if(i!==ecI(roll()))ecSet(i)});
   const up=ev=>{if(d&&!d.moved){if(d.out)ecSet(3);else{const r=w.getBoundingClientRect();ecSet(d.i+(ev.clientX>=r.left+r.width/2?1:-1));off+=ev.clientX>=r.left+r.width/2?STEP:-STEP;w.style.backgroundPositionX=off+'px'}}d=null};e.addEventListener('pointerup',up);e.addEventListener('pointercancel',()=>{d=null});
   e.addEventListener('keydown',ev=>{const k=ev.key,s=k==='ArrowRight'||k==='ArrowUp'?1:k==='ArrowLeft'||k==='ArrowDown'?-1:0;if(s){ev.preventDefault();ecSet(ecI(roll())+s)}else if(k==='Home'||k==='0'){ev.preventDefault();ecSet(3)}})}
-function takeShot(b){const r=roll();if(!r||r.state!=='shooting'||r.shots.length>=r.cap||!b)return;b.ec=r.ec||0;r.shots.push(b);const fd=$('finder');fd.classList.remove('snap');void fd.offsetWidth;fd.classList.add('snap');const c=$('cam');c.classList.remove('adv');void c.offsetWidth;c.classList.add('adv');rollMenu();shootUi()}
+function takeShot(b){const r=roll();if(!r||r.state!=='shooting'||r.shots.length>=r.cap||!b)return;b.ec=r.ec||0;r.shots.push(b);const fd=$('finder');fd.classList.remove('snap');void fd.offsetWidth;fd.classList.add('snap');const c=$('cam');c.classList.remove('adv');void c.offsetWidth;c.classList.add('adv');$('shn').dataset.prev=$('shn').textContent;sndAdvance();rollMenu();shootUi()}
 $('shut').onclick=()=>{const v=$('vf');if(cam&&v.videoWidth){const w=v.videoWidth,h=v.videoHeight,g=frameOf(roll(),w,h),cw=g.fw,ch=g.fh;   // the part of the live view inside the bright frame
   const c=document.createElement('canvas');c.width=cw;c.height=ch;c.getContext('2d').drawImage(v,(w-cw)/2,(h-ch)/2,cw,ch,0,0,cw,ch);c.toBlob(takeShot,'image/jpeg',.95)}else $('shf').click()};
 $('shf').onchange=e=>{const fs=[...e.target.files];e.target.value='';for(const b of fs)takeShot(b)};
 // Centre crop to format: 135 is 3:2 (2:3 in portrait), 120 is 6x6
 async function cropTo(blob,fmt){const im=await createImageBitmap(blob),w=im.width,h=im.height,a=fmt==='120'?1:w>=h?1.5:1/1.5;let cw=w,ch=Math.round(w/a);if(ch>h){ch=h;cw=Math.round(h*a)}
   const s=Math.min(1,4096/Math.max(cw,ch)),c=document.createElement('canvas');c.width=Math.round(cw*s);c.height=Math.round(ch*s);c.getContext('2d').drawImage(im,(w-cw)/2,(h-ch)/2,cw,ch,0,0,c.width,c.height);im.close?.();return new Promise(r=>c.toBlob(r,'image/jpeg',.95))}
-async function develop(){const r=roll();if(!r||r.state!=='shooting'||!r.shots.length)return;stopCam();r.state='developing';loads++;rollMenu();shootUi();const ids=[];let n=0;
+async function develop(){const r=roll();if(!r||r.state!=='shooting'||!r.shots.length)return;stopCam();r.state='developing';rwP=rewind(r.shots.length);loads++;rollMenu();shootUi();const ids=[];let n=0;
   for(const s of r.shots){$('shmsg').textContent='冲扫 '+(++n)+'/'+r.shots.length;try{const b=await cropTo(s,r.fmt),im=await E.loadPhoto(b),x={...im,at:r.at||Date.now(),...((r.tbs||[])[n-1]?{tb:r.tbs[n-1]}:{}),blob:b,ref:null,name:r.name.replace(/\s+/g,'')+'_'+String(n).padStart(2,'0'),demo:false,rot:0,rot0:0,flip:false,adj:zero(),stock:'sim', roll:r.id,base:null,gray:null,sim:{film:r.film,paper:r.paper,ev:+Math.max(-2,Math.min(1.5,EV0+(s.ec||0))).toFixed(1)}};await simLoad(x);ids.push(push(x))}catch(_){}}
-  r.shots=[];delete r.tbs;r.state='done';loads--;$('shmsg').textContent='';if(!ids.length){rolls.splice(rolls.indexOf(r),1);cr.digital=null;openRoll(rolls.find(q=>q.kind!=='neg'));return}for(const i of ids)thumb(i);setTab('look');sel(ids[0]);T=START();play()}
+  await rwP;r.shots=[];delete r.tbs;r.state='done';loads--;$('shmsg').textContent='';if(!ids.length){rolls.splice(rolls.indexOf(r),1);cr.digital=null;openRoll(rolls.find(q=>q.kind!=='neg'));return}for(const i of ids)thumb(i);setTab('look');sel(ids[0]);T=START();play()}
+// Rewind: the strip runs back into the roll's cassette and the counter runs down to 00, in about a second; a tap on the finder skips it
+let rwEnd=null,rwP=null;
+function rewind(n){const a=$('rollartn').parentNode,w=$('rw');w.children[1].style.backgroundImage=a.children[1].style.backgroundImage;a.dataset.art?w.dataset.art=a.dataset.art:delete w.dataset.art;
+  const D=matchMedia('(prefers-reduced-motion: reduce)').matches?0:Math.min(1.1,.7+n*.02);
+  return new Promise(res=>{let raf=0,t0=0,mute=()=>{};const end=()=>{cancelAnimationFrame(raf);mute();rwEnd=null;delete body.dataset.rw;$('shn').textContent='00';res()};if(!D){setTimeout(end,0);return}
+    rwEnd=end;body.dataset.rw='1';w.style.setProperty('--rwd',D+'s');mute=sndRewind(D);
+    const step=t=>{t0=t0||t;const p=Math.min(1,(t-t0)/(D*1000)),e=p*p*(3-2*p);$('shn').textContent=String(Math.round(n*(1-e))).padStart(2,'0');if(p<1)raf=requestAnimationFrame(step);else{mute=()=>{};setTimeout(()=>{if(rwEnd===end)end()},160)}};raf=requestAnimationFrame(step)})}
+$('finder').addEventListener('click',()=>{if(rwEnd)rwEnd()});$('shut').addEventListener('pointerdown',snd);
 $('dev').onclick=develop;
 // ---------- Export ----------
 let dl=null;if(self.claude?.use)claude.use('downloads').then(d=>dl=d);
@@ -3386,7 +3436,7 @@ const EN={'暗盒':'Darkbox','设置':'Settings','语言':'Language','外观':'A
 '无边':'None','时长':'Length','显影':'Develop','显影进度':'Developing progress','显示整张翻拍':'Show the whole scan','曝光':'Exposure','曝光补偿':'Exposure compensation','更多':'More','松手':'Drop here','正在保存':'Saving','正在载入示例':'Loading samples','添加图片':'Add pictures','溶解':'Dissolve','漂定':'Fix','潜影':'Latent','灯':'Lamp','灯光':'Brightness','点阵字':'Dot matrix','焦距':'Focal length','照片':'Photos',
 '照片只在这台设备上处理，不会上传。':'Photos are processed on this device only and are never uploaded.','片基':'Film base','片边':'Border','片边字':'Edge text','用了自己的成片，这张不加片边':'This one uses your own print, so it gets no border','用我的成片':'Use my print','由 Darkbox 改自 Andrea Volpato 的':'Adapted by Darkbox from Andrea Volpato\u2019s','，以':', under','授权，':'licence, ',
 'Michroma、Silkscreen、ZCOOL QingKe HuangYou、Bricolage Grotesque、Noto Sans SC，SIL OFL 1.1':'Michroma, Silkscreen, ZCOOL QingKe HuangYou, Bricolage Grotesque, Noto Sans SC; SIL OFL 1.1',
-'画幅':'Format','相纸':'Paper','秒':'s','移到数码':'Move to photos','移到负片':'Move to negatives','移除':'Remove','移除这张':'Remove this one','类型':'Type','细黑边':'Thin','胶卷':'Film','胶片':'Film','胶片数据':'Film data','胶片片边':'Film','自动':'Auto','装一卷':'Load a roll','装卷':'Load a roll','观片台':'Light table','观片镜':'Loupe','视频':'Video','许可':'Licences','调整项':'Adjustments','调色':'Colour','负片':'Negative','返回':'Back','移除这张？':'Remove this picture?','开灯闪烁':'Lamp flicker','系统已减弱动态效果':'Reduce Motion is on','关':'Off','开':'On','不增感':'No push','还没有照片':'No pictures yet','这张单独校色':'Balance this one alone','这张图片':'This picture','镜像':'Mirror',
+'画幅':'Format','相纸':'Paper','秒':'s','移到数码':'Move to photos','移到负片':'Move to negatives','移除':'Remove','移除这张':'Remove this one','类型':'Type','细黑边':'Thin','胶卷':'Film','胶片':'Film','胶片数据':'Film data','胶片片边':'Film','自动':'Auto','装一卷':'Load a roll','装卷':'Load a roll','观片台':'Light table','观片镜':'Loupe','视频':'Video','许可':'Licences','调整项':'Adjustments','调色':'Colour','负片':'Negative','返回':'Back','移除这张？':'Remove this picture?','开灯闪烁':'Lamp flicker','声音':'Sound','系统已减弱动态效果':'Reduce Motion is on','关':'Off','开':'On','不增感':'No push','还没有照片':'No pictures yet','这张单独校色':'Balance this one alone','这张图片':'This picture','镜像':'Mirror',
 '人像':'Portrait','日常':'Everyday','风景':'Landscape','电影':'Cinema','冲扫中':'Developing','冷暖':'Warmth','绿品':'Tint','饱和':'Saturation','反差':'Contrast','校色':'Balance','删除这一卷':'Delete this roll','去拍':'Shoot','反转片':'Slide','增感':'Push','对调失败':'Swap failed','已取消':'Cancelled','已锁定':'Locked','彩色反转片':'Colour slide','彩色负片':'Colour negative','电影负片':'Cinema negative','待冲扫':'To develop',
 '成片和底片对不上':'The print and the negative do not match','打不开这张成片':'This print cannot be opened','拷贝片':'Print film','换不过来，请重新添加这一张':'Could not switch. Add this one again','暂停':'Pause','正在对调':'Swapping','正在对齐成片':'Aligning the print','正在重新载入':'Loading again','没有保存成功，可以再试一次':'Not saved. Try again','灯光型':'Tungsten','日光型':'Daylight',
 '点一下应该是灰色的地方':'Tap something that should be grey','点一下片基':'Tap the film base','示例卷':'Sample roll','示例载入失败，可以直接添加自己的图片':'The samples did not load. Add your own pictures','胶片数据没有载入':'The film data did not load','胶片数据没有载入，暂时不能添加照片':'The film data did not load, so photos cannot be added yet','新卷':'New roll',
