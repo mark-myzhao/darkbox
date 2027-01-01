@@ -341,7 +341,8 @@ final class Darkroom {
 
     /// Develops the open roll. If the pictures or the library cannot be written, the roll stays as it was and can be
     /// tried again. The exposed pictures are only thrown away once the developed ones are safely stored.
-    func develop() async {
+    /// It ends no sooner than `rewind`, which is shown meanwhile.
+    func develop(during rewind: Task<Void, Never>? = nil) async {
         guard let exposed = roll, !exposed.isDeveloped, !exposed.shots.isEmpty, !isBusy else { return }
         problem = nil
         developingRoll = exposed.id
@@ -350,6 +351,7 @@ final class Darkroom {
         let background = BackgroundTime()
         defer { background.end() }
         let result = await makeFrames(from: exposed)
+        await rewind?.value
         developingRoll = nil
         progress = nil
         guard let result, let i = rolls.firstIndex(where: { $0.id == exposed.id }) else {

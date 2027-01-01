@@ -1,4 +1,5 @@
 @testable import Darkbox
+import AVFoundation
 import XCTest
 
 @MainActor
@@ -334,7 +335,7 @@ final class DarkroomTests: XCTestCase {
 
     func testEveryFilmHasAPackInEveryFormat() {
         for film in FilmCatalog.shared.films {
-            for format in film.formats { XCTAssertNotNil(RollPack.picture(of: film.id, format: format), "\(film.id) \(format.rawValue)") }
+            for format in film.formats { XCTAssertNotNil(PackPicture.picture(of: film.id, format: format), "\(film.id) \(format.rawValue)") }
         }
     }
 
@@ -390,6 +391,36 @@ final class DarkroomTests: XCTestCase {
         await room.develop()
         room.playback.stop()
         XCTAssertEqual(room.strip.compactMap(\.simulation?.exposure), [0.5, 1.2, 1.5, -0.5])
+    }
+
+    func testDevelopingEndsNoSoonerThanTheRewind() async throws {
+        let room = openDarkroom()
+        room.loadCamera(film: "kodak_ektar_100", format: .f135)
+        room.addShot(try picture("photo"), to: try XCTUnwrap(room.roll?.id))
+        var isRewound = false
+        await room.develop(during: Task {
+            try? await Task.sleep(for: .seconds(2))
+            XCTAssertTrue(room.isDeveloping)
+            XCTAssertEqual(self.disk.files(in: self.disk.shots).count, 1)      // kept, should the app be stopped now
+            isRewound = true
+        })
+        room.playback.stop()
+        XCTAssertTrue(isRewound)
+        XCTAssertEqual(room.roll?.isDeveloped, true)
+    }
+
+    func testRewindCountsDownToZero() {
+        let now = Date.now, rewind = Rewind(frames: 36), times = stride(from: 0, through: 1.2, by: 0.1).map { now.addingTimeInterval($0) }
+        let counts = times.map(rewind.framesLeft)
+        XCTAssertEqual(counts.first, 36)
+        XCTAssertEqual(counts.last, 0)
+        XCTAssertEqual(counts, counts.sorted(by: >))
+    }
+
+    func testCameraSoundIsAPlayableFile() throws {
+        let samples = Click.samples(of: [Click(time: 0, pitch: 2600, loudness: 0.4, length: 0.02), Click(time: 0.2, pitch: 900, loudness: 1, length: 0.05)])
+        XCTAssertEqual(samples.map(abs).max() ?? 0, 0.6, accuracy: 0.001)
+        XCTAssertEqual(try AVAudioPlayer(data: CameraSound.wave(of: samples)).duration, 0.27, accuracy: 0.01)
     }
 
     func testUnreadableImportIsReportedAndLeavesNothingBehind() async throws {

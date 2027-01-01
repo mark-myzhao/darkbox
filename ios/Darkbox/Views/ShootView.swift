@@ -7,10 +7,15 @@ struct ShootView: View {
     @Environment(Darkroom.self) private var room
     @Environment(\.sleeve) private var sleeve
     @Environment(\.scenePhase) private var phase
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @Binding var sheet: Sheet?
     @State private var camera = Camera()
     @State private var blink = false
     @State private var confirming = false
+    @State private var rewind: Rewind?
+    /// Ends with the rewind. Cancelled, it ends at once.
+    @State private var rewinding: Task<Void, Never>?
+    @State private var sound = CameraSound()
     @State private var picks: [PhotosPickerItem] = []
 
     var body: some View {
@@ -34,6 +39,7 @@ struct ShootView: View {
                 if needsCamera(roll) { await camera.start() } else { camera.stop() }
             }
             .onDisappear { camera.stop() }
+            .onChange(of: phase) { if phase == .background { rewinding?.cancel() } }        // developing waits for nothing unseen
             .onReceive(NotificationCenter.default.publisher(for: AVCaptureSession.runtimeErrorNotification)) { _ in
                 Task { await camera.restartIfStopped() }
             }
@@ -73,7 +79,7 @@ struct ShootView: View {
             .accessibilityLabel(tr("当前这一卷：\(roll.title)。换一卷或装新卷"))
             Spacer()
             HStack(alignment: .firstTextBaseline, spacing: 3) {
-                Text(String(format: "%02d", roll.shots.count)).font(.latin(20, heavy: true)).contentTransition(.numericText())
+                ZStack { counter(roll) }        // while it changes, both numbers are there
                 Text("/ \(roll.format.capacity)").font(.latin(13, heavy: true))
             }
             .monospacedDigit().foregroundStyle(Color.filmBlack)
@@ -84,13 +90,34 @@ struct ShootView: View {
         }
     }
 
+    /// How many pictures are taken, like a drum with numbers on it. While the film is rewound it runs down to zero.
+    @ViewBuilder private func counter(_ roll: Roll) -> some View {
+        if let rewind {
+            TimelineView(.animation) { counterNumber(rewind.framesLeft(at: $0.date)) }
+        } else {
+            let count = room.isDeveloping ? 0 : roll.shots.count
+            counterNumber(count).id(count)
+                .transition(.asymmetric(insertion: .move(edge: .top), removal: .move(edge: .bottom)))
+        }
+    }
+
+    private func counterNumber(_ count: Int) -> some View {
+        Text(String(format: "%02d", count)).font(.latin(20, heavy: true)).frame(height: 32)     // as high as its window
+    }
+
     private func finder(_ roll: Roll) -> some View {
         let a = roll.format == .f120 ? 1.0 : 2.0 / 3
         return ZStack {
             Color(hex: 0x070707)
             if room.isBusy {
                 RadialGradient(colors: [Color.warn.opacity(0.42), .clear], center: .center, startRadius: 0, endRadius: 220)
-                Text(room.progress ?? "").font(.system(size: room.isDeveloping ? 28 : 20, weight: .bold)).foregroundStyle(Color.cream).monospacedDigit()
+                if room.isDeveloping {
+                    DevelopingRoll(roll: roll, rewind: rewind, progress: room.progress ?? "")
+                        .contentShape(Rectangle())
+                        .onTapGesture { rewinding?.cancel() }
+                } else {
+                    Text(room.progress ?? "").font(.system(size: 20, weight: .bold)).foregroundStyle(Color.cream).monospacedDigit()
+                }
             } else {
                 switch camera.state {
                 case .running:
@@ -198,17 +225,35 @@ struct ShootView: View {
                 room.problem = tr("这一张没拍成，再按一次快门")
                 return
             }
-            withAnimation { room.addShot(data, to: roll.id, scale: scale, compensation: roll.compensation) }
-            if room.problem == nil, let count = room.roll?.shots.count { AccessibilityNotification.Announcement(tr("已拍 \(count) 张")).post() }
+            withAnimation(reducesMotion ? nil : Animation.easeOut(duration: 0.3).delay(0.1)) {
+                room.addShot(data, to: roll.id, scale: scale, compensation: roll.compensation)
+            }
+            if room.problem == nil, let count = room.roll?.shots.count {
+                sound.advance()
+                UIImpactFeedbackGenerator(style: .light).impactOccurred()
+                AccessibilityNotification.Announcement(tr("已拍 \(count) 张")).post()
+            }
         }
         Task { try? await Task.sleep(for: .milliseconds(110)); withAnimation(.easeOut(duration: 0.12)) { blink = false } }
     }
 
     private func develop() {
         UIApplication.shared.isIdleTimerDisabled = true
+        UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+        if !reducesMotion, let count = room.roll?.shots.count { startRewind(frames: count) }
         Task {
-            await room.develop()
+            await room.develop(during: rewinding)
             UIApplication.shared.isIdleTimerDisabled = false
+        }
+    }
+
+    private func startRewind(frames: Int) {
+        let duration = Rewind.duration(frames: frames)
+        sound.rewind(duration: duration)        // first, because it takes a moment to make
+        rewind = Rewind(frames: frames)
+        rewinding = Task {
+            do { try await Task.sleep(for: .seconds(duration + 0.16)) } catch { sound.stop() }      // it was skipped
+            rewind = nil
         }
     }
 

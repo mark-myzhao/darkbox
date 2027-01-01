@@ -727,6 +727,17 @@
         }
       }
     },
+    "声音" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sound"
+          }
+        }
+      }
+    },
     "开灯闪烁" : {
       "extractionState" : "manual",
       "localizations" : {

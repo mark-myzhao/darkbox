@@ -6,6 +6,8 @@ struct SettingsView: View {
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @AppStorage(Appearance.key) private var appearance = Appearance.system
     @AppStorage(LampStart.key) private var lampFlickers = false
+    @AppStorage(CameraSound.key) private var hasSound = false
+    @State private var sound = CameraSound()
 
     var body: some View {
         @Bindable var localization = Localization.shared
@@ -27,6 +29,10 @@ struct SettingsView: View {
                             Text(tr("系统已减弱动态效果")).scaledFont(13) { .system(size: $0) }.foregroundStyle(Color.mute)
                         }
                     }
+                }
+                row(tr("声音")) {
+                    Segments(options: [(false, tr("关")), (true, tr("开"))], selection: $hasSound)
+                        .onChange(of: hasSound) { if hasSound { sound.advance() } }
                 }
                 row(tr("图标")) { IconChoice() }
                 About().padding(.top, 16)
