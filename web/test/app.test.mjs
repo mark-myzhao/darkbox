@@ -649,7 +649,8 @@ test('a touch that stops the gliding viewing table opens nothing', async t => {
   await page.locator('#tbpk').tap();
   await page.waitForFunction(() => __app.tbI.length === 10 && __app.tbI.every(item => item.cv));
   const touch = await page.context().newCDPSession(page);
-  const send = (type, ...touchPoints) => touch.send('Input.dispatchTouchEvent', { type, touchPoints });
+  let timestamp = Date.now() / 1000;            // a swift swipe, however slowly it gets to the page
+  const send = (type, ...touchPoints) => touch.send('Input.dispatchTouchEvent', { type, touchPoints, timestamp: timestamp += .016 });
   const position = () => page.evaluate(() => document.getElementById('tbw').style.transform);
 
   await send('touchStart', { x: 100, y: 500 });
