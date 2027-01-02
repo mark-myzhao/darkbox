@@ -847,14 +847,19 @@ final class Darkroom {
     /// Takes the deletion back that the notice is about, and shows its picture where one was shown.
     func undoDeletion() {
         guard !isBusy, let deletion = bin.first(where: { $0.id == notice?.deletion }) else { return }
-        putBack([deletion])
-        guard !isViewing || isEnlarged else { return }
+        takeFromBin([deletion])
         if !isViewing { open(roll(deletion.roll.id)) }
-        if let frame = deletion.frames.first { select(self.frame(frame.id)) }
+        if !isViewing || isEnlarged, let frame = deletion.frames.first { select(self.frame(frame.id)) }
+        save()      // last, so that the picture does not take a problem off the screen
     }
 
     func putBack(_ deletions: [Deletion]) {
         guard !isBusy else { return }
+        takeFromBin(deletions)
+        save()
+    }
+
+    private func takeFromBin(_ deletions: [Deletion]) {
         for deletion in deletions {
             // Another deletion may know the roll as it was later.
             if roll(deletion.roll.id) == nil, let latest = bin.last(where: { $0.roll.id == deletion.roll.id }) {
@@ -866,7 +871,6 @@ final class Darkroom {
             }
         }
         forget(deletions)
-        save()
         for id in Set(deletions.map(\.roll.id)) { Task { await solve(id) } }
     }
 
