@@ -21,7 +21,10 @@ enum DebugScene {
 
         switch scene {
         case "load": return .loadFilm
-        case "settings": return .settings
+        case "settings":
+            await importPictures(["photo"], as: .imported)
+            room.delete(room.frames)        // so that the bin can be emptied
+            return .settings
         case "shoot":
             shoot(3, format: .f135)
             room.setCompensation(0.7)

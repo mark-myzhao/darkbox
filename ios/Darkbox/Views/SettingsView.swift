@@ -62,7 +62,10 @@ struct SettingsView: View {
             Text(bytes.map { Int64($0).formatted(.byteCount(style: .file)) } ?? " ").scaledFont(15) { .system(size: $0, weight: .semibold) }
                 .frame(maxWidth: .infinity, alignment: .leading)
             if !room.bin.isEmpty {
-                Button(tr("清空最近删除（\(room.bin.pictureCount) 张）")) { purging = room.bin }.buttonStyle(KeyStyle())
+                Button { purging = room.bin } label: {
+                    Text(tr("清空最近删除（\(room.bin.pictureCount) 张）")).scaledFont(14) { .system(size: $0, weight: .semibold) }.padding(.horizontal, 14)
+                }
+                .buttonStyle(KeyStyle()).fixedSize()
             }
         }
         .frame(minHeight: 44)

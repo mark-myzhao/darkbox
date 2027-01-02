@@ -541,6 +541,31 @@ final class DarkroomTests: XCTestCase {
         XCTAssertNotNil(room.problem)
     }
 
+    /// The app is stopped after a deletion, or its undoing, could not be saved.
+    func testNothingIsLostIfTheBinCannotBeSaved() async throws {
+        let room = openDarkroom()
+        _ = try shoot(2, in: room)
+        await room.develop()
+        room.playback.stop()
+        let all = room.strip
+        func failToSave(_ change: () -> Void) throws {
+            let saved = try Data(contentsOf: disk.index)
+            try blockSaving()
+            change()
+            XCTAssertNotNil(room.problem)
+            try FileManager.default.removeItem(at: disk.index)
+            try saved.write(to: disk.index)
+        }
+        try failToSave { room.delete([all[0]]) }
+        XCTAssertEqual(openDarkroom().strip.map(\.id), all.map(\.id))
+        room.save()
+        try failToSave { room.undoDeletion() }
+        let again = openDarkroom()
+        XCTAssertEqual(again.strip.map(\.id), [all[1].id])
+        again.putBack(again.bin)
+        XCTAssertEqual(again.strip.map(\.id), all.map(\.id))
+    }
+
     func testChosenPicturesAreDeletedTogether() async throws {
         let room = openDarkroom()
         _ = try shoot(3, in: room)
