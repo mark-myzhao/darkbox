@@ -153,6 +153,8 @@ private struct FilmAdvance: Transition {
         func body(content: Content) -> some View {
             content.offset(x: -phase.value * Double(room.filmDirection) * distance)
                 .opacity(phase.isIdentity || room.filmDirection != 0 ? 1 : 0)
+                .allowsHitTesting(phase.isIdentity)
+                .accessibilityHidden(!phase.isIdentity)
         }
     }
 }

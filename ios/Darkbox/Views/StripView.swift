@@ -31,6 +31,7 @@ struct StripView: View {
             }
             .visualEffect { [isOut = pulledRoll == room.roll?.id] film, place in film.offset(x: isOut ? 0 : -place.size.width) }
             .clipped()
+            .contentShape(Rectangle())      // not over the key of the roll while it moves
             .onChange(of: room.roll?.id, initial: true) {
                 withAnimation(reducesMotion ? nil : .smooth(duration: 0.6)) { pulledRoll = room.roll?.id }
             }

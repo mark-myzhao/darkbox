@@ -1,11 +1,10 @@
 import SwiftUI
 
 /// What the finder shows while a roll is loaded: it is put into the open camera, its film is drawn across, and the back closes.
-/// Then the closed curtain is left, which the finder takes away.
+/// Then the closed curtain is left, which the finder takes away. A tap ends it sooner.
 struct LoadingRoll: View {
-    /// In seconds.
-    static let duration = 1.15
     var roll: Roll
+    var end: () -> Void
     @State private var isInPlace = false
     @State private var isDrawnAcross = false
     @State private var isClosed = false
@@ -21,6 +20,12 @@ struct LoadingRoll: View {
             CurtainBlades().opacity(isClosed ? 1 : 0)
         }
         .contentShape(Rectangle())
+        .onTapGesture(perform: end)
+        .task {
+            guard (try? await Task.sleep(for: .seconds(1.15))) != nil else { return }       // the finder went away
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            end()
+        }
         .onAppear {
             withAnimation(.smooth(duration: 0.45)) { isInPlace = true }
             withAnimation(.easeInOut(duration: 0.55).delay(0.4)) { isDrawnAcross = true }

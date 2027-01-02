@@ -14,10 +14,10 @@ struct ShootView: View {
     @State private var presses = 0
     @State private var confirming = false
     @State private var rewind: Rewind?
-    /// The roll that is shown being loaded.
-    @State private var loading: UUID?
-    /// Ends with what the finder shows while a roll is loaded or developed. Cancelled, it ends at once.
-    @State private var scene: Task<Void, Never>?
+    /// Ends with what the finder shows while a roll is developed: the rewind, later the last negatives.
+    @State private var showing: Task<Void, Never>?
+    /// Nobody wants to see more of it, so that developing waits for nothing.
+    @State private var isSkipped = false
     @State private var sound = CameraSound()
     @State private var picks: [PhotosPickerItem] = []
 
@@ -42,8 +42,7 @@ struct ShootView: View {
                 if needsCamera(roll) { await camera.start() } else { camera.stop() }
             }
             .onDisappear { camera.stop() }
-            .onChange(of: room.loadedRoll, initial: true) { if room.loadedRoll == roll.id { showLoading(of: roll) } }
-            .onChange(of: phase) { if phase == .background { scene?.cancel() } }        // developing waits for nothing unseen
+            .onChange(of: phase) { if phase == .background { skip() } }        // developing waits for nothing unseen
             .onReceive(NotificationCenter.default.publisher(for: AVCaptureSession.runtimeErrorNotification)) { _ in
                 Task { await camera.restartIfStopped() }
             }
@@ -118,7 +117,7 @@ struct ShootView: View {
                 if room.isDeveloping {
                     DevelopingRoll(roll: roll, rewind: rewind, negatives: reducesMotion ? [] : room.finishedNegatives, progress: room.progress ?? "")
                         .contentShape(Rectangle())
-                        .onTapGesture { scene?.cancel() }
+                        .onTapGesture { skip() }
                 } else {
                     Text(room.progress ?? "").font(.system(size: 20, weight: .bold)).foregroundStyle(Color.cream).monospacedDigit()
                 }
@@ -149,8 +148,8 @@ struct ShootView: View {
                 case .idle: EmptyView()
                 }
             }
-            if loading == roll.id {
-                LoadingRoll(roll: roll).transition(.move(edge: .bottom)).onTapGesture { scene?.cancel() }
+            if room.loadedRoll == roll.id, !reducesMotion {
+                LoadingRoll(roll: roll, end: openCurtain).id(roll.id).transition(.move(edge: .bottom))
             }
             ShutterCurtain(presses: presses)
         }
@@ -227,7 +226,7 @@ struct ShootView: View {
         let scale = camera.scale(focalLength: roll.lens, format: roll.format)
         UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
         presses += 1
-        if loading != nil { scene?.cancel() }
+        if room.loadedRoll != nil { openCurtain() }
         camera.take { data in
             guard let data else {
                 room.problem = tr("这一张没拍成，再按一次快门")
@@ -247,36 +246,32 @@ struct ShootView: View {
     private func develop() {
         UIApplication.shared.isIdleTimerDisabled = true
         UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
+        isSkipped = reducesMotion
         if !reducesMotion, let count = room.roll?.shots.count { startRewind(frames: count) }
         Task {
             await room.develop {
-                await scene?.value
-                guard !reducesMotion, UIApplication.shared.applicationState != .background else { return }
-                scene = Task { try? await Task.sleep(for: .seconds(0.8)) }      // time to see the last negatives
-                await scene?.value
+                await showing?.value
+                guard !isSkipped, !room.finishedNegatives.isEmpty else { return }
+                showing = Task { try? await Task.sleep(for: .seconds(0.8)) }        // time to see the last negatives
+                await showing?.value
             }
             UIApplication.shared.isIdleTimerDisabled = false
         }
     }
 
-    /// The camera works all the while, and using it ends the scene.
-    private func showLoading(of roll: Roll) {
-        room.loadedRoll = nil
-        guard !reducesMotion else { return }
-        loading = roll.id
-        scene = Task {
-            try? await Task.sleep(for: .seconds(LoadingRoll.duration))
-            guard loading == roll.id else { return }        // another roll was loaded meanwhile
-            UIImpactFeedbackGenerator(style: .light).impactOccurred()
-            withAnimation(.easeIn(duration: 0.26)) { loading = nil }        // the curtain opens
-        }
+    /// Ends the loading of a roll in the finder. The camera works all the while.
+    private func openCurtain() { withAnimation(.easeIn(duration: 0.26)) { room.loadedRoll = nil } }
+
+    private func skip() {
+        isSkipped = true
+        showing?.cancel()
     }
 
     private func startRewind(frames: Int) {
         let duration = Rewind.duration(frames: frames)
         sound.rewind(duration: duration)        // first, because it takes a moment to make
         rewind = Rewind(frames: frames)
-        scene = Task {
+        showing = Task {
             do { try await Task.sleep(for: .seconds(duration + 0.16)) } catch { sound.stop() }      // it was skipped
             rewind = nil
         }
@@ -336,7 +331,11 @@ private struct ExposureWheel: View {
                         turn = Self.caught(place)
                         set(to: place)
                     }
-                    .onEnded { set(to: Self.place(start + $0.predictedEndTranslation.width)) }        // thrown, it runs on
+                    .onEnded { drag in
+                        // Thrown, it runs on. Let go more slowly, it keeps what the finger chose.
+                        let end = drag.predictedEndTranslation.width
+                        if abs(end - drag.translation.width) > 1.5 * Self.spacing { set(to: Self.place(start + end)) }
+                    }
                     .updating($isDragging) { _, dragging, _ in dragging = true })
         }
         .onChange(of: stops, initial: true) { if !isDragging { settle() } }

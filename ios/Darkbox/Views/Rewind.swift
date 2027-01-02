@@ -97,8 +97,10 @@ private struct FinishedNegatives: View {
         .sensoryFeedback(.selection, trigger: pieces.first?.id)
         .task(id: negatives.count) {
             for negative in negatives.suffix(3) where !pieces.contains(where: { $0.id == negative.id }) {
-                guard let picture = await room.slide(of: negative), !Task.isCancelled else { return }
-                withAnimation(.smooth(duration: 0.4)) { pieces = Array(([(id: negative.id, picture: picture)] + pieces).prefix(4)) }
+                let picture = await room.slide(of: negative)
+                if Task.isCancelled { return }
+                guard let picture else { continue }
+                withAnimation(.smooth(duration: 0.4)) { pieces = Array(([(id: negative.id, picture: picture)] + pieces).prefix(3)) }
             }
         }
     }

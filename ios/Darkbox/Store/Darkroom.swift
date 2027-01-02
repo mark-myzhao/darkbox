@@ -286,11 +286,12 @@ final class Darkroom {
         save()
     }
 
-    func open(_ roll: Roll?) {
+    /// Shows `picture`, or without one what was shown of the roll the last time.
+    func open(_ roll: Roll?, showing picture: Frame? = nil) {
         guard !isBusy else { return }
         if let roll { openRoll = roll.id }
         let here = strip
-        select(here.first { $0.id == roll?.lastFrame } ?? here.first)
+        select(picture ?? here.first { $0.id == roll?.lastFrame } ?? here.first)
     }
 
     /// Loads a camera roll. Film and format stay as chosen here for good.
@@ -449,6 +450,7 @@ final class Darkroom {
                 damaged.append(shot)
             } catch {
                 for frame in made + [frame] { discard(frame) }
+                finishedNegatives = []
                 return nil
             }
         }
@@ -504,8 +506,7 @@ final class Darkroom {
         if let target { await solve(target.id) }
         progress = nil
         if let first, let target {
-            open(target)
-            select(first)
+            open(target, showing: first)
             tab = .look
             play()
         }
@@ -684,12 +685,14 @@ final class Darkroom {
         showsWholeScan = false
         problem = nil
         playsWhenLoaded = false
-        if frameID != new?.id { previews.clearTiles() }
-        let here = strip.map(\.id)
-        if let old = here.firstIndex(where: { $0 == frameID }), let next = here.firstIndex(where: { $0 == new?.id }) {
-            filmDirection = (next - old).signum()
-        } else {
-            filmDirection = 0
+        if frameID != new?.id {
+            previews.clearTiles()
+            let here = strip
+            if let old = here.firstIndex(where: { $0.id == frameID }), let next = here.firstIndex(where: { $0.id == new?.id }) {
+                filmDirection = (next - old).signum()
+            } else {
+                filmDirection = 0
+            }
         }
         frameID = new?.id
         image = new.flatMap { textures?.cached($0) }
@@ -814,8 +817,7 @@ final class Darkroom {
         await solve(oldRoll)
         await solve(moved.roll)
         progress = nil
-        open(roll(moved.roll))
-        select(frame(moved.id))
+        open(roll(moved.roll), showing: frame(moved.id))
         save()
     }
 
@@ -866,8 +868,12 @@ final class Darkroom {
     func undoDeletion() {
         guard !isBusy, let deletion = bin.first(where: { $0.id == notice?.deletion }) else { return }
         takeFromBin([deletion])
-        if !isViewing { open(roll(deletion.roll.id)) }
-        if !isViewing || isEnlarged, let frame = deletion.frames.first { select(self.frame(frame.id)) }
+        let first = deletion.frames.first.flatMap { frame($0.id) }
+        if !isViewing {
+            open(roll(deletion.roll.id), showing: first)
+        } else if isEnlarged, let first {
+            select(first)
+        }
         save()      // last, so that the picture does not take a problem off the screen
     }
 
