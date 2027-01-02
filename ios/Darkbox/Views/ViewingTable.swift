@@ -29,6 +29,7 @@ struct ViewingTable: View {
         .overlay { note(isEmpty: layout.groups.isEmpty) }
         .statusBarHidden(isPure)
         .accessibilityAction(.escape) { room.stepBack() }
+        .onAppear { if !exporter.isRunning { exporter.result = nil } }       // it was shown on the page of a picture
         .asksToDelete($deleting)
         .asksToPurge($purging)
         .alert(tr("写在标签上"), isPresented: $labelled.isSet(), presenting: labelled) { roll in
@@ -60,11 +61,14 @@ struct ViewingTable: View {
     private func deletions(of roll: Roll) -> [Deletion] { room.bin.filter { $0.roll.id == roll.id } }
 
     private var actions: LightTable.Actions {
-        .init(picture: { await room.slide(of: $0, isSharp: $1) },
+        .init(picture: { await room.slide(of: $0, longEdge: $1 ? Slides.sharpLongEdge : Slides.longEdge) },
               describe: { tr("\(room.label(of: $0))，第 \(room.number(of: $0)) 张") + ($0.exposure == nil ? "" : tr("，还没冲扫")) + ($0.isCircled ? tr("，圈了") : "") },
               open: { room.chosen == nil || $0.exposure != nil ? room.view($0) : room.choose($0) },
               move: { room.lay($0) },
-              tapRoll: { if $0.daysLeft == nil { room.spread($0.style == .sheet ? nil : $0.roll.id) } },
+              tapRoll: {
+                  guard room.tableMode == .rolls, room.chosen == nil else { return }
+                  room.spread($0.style == .sheet ? nil : $0.roll.id)
+              },
               menu: menu,
               tapFooter: { if room.tableMode == .bin { purging = room.bin } else { room.showOnTable(.bin) } },
               tapTable: { withAnimation(.easeInOut(duration: 0.22)) { isPure.toggle() } },

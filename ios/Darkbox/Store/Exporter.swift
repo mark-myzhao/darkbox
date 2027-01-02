@@ -49,7 +49,7 @@ final class Exporter {
             var pictures: [CGImage?] = []
             for frame in frames {
                 try Task.checkCancellation()
-                pictures.append(await room.slide(of: frame, isSharp: longEdge > CGFloat(Slides.longEdge)))
+                pictures.append(await room.slide(of: frame, longEdge: max(Slides.longEdge, Int(longEdge.rounded(.up)))))
             }
             let image = try ContactSheetPicture.draw(pictures, on: sheet, of: roll, date: frames.last?.date)
             let url = Self.file(roll.title.replacingOccurrences(of: " ", with: "") + "_sheet.jpg")
@@ -57,7 +57,8 @@ final class Exporter {
                 try ImageLoading.jpeg(image, quality: 0.92).write(to: url, options: .atomic)
             }.value
             try await Self.addToPhotos(url, type: .photo)
-            return tr("印样已存到相册")
+            let failures = pictures.filter { $0 == nil }.count
+            return failures == 0 ? tr("印样已存到相册") : tr("印样已存到相册，有 \(failures) 张打不开")
         }
     }
 

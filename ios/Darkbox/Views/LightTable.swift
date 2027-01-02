@@ -66,6 +66,7 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
     private var loupeGrip = CGPoint.zero
     private var lifted: (slide: SlideView, grip: CGPoint)?
     private var fittedSize = CGSize.zero
+    private var lastMove = Date.distantPast
     /// Makes the table as wide as the screen.
     private var scale: CGFloat { fittedSize.width / TableLayout.width }
 
@@ -128,6 +129,7 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
     /// What is on both tables moves to its new place, and the roll that was touched keeps its height on the screen.
     private func change(from old: TableLayout) {
         let isOther = layout.mode != old.mode, isMove = isOther || layout.spreadRoll != old.spreadRoll
+        if isMove { lastMove = .now }
         let duration = isMove && window != nil && !UIAccessibility.isReduceMotionEnabled ? 0.3 : 0
         UIView.animate(withDuration: duration, delay: 0, options: [.curveEaseOut, .allowUserInteraction]) { [self] in
             placeAll()
@@ -300,6 +302,8 @@ final class LightTableView: UIView, UIScrollViewDelegate, UIGestureRecognizerDel
     // MARK: Touching pictures
 
     @objc private func tapped(_ tap: UITapGestureRecognizer) {
+        // The second tap of two must not open the picture that has just come under the finger.
+        guard lastMove.timeIntervalSinceNow < -0.35 else { return }
         let point = tap.location(in: table)
         if let slide = layout.slide(at: point) {
             actions.open(slide.frame)

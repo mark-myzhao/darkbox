@@ -201,12 +201,12 @@ final class Darkroom {
         for file in disk.files(in: disk.shots) where !listed.contains(file) {
             let origin = ShotName(file: file)
             let rollID = origin?.roll ?? lost
-            if let i = rolls.firstIndex(where: { $0.id == rollID }) {
-                if rolls[i].isDeveloped {
+            if let roll = roll(rollID) ?? binnedRoll(rollID) {
+                if roll.isDeveloped {
                     try? FileManager.default.removeItem(at: disk.shot(file))    // the developed picture is safely stored
                     continue
                 }
-                rolls[i].shots.append(file)
+                change(rollID) { $0.shots.append(file) }
             } else {
                 rolls.append(Roll(id: rollID, kind: .shot, name: Roll.recovered, film: settings.lastFilm,
                                   format: origin?.format ?? .f135, paper: Simulation(film: settings.lastFilm).paper,
@@ -327,23 +327,37 @@ final class Darkroom {
     /// Puts an exposed picture on a roll, whether or not that roll is still the open one.
     /// `scale` is how much of the picture the finder showed, and `compensation` what the exposure wheel was set to.
     func addShot(_ data: Data, to rollID: UUID, scale: Double? = nil, compensation: Double? = nil) {
-        guard let i = rolls.firstIndex(where: { $0.id == rollID }), !rolls[i].isDeveloped, !rolls[i].isFull else { return }
+        // The roll may have been deleted while the picture was on its way. It can still be put back.
+        guard let roll = roll(rollID) ?? binnedRoll(rollID), !roll.isDeveloped, !roll.isFull else { return }
         problem = nil
         guard developingRoll != rollID else {
             problem = tr("正在冲扫，这一张没有加进去")
             return
         }
-        let file = ShotName(roll: rollID, format: rolls[i].format).file
+        let file = ShotName(roll: rollID, format: roll.format).file
         do {
             try data.write(to: disk.shot(file), options: .atomic)
         } catch {
             problem = tr("这一张没有存下来，手机空间可能不够")
             return
         }
-        rolls[i].shots.append(file)
-        if let scale { rolls[i].shotScales = (rolls[i].shotScales ?? [:]).merging([file: scale]) { $1 } }
-        if let compensation { rolls[i].shotCompensations = (rolls[i].shotCompensations ?? [:]).merging([file: compensation]) { $1 } }
+        change(rollID) {
+            $0.shots.append(file)
+            if let scale { $0.shotScales = ($0.shotScales ?? [:]).merging([file: scale]) { $1 } }
+            if let compensation { $0.shotCompensations = ($0.shotCompensations ?? [:]).merging([file: compensation]) { $1 } }
+        }
         save()
+    }
+
+    private func binnedRoll(_ id: UUID) -> Roll? { bin.last { $0.roll.id == id }?.roll }
+
+    /// Changes a roll, or the one in the bin if it was deleted.
+    private func change(_ id: UUID, _ change: (inout Roll) -> Void) {
+        if let i = rolls.firstIndex(where: { $0.id == id }) {
+            change(&rolls[i])
+        } else if let i = bin.lastIndex(where: { $0.roll.id == id }) {
+            change(&bin[i].roll)
+        }
     }
 
     func setLens(_ focalLength: Int) {
@@ -412,7 +426,7 @@ final class Darkroom {
             progress = tr("冲扫 \(i + 1)/\(roll.shots.count)")
             let id = ShotName(file: shot)?.id ?? UUID()     // so that it keeps its place on the viewing table
             let frame = Frame(id: id, roll: roll.id, name: prefix + String(format: "_%02d", i + 1),
-                              file: UUID().uuidString + ".jpg", date: disk.date(of: disk.shot(shot)), isSaved: false,
+                              file: UUID().uuidString + ".jpg", date: disk.date(of: disk.shot(shot)), number: i + 1, isSaved: false,
                               simulation: roll.simulation(of: shot))
             do {
                 try await Task.detached(priority: .userInitiated) {
@@ -610,9 +624,9 @@ final class Darkroom {
         isEnlarged = true
     }
 
-    /// The picture as a piece of film for the viewing table. A sharp one is for the loupe.
-    func slide(of frame: Frame, isSharp: Bool) async -> CGImage? {
-        await slides.picture(of: frame, label: label(of: frame), number: number(of: frame), isSharp: isSharp)
+    /// The picture as a piece of film for the viewing table.
+    func slide(of frame: Frame, longEdge: Int = Slides.longEdge) async -> CGImage? {
+        await slides.picture(of: frame, label: label(of: frame), number: number(of: frame), longEdge: longEdge)
     }
 
     var lampLevel: Double {
@@ -686,7 +700,9 @@ final class Darkroom {
     /// What a swipe goes through: one roll, or the circled pictures if they lie on the viewing table.
     private var browsed: [Frame] {
         guard isViewing else { return strip }
-        if tableMode == .circled { return circledRolls.flatMap(\.frames) }
+        if tableMode == .circled {       // with the one that is shown, if its circle was just taken away
+            return viewedRolls.flatMap(\.frames).filter { $0.isCircled || $0.id == frameID }
+        }
         return viewedRolls.first { $0.roll.id == frame?.roll }?.frames ?? []
     }
 
@@ -758,7 +774,8 @@ final class Darkroom {
         progress = tr("正在重新载入")
         let oldRoll = moved.roll, disk = disk
         let source = moved
-        moved = Frame(id: source.id, roll: source.roll, name: source.name, file: source.file, date: source.date)
+        moved = Frame(id: source.id, roll: source.roll, name: source.name, file: source.file, date: source.date,
+                      circled: source.circled, isSaved: source.isSaved)
         if source.simulation == nil {
             moved.simulation = Simulation(film: settings.lastFilm)
         } else {
@@ -800,8 +817,9 @@ final class Darkroom {
 
     func deleteRoll(_ roll: Roll) { delete(frames(in: roll), of: roll, notice: tr("删了「\(roll.title)」")) }
 
-    private func delete(_ gone: [Frame], of roll: Roll, notice text: String) {
-        guard !isBusy else { return }
+    private func delete(_ gone: [Frame], of asked: Roll, notice text: String) {
+        // Shots may have been added to the roll since it was asked for.
+        guard !isBusy, let roll = roll(asked.id) else { return }
         let ids = Set(gone.map(\.id)), here = browsed
         let i = here.firstIndex { $0.id == frameID } ?? 0
         let next = (here.dropFirst(i) + here.prefix(i).reversed()).first { !ids.contains($0.id) }
@@ -828,7 +846,7 @@ final class Darkroom {
 
     /// Takes the deletion back that the notice is about, and shows its picture where one was shown.
     func undoDeletion() {
-        guard let deletion = bin.first(where: { $0.id == notice?.deletion }) else { return }
+        guard !isBusy, let deletion = bin.first(where: { $0.id == notice?.deletion }) else { return }
         putBack([deletion])
         guard !isViewing || isEnlarged else { return }
         if !isViewing { open(roll(deletion.roll.id)) }
@@ -854,8 +872,12 @@ final class Darkroom {
 
     /// Deletes for good.
     func purge(_ deletions: [Deletion]) {
+        let before = bin
         forget(deletions)
-        guard save() else { return }        // keep the files as long as the saved library names them
+        guard save() else {     // keep the files as long as the saved library names them
+            bin = before
+            return
+        }
         for deletion in deletions {
             for frame in deletion.frames { discard(frame) }
             for shot in deletion.roll.shots { try? FileManager.default.removeItem(at: disk.shot(shot)) }

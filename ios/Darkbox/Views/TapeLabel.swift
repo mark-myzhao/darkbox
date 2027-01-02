@@ -40,7 +40,7 @@ final class TapeLabel: UIView {
         let stampWidth = stamp.map { Self.gaps.stamp + $0.size().width + 2 * Self.stampPadding.width } ?? 0
         let wantedNote = self.note.map { ceil($0.size().width) + 1 } ?? 0, noteGap = note == nil ? 0 : Self.gaps.stamp
         let fixed = Self.gaps.name + self.name.size().width + noteGap + Self.gaps.end
-        self.stamp = note == nil || fixed + wantedNote + stampWidth <= maxWidth ? stamp : nil
+        self.stamp = fixed + wantedNote + stampWidth <= maxWidth ? stamp : nil
         let rest = fixed + (self.stamp == nil ? 0 : stampWidth)
         noteWidth = max(0, min(wantedNote, maxWidth - rest))
         super.init(frame: .zero)

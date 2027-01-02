@@ -8,6 +8,7 @@ final class RollHead: UIView {
     var onTap: () -> Void = {}
     private let pack = UIImageView()
     private var label: TapeLabel?
+    private var labelText: LabelText?
     private let count = UILabel()
     private let key = UIButton(type: .system)
     private let row = RowElement()
@@ -24,7 +25,7 @@ final class RollHead: UIView {
         look.contentInsets = .zero
         look.background.backgroundColor = UIColor(hex: 0xFBFAF5)
         look.background.cornerRadius = 16
-        look.background.backgroundInsets = NSDirectionalEdgeInsets(top: 6, leading: 6, bottom: 6, trailing: 6)
+        look.background.backgroundInsets = NSDirectionalEdgeInsets(top: 8, leading: 8, bottom: 8, trailing: 8)
         look.background.strokeColor = UIColor(white: 0, alpha: 0.16)
         look.background.strokeWidth = 0.5
         key.configuration = look
@@ -52,13 +53,14 @@ final class RollHead: UIView {
         pack.frame = place.frame
         key.menu = menu
         key.isHidden = menu == nil
-        key.frame = CGRect(x: 347, y: 10, width: 44, height: 44)
+        key.frame = CGRect(x: 345, y: 8, width: 48, height: 48)       // the table is scaled down on a small phone
         let end: CGFloat = menu == nil ? 384 : 340
-        putLabel(at: isPrints ? CGPoint(x: 12, y: 27.5) : CGPoint(x: place.filmX + 7, y: group.style == .row ? 23.5 : 32.5),
-                 until: isPrints ? 388 : end - 75, tilt: tilt)
         count.attributedText = countText
         count.isHidden = isPrints
-        count.frame = CGRect(x: end - 130, y: group.style == .row ? 13 : 22, width: 130, height: 20)
+        let countWidth = count.intrinsicContentSize.width.rounded(.up)
+        count.frame = CGRect(x: end - countWidth, y: group.style == .row ? 13 : 22, width: countWidth, height: 20)
+        putLabel(at: isPrints ? CGPoint(x: 12, y: 27.5) : CGPoint(x: place.filmX + 7, y: group.style == .row ? 23.5 : 32.5),
+                 until: isPrints ? 388 : count.frame.minX - 8, tilt: tilt)
         row.frame = CGRect(x: 0, y: 0, width: key.isHidden ? bounds.width : key.frame.minX, height: bounds.height)
         row.accessibilityLabel = spokenText
         let opens = !isPrints && group.daysLeft == nil
@@ -67,16 +69,26 @@ final class RollHead: UIView {
     }
 
     private func putLabel(at point: CGPoint, until end: CGFloat, tilt: Double) {
+        let roll = group.roll, text = LabelText(name: roll.title, note: roll.note, date: group.date, tilt: tilt, maxWidth: end - point.x)
+        if text == labelText {
+            label?.center = point
+            return
+        }
+        labelText = text
         label?.removeFromSuperview()
-        let roll = group.roll
         let new = TapeLabel(name: roll.title, note: roll.note, date: group.date, head: roll.film.map { UIColor(Sleeve.color($0)) } ?? UIColor(hex: 0x9A968C),
-                            tilt: tilt, maxWidth: end - point.x)
+                            tilt: tilt, maxWidth: text.maxWidth)
         UIView.performWithoutAnimation {
             new.center = label?.center ?? point
             addSubview(new)
         }
         new.center = point
         label = new
+    }
+
+    /// What a label was drawn for.
+    private struct LabelText: Equatable {
+        var name: String, note: String?, date: Date?, tilt: Double, maxWidth: CGFloat
     }
 
     private var countText: NSAttributedString {

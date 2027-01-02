@@ -8,8 +8,8 @@ actor Slides {
         init(_ frame: Frame, number: Int, _ picture: CGImage) { (self.frame, self.number, self.picture) = (frame, number, picture) }
     }
 
-    /// Of a picture that is not sharp, in pixels.
-    static let longEdge = 560
+    /// Of a picture on the table and of one in the loupe, in pixels.
+    static let longEdge = 560, sharpLongEdge = 2700
 
     private let disk: Disk
     private let renderer: Renderer?
@@ -23,14 +23,14 @@ actor Slides {
     }
 
     /// Nil if the picture cannot be opened, or if nobody waits for it any more.
-    /// A sharp one is large enough for the loupe, and is not kept.
-    func picture(of frame: Frame, label: String, number: Int, isSharp: Bool) -> CGImage? {
-        let key = frame.id as NSUUID
-        if !isSharp, let entry = drawn.object(forKey: key), entry.frame == frame.look, entry.number == number { return entry.picture }
+    /// Only those of the usual size are kept.
+    func picture(of frame: Frame, label: String, number: Int, longEdge: Int) -> CGImage? {
+        let key = frame.id as NSUUID, isKept = longEdge == Self.longEdge
+        if isKept, let entry = drawn.object(forKey: key), entry.frame == frame.look, entry.number == number { return entry.picture }
         guard !Task.isCancelled, let renderer,
-              let picture = try? Lab.slide(frame, label: label, number: number, longEdge: isSharp ? 2700 : Self.longEdge, disk: disk,
+              let picture = try? Lab.slide(frame, label: label, number: number, longEdge: longEdge, disk: disk,
                                            renderer: renderer) else { return nil }
-        if !isSharp { drawn.setObject(Entry(frame.look, number: number, picture), forKey: key) }
+        if isKept { drawn.setObject(Entry(frame.look, number: number, picture), forKey: key) }
         return picture
     }
 }

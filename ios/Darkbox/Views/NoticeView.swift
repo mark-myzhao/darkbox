@@ -6,15 +6,15 @@ struct NoticeView: View {
     @Environment(Darkroom.self) private var room
     @Environment(Exporter.self) private var exporter
 
+    /// What was deleted comes first, as it can only be taken back for a short time.
     private var text: String? {
-        if room.isViewing {
-            if exporter.isRunning { return exporter.progress.map { tr("正在保存 \("\(Int($0 * 100))%")") } ?? tr("正在做印样") }
-            if let result = exporter.result { return result }
-        }
-        return room.notice?.text
+        if let notice = room.notice { return notice.text }
+        guard room.isViewing else { return nil }
+        if exporter.isRunning { return exporter.progress.map { tr("正在保存 \("\(Int($0 * 100))%")") } ?? tr("正在做印样") }
+        return exporter.result
     }
-    private var isSaving: Bool { room.isViewing && exporter.isRunning }
-    private var canUndo: Bool { room.notice?.deletion != nil && text == room.notice?.text }
+    private var isSaving: Bool { room.notice == nil && room.isViewing && exporter.isRunning }
+    private var canUndo: Bool { room.notice?.deletion != nil }
 
     var body: some View {
         Group {
@@ -43,8 +43,7 @@ struct NoticeView: View {
             // With VoiceOver it takes longer to get to the key.
             try? await Task.sleep(for: .seconds(UIAccessibility.isVoiceOverRunning ? 20 : 6))
             if Task.isCancelled { return }
-            room.notice = nil
-            if room.isViewing { exporter.result = nil }
+            if room.notice == nil { exporter.result = nil } else { room.notice = nil }
         }
     }
 

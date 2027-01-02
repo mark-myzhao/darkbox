@@ -30,7 +30,6 @@ struct LargeView: View {
         .overlay(alignment: .bottomTrailing) { if !isZoomed { keys.transition(.opacity) } }
         .animation(.easeInOut(duration: 0.18), value: isZoomed)
         .accessibilityElement(children: .contain)
-        .accessibilityAddTraits(.isModal)
         .statusBarHidden()
         .accessibilityAction(.escape, close)
         // The swiped picture stays where it was let go until the next one is there.

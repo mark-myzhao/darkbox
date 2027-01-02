@@ -105,6 +105,7 @@ final class DarkroomTests: XCTestCase {
         try Data("damaged".utf8).write(to: disk.shot(shots[1]))
         await room.develop()
         XCTAssertEqual(room.strip.count, 2)
+        XCTAssertEqual(room.strip.map(room.number(of:)), [1, 3])
         XCTAssertEqual(room.problem, "有 1 张坏了，没有冲出来")
         XCTAssertEqual(shots.map { exists(disk.shot($0)) }, [false, false, false])
         XCTAssertEqual(disk.files(in: disk.damaged), [shots[1]])
@@ -338,7 +339,7 @@ final class DarkroomTests: XCTestCase {
         room.playback.stop()
         room.rotate()
         for frame in room.strip {
-            let drawn = await room.slide(of: frame, isSharp: false), picture = try XCTUnwrap(drawn)
+            let drawn = await room.slide(of: frame), picture = try XCTUnwrap(drawn)
             XCTAssertEqual(room.filmAspect(of: frame), Double(picture.width) / Double(picture.height), accuracy: 0.01)
         }
     }
@@ -370,9 +371,47 @@ final class DarkroomTests: XCTestCase {
         room.playback.stop()
         let (sheet, longEdge) = ContactSheetPicture.layout(aspects: room.strip.map(room.filmAspect))
         XCTAssertGreaterThan(longEdge, 300)
-        let drawn = await room.slide(of: room.strip[0], isSharp: false)
+        let drawn = await room.slide(of: room.strip[0])
         let picture = try ContactSheetPicture.draw([drawn, nil], on: sheet, of: try XCTUnwrap(room.roll), date: .now)
         XCTAssertEqual(picture.width, 2400)
+    }
+
+    func testTakingACircleAwayKeepsTheWayToTheOthers() async throws {
+        let room = openDarkroom()
+        _ = try shoot(3, in: room)
+        await room.develop()
+        room.playback.stop()
+        room.circle(room.strip)
+        room.startViewing()
+        room.showOnTable(.circled)
+        let all = room.frames
+        room.view(all[1])
+        room.circle([all[1]])
+        XCTAssertTrue(room.step(1))
+        XCTAssertEqual(room.frameID, all[2].id)
+        XCTAssertTrue(room.step(-1))
+        XCTAssertEqual(room.frameID, all[0].id)     // it is no longer among them
+    }
+
+    /// The label ends before the count, in both languages and with the longest texts.
+    func testLabelsLeaveRoomForTheCount() {
+        for language in [Language.chinese, .english] {
+            Localization.shared.language = language
+            for film in FilmCatalog.shared.films {
+                for note in [nil, String(repeating: "海", count: Roll.longestNote)] {
+                    for (style, daysLeft) in [(TableLayout.Style.row, nil), (.row, 30), (.sheet, nil)] as [(TableLayout.Style, Int?)] {
+                        var roll = Roll(kind: .shot, name: film.label, film: film.id)
+                        roll.note = note
+                        let group = TableLayout.Group(roll: roll, style: style, y: 0, date: .now, count: 120, circled: 36, daysLeft: daysLeft)
+                        let head = RollHead(group, tilt: 0)
+                        head.show(group, tilt: 0, menu: style == .sheet || daysLeft != nil ? UIMenu() : nil)
+                        guard let label = head.subviews.first(where: { $0 is TapeLabel }), let count = head.subviews.first(where: { $0 is UILabel })
+                        else { return XCTFail("no label") }
+                        XCTAssertLessThanOrEqual(label.frame.maxX, count.frame.minX + 1, "\(film.label) \(style) \(language)")
+                    }
+                }
+            }
+        }
     }
 
     // MARK: Deleting
@@ -435,6 +474,27 @@ final class DarkroomTests: XCTestCase {
         XCTAssertEqual(again.unfinishedRoll?.shots, roll.shots)
     }
 
+    /// Pictures can still be on their way to a roll while it is being deleted.
+    func testNoShotIsLostWhenItsRollIsDeleted() async throws {
+        let room = openDarkroom(), asked = try shoot(1, in: room), photo = try picture("photo")
+        room.addShot(photo, to: asked.id)       // while the question is open
+        room.deleteRoll(asked)
+        room.addShot(photo, to: asked.id)       // after the answer
+        room.deleteRoll(asked)                  // nothing is left to delete
+        XCTAssertEqual(room.bin.map(\.count), [3])
+        try photo.write(to: disk.shot(ShotName(roll: asked.id, format: .f135).file))     // written, but the app was stopped
+
+        let again = openDarkroom()
+        XCTAssertTrue(again.rolls.isEmpty)
+        XCTAssertEqual(again.bin.map(\.count), [4])
+        again.putBack(again.bin)
+        again.open(again.unfinishedRoll)
+        await again.develop()
+        again.playback.stop()
+        XCTAssertEqual(again.strip.count, 4)
+        XCTAssertEqual(openDarkroom().strip.count, 4)
+    }
+
     /// Pictures of one roll that were deleted one after the other bring the roll back with what was last written on it.
     func testARollComesBackAsItWasLast() async throws {
         let room = openDarkroom()
@@ -476,6 +536,7 @@ final class DarkroomTests: XCTestCase {
         room.deleteRoll(roll)
         try blockSaving()
         room.purge(room.bin)
+        XCTAssertEqual(room.bin.count, 1)
         XCTAssertTrue(exists(disk.shot(roll.shots[0])))
         XCTAssertNotNil(room.problem)
     }
@@ -617,10 +678,12 @@ final class DarkroomTests: XCTestCase {
         let room = openDarkroom()
         try await room.importPictures(incoming("neg1"), as: .imported, onNewRollOf: nil)
         XCTAssertFalse(room.hasNegatives)
+        room.circle(room.strip)
         await room.switchKind()
         XCTAssertTrue(room.hasNegatives)
         XCTAssertEqual(room.frame?.name, "neg1")
         XCTAssertNotNil(room.frame?.solution)
+        XCTAssertEqual(room.frame?.isCircled, true)
         await room.switchKind()
         XCTAssertFalse(room.hasNegatives)
         XCTAssertNotNil(room.frame?.simulation)
@@ -740,6 +803,21 @@ final class DarkroomTests: XCTestCase {
         XCTAssertEqual(room.frames.last?.adjustments.exposure, 40)
         XCTAssertEqual(room.frames.last?.pickedGray, [128, 120, 110])
         XCTAssertEqual(room.frames.last?.solution?.slope, NegativeMath.gold)
+    }
+
+    /// Places on the table of earlier versions mean nothing on this one.
+    func testPicturesOfEarlierVersionsGetNumbersAndNoPlaces() async throws {
+        let first = openDarkroom()
+        try await first.importPictures(incoming("photo", "photo"), as: .imported, onNewRollOf: nil)
+        first.playback.stop()
+        first.lay(SlidePlace(frame: first.frames[0].id, x: 1, y: 1))
+        guard case .loaded(var library) = try disk.load() else { return XCTFail("nothing was saved") }
+        library.version = 2
+        for i in library.frames.indices { library.frames[i].number = nil }
+        try disk.save(library)
+        let room = openDarkroom()
+        XCTAssertEqual(room.strip.map(room.number(of:)), [1, 2])
+        XCTAssertFalse(room.hasMovedSlides)
     }
 
     /// Someone who last looked at an empty negative side must still find a roll open.

@@ -117,7 +117,9 @@ struct TableLayout: Equatable {
     }
 
     private mutating func add(_ viewed: Darkroom.ViewedRoll, _ style: Style) {
-        groups.append(Group(roll: viewed.roll, style: style, y: height, date: viewed.frames.last?.date, count: viewed.frames.count,
+        var roll = viewed.roll
+        roll.lastFrame = nil        // the table stays the same while one looks at its pictures
+        groups.append(Group(roll: roll, style: style, y: height, date: viewed.frames.last?.date, count: viewed.frames.count,
                             circled: viewed.frames.filter(\.isCircled).count))
     }
 
