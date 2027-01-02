@@ -103,11 +103,11 @@ const render=x=>atFullSize(x,jpg);`
   {
     name: 'draw the large view',
     find: 'async function bigShow(){',
-    through: 'bigi.src=burl;bz=1;bx=by=0;bset(false)}',
+    through: 'bigi.src=burl;bigSet(x);bz=1;bx=by=0;bset(false)}',
     replace: `async function bigDraw(x,q){
   const bo=bord(),[w,h]=E.outSize(x,bo,2400);E.setOrig(0);E.draw(x,1,w,h,false,bo);
   const bl=await new Promise(r=>cv.toBlob(r,'image/jpeg',.92));draw();if(q!==bseq||!bl)return;
-  if(burl)URL.revokeObjectURL(burl);burl=URL.createObjectURL(bl);bigi.src=burl}
+  if(burl)URL.revokeObjectURL(burl);burl=URL.createObjectURL(bl);bigi.src=burl;bigSet(x)}
 async function bigShow(){const x=f(),q=++bseq,wanted=()=>q===bseq;
   if(!x||!Darkbox.isReady(x)){bigClose();return}
   bz=1;bx=by=0;await bigDraw(x,q);if(!wanted())return;bset(false);
@@ -119,11 +119,6 @@ async function bigShow(){const x=f(),q=++bseq,wanted=()=>q===bseq;
     name: 'prepare the frame before showing it large',
     find: 'big.showModal();await bigShow()}',
     replace: 'big.showModal();if(Darkbox.isReady(f()))bigShow();else sel(cur)}'
-  },
-  {
-    name: 'wait for a frame that is not prepared yet in the large view',
-    find: 'if(inRoll(x)){sel(F.indexOf(x));bigShow()}',
-    replace: 'if(inRoll(x)){sel(F.indexOf(x));if(f()===x)bigShow();else{bx=by=0;bset(true)}}'
   },
   {
     name: 'read stored shots',
@@ -232,9 +227,10 @@ async function bigShow(){const x=f(),q=++bseq,wanted=()=>q===bseq;
   },
   {
     // sel() alone would wait for a frame only while its own roll is open. The latest request wins.
+    // A frame that can't be read goes to sel() all the same, which says so.
     name: 'prepare a frame before going to it',
     find: 'function goTo(x,then){sel(F.indexOf(x));then()}',
-    replace: 'let going=0;function goTo(x,then){const turn=++going;Darkbox.prepareToSelect(x).then(()=>{if(turn!==going||!F.includes(x))return;sel(F.indexOf(x));then()}).catch(console.error)}'
+    replace: 'let going=0;function goTo(x,then){const turn=++going;Darkbox.prepareToSelect(x).catch(console.error).then(()=>{if(turn!==going||!F.includes(x))return;sel(F.indexOf(x));then()})}'
   },
   {
     name: 'prepare the open frame again after the viewing table',

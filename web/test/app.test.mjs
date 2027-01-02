@@ -114,7 +114,10 @@ async function onEveryScreen(page, check) {
   await page.locator('#delgo').click();
   await page.locator('.tb-line').click();
   await check(page, 'recently deleted');
-  await page.locator('#toastk').click();
+  for (const text of ['已保存 3 张', '删了第 3 张', '正在冲印 1/3', '2 张没有保存成功']) {
+    await page.evaluate(text => __app.toast(text, '停'), text);
+    await check(page, text);
+  }
   await page.evaluate(() => { __app.tableClose(); Darkbox.showNotice('3 张没有冲出来，留在待冲扫的卷里', 'reload', 'dismiss'); });
   await check(page, 'notice');
 }
@@ -430,6 +433,71 @@ test('circled pictures are collected, can be laid elsewhere, and come back after
   assert.deepEqual(page.errors, []);
 });
 
+test('the keys of the large view act only on the picture that is on the screen', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 6);
+  await page.evaluate(() => { for (const n of [1, 3, 5]) __app.F[n].pick = true; });
+  const left = () => page.evaluate(() => __app.F.map(__app.noOf));
+  await openTable(page);
+  await page.locator('#tbpk').tap();
+  await pictures(page).first().tap();
+  await page.locator('#bigdel').tap();
+  await click(page, '#bigdel');                                 // at once again, before the next one shows
+  assert.deepEqual(await left(), [1, 3, 4, 5, 6]);
+  await page.locator('#bigdel').tap();
+  assert.deepEqual(await left(), [1, 3, 5, 6]);
+  await page.locator('#bigdel').tap();                          // the last circled one
+  assert.deepEqual(await left(), [1, 3, 5]);
+  assert.equal(await page.evaluate(() => document.getElementById('big').open), false);
+  assert.deepEqual(page.errors, []);
+});
+
+test('a deleted roll comes back as it was, together with pictures deleted from it earlier', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 3);
+  await removeOpenPhoto(page);
+  await relaunch(page);
+  await page.evaluate(() => { __app.rolls.at(-1).note = 'later'; __app.delRoll(__app.rolls.at(-1)); });
+  await page.locator('#toastk').tap();
+  assert.equal(await page.evaluate(() => __app.F.length), 2);
+  await page.evaluate(() => __app.delRoll(__app.rolls.at(-1)));
+  await openTable(page);
+  await page.getByRole('button', { name: /^最近删除/ }).tap();
+  await page.locator('.tb-row').tap();
+  await page.getByRole('menuitem', { name: '放回去' }).tap();
+  assert.deepEqual(await page.evaluate(() => [__app.F.map(__app.noOf), __app.rolls.at(-1).note, __app.BIN.length]), [[1, 2, 3], 'later', 0]);
+  assert.deepEqual(page.errors, []);
+});
+
+test('a spread roll fits the width of the table, whatever is in it', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 40, { width: 200, height: 300 });
+  await page.evaluate(() => __app.tableOpen());
+  await page.locator('.tb-row').tap();
+  const edges = await pictures(page).evaluateAll(cards => cards.map(card => card.getBoundingClientRect().right));
+  assert.equal(edges.length, 40);
+  assert.ok(Math.max(...edges) <= page.viewportSize().width, String(Math.max(...edges)));
+});
+
+test('the viewing table can be used with the keyboard', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 3);
+  await openTable(page);
+  const focused = () => page.evaluate(() => document.activeElement.getAttribute('aria-label'));
+  await page.locator('.tb-row').focus();
+  await page.keyboard.press('Enter');
+  const row = await focused();
+  assert.match(row, /3 张$/);
+  await page.keyboard.press('Tab');
+  assert.match(await focused(), /更多$/);
+  await page.keyboard.press('Tab');
+  const first = await focused();
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.getElementById('bigi').naturalWidth > 0);
+  await page.keyboard.press('Escape');
+  assert.equal(await focused(), first);
+});
+
 test('several pictures can be chosen, deleted at once, and taken back', async t => {
   const page = await openApp(await newContext(t));
   await addPhotos(page, 6);
@@ -567,8 +635,8 @@ test('a touch that stops the gliding viewing table opens nothing', async t => {
 
   await send('touchStart', { x: 100, y: 500 });
   for (let y = 480; y >= 380; y -= 20) await send('touchMove', { x: 100, y });
-  await send('touchEnd');
   const released = await position();
+  await send('touchEnd');
   await page.waitForFunction(released => document.getElementById('tbw').style.transform !== released, released);
   await page.touchscreen.tap(100, 300);
   const stopped = await position();

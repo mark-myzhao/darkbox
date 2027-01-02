@@ -93,7 +93,7 @@
   let savedState = '';
   let saveFailed = false;      // a notice about it is showing
   let garbage = false;         // collect after the next successful save
-  let binned = 0;              // how many deletions could be taken back at the last save
+  let purged = 0;              // how many deletions were final at the last save
 
   const without = (object, ...keys) =>
     Object.fromEntries(Object.entries(object).filter(([key]) => !keys.includes(key)));
@@ -163,8 +163,8 @@
   async function save() {
     if (!writable || page.busy) return;
     const { state, values } = describe();
-    if (state.bin.length < binned) garbage = true;      // emptied, so give the space back
-    binned = state.bin.length;
+    if (page.purged !== purged) garbage = true;         // give the space back
+    purged = page.purged;
     const json = JSON.stringify(state);
     const unsaved = [...values].filter(([id, value]) => !storedIds.has(id) && !(value instanceof Stored));
     if (json === savedState && !unsaved.length) return;

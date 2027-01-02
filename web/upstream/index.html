@@ -2899,7 +2899,7 @@ body[data-rw] .tank { color: transparent; }
 </dialog>
 <dialog id="big" aria-label="成片大图" tabindex="-1"><img id="bigi" alt="" draggable="false"><canvas id="bigc" width="2" height="2" aria-hidden="true"></canvas><button class="big-x" type="button" id="bigx" aria-label="返回"></button>
   <div class="big-ring" id="bigring" aria-hidden="true"></div>
-  <div class="tb-bar big-bar"><button class="tb-key" type="button" id="bigpk" aria-label="圈出来" aria-pressed="false"><svg class="icon"><use href="#i-wax"/></svg></button><button class="tb-key" type="button" id="bigadj" aria-label="调整这一张"><svg class="icon"><use href="#i-adjust"/></svg></button><button class="tb-key" type="button" id="bigdel" aria-label="删除这张"><svg class="icon"><use href="#i-trash"/></svg></button><button class="tb-key" type="button" id="bigend" aria-label="返回"><svg class="icon"><use href="#i-x"/></svg></button></div></dialog>
+  <div class="tb-bar big-bar"><button class="tb-key" type="button" id="bigpk" aria-disabled="true" aria-label="圈出来" aria-pressed="false"><svg class="icon"><use href="#i-wax"/></svg></button><button class="tb-key" type="button" id="bigadj" aria-disabled="true" aria-label="调整这一张"><svg class="icon"><use href="#i-adjust"/></svg></button><button class="tb-key" type="button" id="bigdel" aria-disabled="true" aria-label="删除这张"><svg class="icon"><use href="#i-trash"/></svg></button><button class="tb-key" type="button" id="bigend" aria-label="返回"><svg class="icon"><use href="#i-x"/></svg></button></div></dialog>
 <dialog id="tb" aria-label="观片台" tabindex="-1">
   <div class="tb-view" id="tbv"><div class="tb-world" id="tbw"></div><div class="tb-loupe" id="tblp" role="button" tabindex="0" aria-label="观片镜" aria-expanded="false"><div class="tb-glass"><canvas id="tblc" width="2" height="2"></canvas></div><i class="tb-ring" id="tbring" aria-hidden="true"><b style="--a:62.0deg">2</b><b style="--a:20.7deg">3</b><b style="--a:-20.7deg">4</b><b style="--a:-62.0deg">5</b><s style="--a:41.3deg"></s><s style="--a:-0.0deg"></s><s style="--a:-41.3deg"></s></i><i class="tb-idx" aria-hidden="true"></i></div><p class="tb-none" id="tbn" hidden>还没有照片</p></div>
   <i class="tb-dark" id="tbd" aria-hidden="true"></i>
@@ -2979,7 +2979,7 @@ function sndRewind(d){const a=snd();if(!a)return()=>{};const o=a.createGain(),t=
 // How much room everything takes, where the host page knows it
 let usage=null;if(self.claude?.use)Promise.resolve(claude.use('usage')).then(u=>{usage=u}).catch(()=>{});
 async function usageUi(){if(!usage)return;const n=await usage.bytes().catch(()=>null);$('setuse').hidden=n===null;if(n===null)return;$('usen').textContent=n<1e9?Math.max(1,Math.round(n/1e6))+' MB':(n/1e9).toFixed(1)+' GB';$('usex').hidden=!BIN.length;$('usex').textContent='清空最近删除（'+binCount()+' 张）'}
-$('usex').onclick=()=>binAsk(()=>{setTimeout(usageUi,1500);$('usex').hidden=true});
+$('usex').onclick=()=>binAsk(()=>{$('usex').hidden=true;setTimeout(usageUi,1500)});   // a host page gives the space back with its next save
 seg('setsnd',v=>{sndOn=v==='on';try{sndOn?localStorage.setItem('darkbox-sound','1'):localStorage.removeItem('darkbox-sound')}catch(_){}if(sndOn)sndAdvance()});setSeg('setsnd',sndOn?'on':'off');
 // Appearance: follows the system until light or dark is chosen in settings
 {const root=document.documentElement,mq=matchMedia('(prefers-color-scheme: dark)');let saved=null;try{saved=localStorage.getItem('theme')}catch(_){}if(saved!=='dark'&&saved!=='light')saved=null;
@@ -3012,10 +3012,10 @@ function adjPv(){const x=f();if(!x||x.sim||x.ref||busy||!x.sol)return;const key=
   x.adj=keep;draw()}
 
 const f=()=>F[cur];
-const rollOf=x=>rolls.find(r=>r.id===x.roll);
+const rollOf=x=>rolls.find(r=>r.id===x.roll)||BIN.find(b=>b.roll.id===x.roll)?.roll;
 // The number on the film. Given once, so deleting a picture does not renumber the others; older frames get theirs on first use.
 function noOf(x){if(!x.no){const L=[...F,...BIN.flatMap(b=>b.frames)].filter(y=>y.roll===x.roll);let n=Math.max(0,...L.map(y=>y.no||0));for(const y of L)y.no=y.no||++n}return x.no}
-const dlabel=x=>x.sim?x.sim.label||'':x.stock==='gold'?'GOLD 200':(rolls.find(r=>r.id===x.roll)||{}).label||'C-41';
+const dlabel=x=>x.sim?x.sim.label||'':x.stock==='gold'?'GOLD 200':(rollOf(x)||{}).label||'C-41';
 const bord=(x=f())=>!x||x.ref||full||pick||B.on==='none'?null:E.border(x,B.on==='thin'?'thin':B.fmt,(B.label.trim()||dlabel(x)).toUpperCase(),noOf(x),B.font,B.w[B.on]);
 function solve(){gen++;const P={};for(const r of rolls)if(r.kind==='neg'){const fr=F.filter(x=>x.roll===r.id&&!x.demo&&!x.sim);P[r.id]=fr.length>1?E.fit(fr.map(x=>x.stat)).s:null}
   for(const x of F)E.solve(x,x.stock==='roll'&&P[x.roll]&&!x.demo?P[x.roll]:null)}
@@ -3037,7 +3037,7 @@ let doorFilm='';function doorCarton(){if(!LM)return;const u=!roll()&&unfinished(
   if(!h){h=document.createElement('div');h.className='door-ctn';h.setAttribute('aria-hidden','true');b.querySelector('.door-art').replaceWith(h)}h.innerHTML=carton(id,'135');doorFilm=id}
 function ui(){const x=f();if(!x)doorCarton();{const u=!x&&!roll()&&unfinished();$('shootl').textContent=u?'继续拍 '+u.shots.length+'/'+u.cap:'装一卷'}if(!x)body.style.setProperty('--sleeve',mode==='digital'&&LM?SLEEVE(SIM.film||LM.films[0].id):NEGSLEEVE);   // empty table: the band follows the film on the door
   if(x){mode=kindOf(x);cr[mode]=rolls.find(r=>r.id===x.roll)||cr[mode]}const r=roll(),shoot=!!r&&r.state!=='done';
-  bigPick();body.dataset.state=shoot?'shoot':x?'work':'empty';body.dataset.kind=mode;body.dataset.roll=r?r.kind:'';r&&(r.imp||r.ph)?body.dataset.imp='1':delete body.dataset.imp;rollMenu();shoot?shootUi():(stopCam(),latent(0),delete body.dataset.shot);$('bm1').textContent=shoot?r.name:x?dlabel(x).toUpperCase():'';$('bm2').textContent=shoot?r.fmt+'-'+r.cap:x?F.filter(inRoll).length+' EXP':'';
+  body.dataset.state=shoot?'shoot':x?'work':'empty';body.dataset.kind=mode;body.dataset.roll=r?r.kind:'';r&&(r.imp||r.ph)?body.dataset.imp='1':delete body.dataset.imp;rollMenu();shoot?shootUi():(stopCam(),latent(0),delete body.dataset.shot);$('bm1').textContent=shoot?r.name:x?dlabel(x).toUpperCase():'';$('bm2').textContent=shoot?r.fmt+'-'+r.cap:x?F.filter(inRoll).length+' EXP':'';
   if(r&&r.kind==='shoot'&&LM){const lb=$('lockbox');if(lb.dataset.of!==String(r.id)){lb.dataset.of=r.id;lb.innerHTML='<div class="lb-ctn" aria-hidden="true" inert>'+carton(r.film,r.fmt)+'</div>'+fbox(r.film,r.paper,r.fmt,true)}}
   {frames().forEach((b,i)=>{const on=inRoll(F[i]);b.hidden=!on;if(on)b.firstChild.textContent='▸'+noOf(F[i]);i===cur?b.setAttribute('aria-current','true'):b.removeAttribute('aria-current')})}
   if(!x){msg('');return}const sim=!!x.sim,ref=!!x.ref;r&&r.kind==='shoot'?body.dataset.locked='1':delete body.dataset.locked;$('retl').textContent=sim?'移到负片':'移到数码';$('retype').hidden=!x.blob||(!sim&&!LM);
@@ -3118,23 +3118,25 @@ $('reset').onclick=()=>{const x=f();Object.assign(x,{adj:zero(),base:null,gray:n
 // ---------- Deleting ----------
 // What is deleted waits in the bin for BIN_DAYS days and can be put back. One entry per deletion, the latest last: {at, roll, frames}.
 // Shots of an undeveloped roll stay in roll.shots. A roll is in `rolls` or only known to the bin, never both as different objects.
-const BIN=[],BIN_DAYS=30;
+const BIN=[],BIN_DAYS=30;let purged=0;   // purged: how many entries are gone for good, for a host page that stores the pictures
+// The pictures of a roll of negatives are balanced together, so they all look a little different when one comes or goes
+const binThumbs=(r,xs)=>F.forEach((x,i)=>{if(xs.includes(x)||r.kind==='neg'&&x.roll===r.id)thumb(i)});
 function binDelete(r,xs){if(!r||busy||loads||r.state==='developing')return null;stop();xs.forEach(noOf);
   const open=f(),mine=F.filter(inRoll),at=mine.indexOf(open),whole=!F.some(x=>x.roll===r.id&&!xs.includes(x));
   for(const x of xs){const i=F.indexOf(x);frames()[i].remove();F.splice(i,1)}
   const next=F.includes(open)?open:mine.slice(at+1).concat(mine.slice(0,Math.max(0,at)).reverse()).find(x=>F.includes(x));
-  const b={at:Date.now(),roll:r,frames:xs};BIN.push(b);pick='';full=false;T=1;
+  const b={at:Date.now(),roll:r,frames:xs};if(xs.length||r.shots.length)BIN.push(b);pick='';full=false;T=1;
   const shown=roll()===r;if(whole){if(shown&&r.state==='shooting')stopCam();rolls.splice(rolls.indexOf(r),1);for(const k in cr)if(cr[k]===r)cr[k]=null}
   solve();cur=next?F.indexOf(next):-1;
   if(whole&&shown){latent(0);ui();const o=[...rolls].reverse().find(q=>q.state==='done'&&q.name!=='示例卷'&&nOf(q));if(o)openRoll(o);else{mode='digital';cr[mode]=null;openRoll(null)}}
   else if(cur<0){ui();draw()}else sel(cur);
-  F.forEach((_,i)=>thumb(i));return b}
+  binThumbs(r,[]);return b}
 // Puts a deletion back where it was: the roll among the rolls, each picture by its number
 function binRestore(b){if(busy||loads||!BIN.includes(b))return false;BIN.splice(BIN.indexOf(b),1);const open=f();
   if(!rolls.some(r=>r.id===b.roll.id)){const i=rolls.findIndex(r=>r.id>b.roll.id);rolls.splice(i<0?rolls.length:i,0,b.roll)}
   for(const x of b.frames){const i=push(x),j=F.findIndex(y=>y.roll===x.roll&&y!==x&&noOf(y)>x.no);if(j>=0){const L=frames();L[j].before(L[i]);F.splice(i,1);F.splice(j,0,x)}}
-  cur=F.indexOf(open);solve();if(cur<0&&!roll())openRoll(rolls.find(r=>r.id===b.roll.id));else{ui();draw()}F.forEach((_,i)=>thumb(i));return true}
-function binPurge(b){BIN.splice(BIN.indexOf(b),1);for(const x of b.frames){if(x.ref)dropRef(x);E.free(x)}}
+  cur=F.indexOf(open);solve();if(cur<0&&!roll())openRoll(rolls.find(r=>r.id===b.roll.id));else{ui();draw()}binThumbs(b.roll,b.frames);return true}
+function binPurge(b){purged++;BIN.splice(BIN.indexOf(b),1);for(const x of b.frames){if(x.ref)dropRef(x);E.free(x)}}
 function binSweep(){for(const b of[...BIN])if(Date.now()-b.at>BIN_DAYS*864e5)binPurge(b)}
 const binCount=()=>BIN.reduce((n,b)=>n+(b.frames.length||b.roll.shots.length),0);
 // A short message with one key. It lives in the dialog on top, because everything under a modal dialog is inert.
@@ -3145,7 +3147,7 @@ function toastOff(){clearTimeout(toastT);$('toast').hidden=true;toastDo=null}
 $('toastk').onclick=()=>{const act=toastDo;toastOff();act?.()};
 // Deletes pictures of one roll at once and offers to take it back
 function delFrames(xs){if(!xs.length)return;const no=noOf(xs[0]),b=binDelete(rollOf(xs[0]),xs);if(!b)return;
-  toast(xs.length>1?'删了 '+xs.length+' 张':'删了第 '+no+' 张','撤销',()=>{if(!binRestore(b))return;if(!tb.open||big.open)goTo(b.frames[0],()=>{if(big.open){bigShow()}});tbSync()});tbSync()}
+  toast(xs.length>1?'删了 '+xs.length+' 张':'删了第 '+no+' 张','撤销',()=>{if(!binRestore(b))return;if(big.open)bigTo(b.frames[0]);else if(!tb.open)goTo(b.frames[0],()=>{});tbSync()});tbSync()}
 $('rm').onclick=()=>{if(f())delFrames([f()])};
 // Matching a reference print: once aligned, the animation ends on the user's own image
 function attach(x,R,blob,A){if(x.ref)dropUrl(x),E.freeRef(x);else{x.rotN=x.rot;x.flipN=x.flip}x.ref={...R,blob,url:URL.createObjectURL(blob),pm:A.pm,rc:E.refCrop(R),on:true};x.rot=0;x.flip=false;x.warn2=A.score<.4?'成片和底片对不上':''}
@@ -3179,9 +3181,9 @@ async function addSlides(fs,r){if(!LM)return;stop();const ids=[];let n=0;
   loads--;rollMenu();if(!ids.length){if(nOf(r))openRoll(r);else{prune();openLast()}return}for(const i of ids)thumb(i);setTab('look');sel(ids[0]);T=START();play()}
 $('file').onchange=e=>{const fs=[...e.target.files];e.target.value='';const k=newImp;if(k==='pos')newImp=false;addFiles(fs,k==='pos'?'pos':k==='neg'?'neg':k?'photo':imode())};$('file').addEventListener('cancel',()=>{newImp=false});
 // When auto-detection is wrong, tapping the other half of the workspace switch moves this frame over
-$('retype').onclick=async()=>{const x=f();if(!x||!x.blob)return;stop();const i=cur;msg('正在重新载入','busy');
-  try{if(x.sim){const im=await E.load(x.blob);E.free(x);Object.assign(x,im,{sim:null,stock:x.demo?'gold':rollFor('neg').stock,roll:rollFor('neg').id,_b:null,ref:null,base:null,gray:null,adj:zero()});solve()}
-    else{if(!LM)return;if(x.ref)dropRef(x);const im=await E.loadPhoto(x.blob);E.free(x);Object.assign(x,im,{sim:{film:SIM.film,paper:SIM.paper,ev:EV0},stock:'sim',roll:rollFor('sim').id,_b:null,ref:null,base:null,gray:null,adj:zero(),rot:0,rot0:0,flip:false});await simLoad(x);solve()}
+$('retype').onclick=async()=>{const x=f();if(!x||!x.blob)return;stop();const i=cur,moved={no:undefined,spot:undefined};msg('正在重新载入','busy');
+  try{if(x.sim){const im=await E.load(x.blob);E.free(x);Object.assign(x,im,moved,{sim:null,stock:x.demo?'gold':rollFor('neg').stock,roll:rollFor('neg').id,_b:null,ref:null,base:null,gray:null,adj:zero()});solve()}
+    else{if(!LM)return;if(x.ref)dropRef(x);const im=await E.loadPhoto(x.blob);E.free(x);Object.assign(x,im,moved,{sim:{film:SIM.film,paper:SIM.paper,ev:EV0},stock:'sim',roll:rollFor('sim').id,_b:null,ref:null,base:null,gray:null,adj:zero(),rot:0,rot0:0,flip:false});await simLoad(x);solve()}
     pick='';full=false;T=1;thumb(i);ui();draw()}catch(_){msg('换不过来，请重新添加这一张','warn')}};
 // Every roll is on one shelf. Negatives and simulated film still have their own tools, and the page follows the kind of the roll that is open
 function setMode(v){if(v===mode)return;mode=v;openRoll(roll())}
@@ -3200,9 +3202,9 @@ function rollMenu(){const r=roll();$('rolln').textContent=r?r.name:'新卷';{con
   if(r&&r.state!=='developing'&&!loads&&!busy){const d=document.createElement('button');d.type='button';d.setAttribute('role','menuitem');d.className='new del';d.innerHTML='<i class="rm-ico bin"></i>删除这一卷';d.onclick=()=>askDel(r);m.append(d)}}
 // A whole roll asks first
 let delDo=null;const ask=(text,key,act)=>{$('delt').textContent=text;$('delgo').textContent=key;delDo=act;$('delq').showModal();$('delq').focus()};
-function askDel(r){const xs=F.filter(x=>x.roll===r.id),n=xs.length+r.shots.length,p=xs.filter(x=>x.pick).length,u=xs.filter(x=>x.saved===false).length;   // imported and older pictures do not say
+function askDel(r){const xs=F.filter(x=>x.roll===r.id),n=xs.length+r.shots.length,p=xs.filter(x=>x.pick).length;if(!n)return delRoll(r);const u=xs.filter(x=>x.saved===false).length;   // imported and older pictures do not say
   ask('删除「'+r.name+'」和里面的 '+n+' 张？'+(p?'圈了 '+p+' 张。':'')+(xs.length&&u?u+' 张还没保存过。':'')+BIN_DAYS+' 天内可以找回。','删除',()=>delRoll(r))}
-function delRoll(r){if(!r||!rolls.includes(r))return false;const b=binDelete(r,F.filter(x=>x.roll===r.id));if(!b)return false;
+function delRoll(r){if(!r||!rolls.includes(r))return false;const b=binDelete(r,F.filter(x=>x.roll===r.id));if(!b)return false;if(!BIN.includes(b)){tbSync();return true}   // it was empty
   toast('删了「'+r.name+'」','撤销',()=>{if(binRestore(b)&&!tb.open)openRoll(rolls.find(q=>q.id===r.id));tbSync()});tbSync();return true}
 $('delx').onclick=()=>$('delq').close();$('delgo').onclick=()=>{const act=delDo;$('delq').close();act?.()};$('delq').addEventListener('close',()=>{delDo=null});
 {const b=$('rollbtn'),m=$('rollmenu'),shut=()=>{m.hidden=true;b.setAttribute('aria-expanded','false')};
@@ -3386,7 +3388,7 @@ const render=x=>jpg(x);
 // Several pictures, one after another; what is done by a stop is still saved
 async function saveMany(xs){if(busy||!xs.length)return;if(!dl){toast('这个环境不能保存，请在 Claude 里打开本页');return}
   stop();tbSeq++;lock(true);let go=true;const files=[],out=[];
-  try{for(const x of xs){if(!go)break;toast('正在冲印 '+(files.length+1)+'/'+xs.length,'停',()=>{go=false},true);try{files.push({filename:nm(x)+'.jpg',data:await render(x)});out.push(x)}catch(e){console.error(e)}}
+  try{for(const x of xs){if(!go)break;toast('正在冲印 '+(files.length+1)+'/'+xs.length,'停',()=>{go=false},true);try{const data=await render(x);if(!data)throw new Error('no picture');files.push({filename:nm(x)+'.jpg',data});out.push(x)}catch(e){console.error(e)}}
     toastOff();if(files.length){if(dl.saveAll)await dl.saveAll(files);else for(const o of files)await dl.save(o);for(const x of out)x.saved=true}
     toast(out.length<xs.length&&go?(xs.length-out.length)+' 张没有保存成功':'已保存 '+out.length+' 张')}
   catch(e){if(e?.name==='AbortError')toastOff();else toast('没有保存成功，可以再试一次')}finally{lock(false);draw();tbSync()}}
@@ -3403,26 +3405,29 @@ const bset=an=>{bz>1?big.dataset.zoom='1':delete big.dataset.zoom;bigi.style.tra
 const bclamp=()=>{const mx=Math.max(0,(bigi.offsetWidth*bz-big.clientWidth)/2),my=Math.max(0,(bigi.offsetHeight*bz-big.clientHeight)/2);bx=Math.max(-mx,Math.min(mx,bx));by=Math.max(-my,Math.min(my,by))};
 const bzoom=(z,px,py,an)=>{z=Math.max(1,Math.min(6,z));const ox=px-big.clientWidth/2,oy=py-big.clientHeight/2;bx=ox-(ox-bx)*z/bz;by=oy-(oy-by)*z/bz;bz=z;bclamp();bset(an)};
 async function bigShow(){const x=f(),q=++bseq;if(!x||(x.sim&&!x.sim.lp))return;const bo=bord(),[w,h]=E.outSize(x,bo,2400);E.setOrig(0);E.draw(x,1,w,h,false,bo);const bl=await new Promise(r=>cv.toBlob(r,'image/jpeg',.92));draw();if(q!==bseq||!bl)return;
-  if(burl)URL.revokeObjectURL(burl);burl=URL.createObjectURL(bl);bigi.src=burl;bz=1;bx=by=0;bset(false)}
-async function bigOpen(){if(!f()||busy||big.open||body.dataset.state!=='work')return;stop();bigi.removeAttribute('src');big.dataset.tb=tb.open?'1':'';bz=1;bx=by=0;bset(false);big.showModal();await bigShow()}
+  if(burl)URL.revokeObjectURL(burl);burl=URL.createObjectURL(bl);bigi.src=burl;bigSet(x);bz=1;bx=by=0;bset(false)}
+async function bigOpen(){if(!f()||busy||big.open||body.dataset.state!=='work')return;stop();bigi.removeAttribute('src');bigSet(null);big.dataset.tb=tb.open?'1':'';bz=1;bx=by=0;bset(false);big.showModal();await bigShow()}
 function bplayStop(){clearTimeout(bh);bh=0;if(!big.dataset.play)return;cancelAnimationFrame(braf);delete big.dataset.play;draw()}
 function bplay(){bh=0;const x=f();if(!x||busy||!big.open||!bigi.naturalWidth||(x.sim&&!x.sim.lp))return;if(bd)bd.held=1;const bo=bord(),[w,h]=E.outSize(x,bo,1400),c=bigc.getContext('2d'),d=DUR*1000,t0=performance.now(),s=START();
   bigc.width=w;bigc.height=h;big.dataset.play='1';E.setOrig(0);
   const go=n=>{if(!big.dataset.play)return;const t=Math.min(1,s+(1-s)*(n-t0)/d);E.draw(x,t,w,h,false,bo);c.drawImage(cv,0,0,w,h);if(t<1)braf=requestAnimationFrame(go)};braf=requestAnimationFrame(go)}
-function bigClose(){bplayStop();bseq++;bp.clear();bd=null;if(big.open)big.close();if(burl){URL.revokeObjectURL(burl);burl=''}bigi.removeAttribute('src');$('bigring').innerHTML='';if(!$('toast').hidden)toastHome();tbSync()}
+function bigClose(){bplayStop();bseq++;bp.clear();bd=null;if(big.open)big.close();if(burl){URL.revokeObjectURL(burl);burl=''}bigi.removeAttribute('src');bigSet(null);if(!$('toast').hidden)toastHome();tbSync()}
 // Opens a picture of any roll, then goes on. A host page may replace this to load the picture first.
 function goTo(x,then){sel(F.indexOf(x));then()}
-function bigGo(dir){const L=big.dataset.tb&&tbMode==='picks'?tbI.map(it=>it.x).filter(x=>F.includes(x)):F.filter(inRoll),x=L[L.indexOf(f())+dir];if(!x)return false;
-  if(inRoll(x)){sel(F.indexOf(x));bigShow()}else goTo(x,()=>{if(big.open){bigShow()}});return true}
+// The picture on the screen, null while the next one is on its way: until then the keys do nothing, so they never act on a picture nobody has seen
+let bigX=null;
+function bigSet(x){if(x===bigX)return;bigX=x;$('bigring').innerHTML='';$('bigpk').setAttribute('aria-pressed',String(!!x?.pick));for(const id of['bigpk','bigadj','bigdel'])$(id).setAttribute('aria-disabled',String(!x))}
+function bigTo(x){bigSet(null);goTo(x,()=>{if(big.open)bigShow()})}
+// What a swipe goes through: the open roll, or the circled pictures when it was opened from them
+const bigList=()=>big.dataset.tb&&tbMode==='picks'?tbI.map(it=>it.x).filter(x=>F.includes(x)):F.filter(inRoll);
+function bigGo(dir){const L=bigList(),x=L[L.indexOf(f())+dir];if(!x)return false;bx=by=0;bset(true);bigTo(x);return true}
 // Favourites: a circle of red wax pencil, as on a contact sheet. It never gets into an exported picture.
 const RING=[[0,0],[2,-2],[-2,1],[1,3],[-1,-2]].map(([a,b])=>`M${74+a} ${7+b}C${50+b} ${-1+a} ${14+a} ${4+b} ${5+b} ${30+a}C${-3+a} ${58+b} ${22+b} ${78+a} ${52+a} ${77+b}C${84+b} ${76+a} ${100+a} ${56+b} ${96+b} ${34+a}C${92+a} ${12+b} ${64+b} ${1+a} ${34+a} ${6+b}`);
 const ringOf=x=>RING[noOf(x)%RING.length],ring=(x,w,attr='vector-effect="non-scaling-stroke"')=>'<svg class="wax" viewBox="0 0 100 80" preserveAspectRatio="none" aria-hidden="true"><path '+attr+' stroke-width="'+w+'" d="'+ringOf(x)+'"/></svg>';
-const bigPick=()=>{$('bigpk').setAttribute('aria-pressed',String(!!(f()&&f().pick)))};
 // The circle is drawn on the large picture and fades again, so that it does not cover it
-$('bigpk').onclick=()=>{const x=f();if(!x||!big.open)return;if(x.pick)delete x.pick;else x.pick=true;bigPick();const o=$('bigring');o.innerHTML='';if(x.pick){const r=bigi.getBoundingClientRect();Object.assign(o.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});o.innerHTML=ring(x,500/r.width,'pathLength="1"')}};
-$('bigdel').onclick=()=>{const x=f();if(!x||!big.open||busy)return;const r=rollOf(x),L=big.dataset.tb&&tbMode==='picks'?tbI.map(it=>it.x):F.filter(inRoll),i=L.indexOf(x),next=L[i+1]||L[i-1];
-  delFrames([x]);if(!next||BIN.at(-1)?.frames[0]!==x)bigClose();else if(rollOf(next)===r&&f()===next){bigShow()}else goTo(next,()=>{if(big.open){bigShow()}})};
-$('bigadj').onclick=()=>{bigClose();if(tb.open){tbBack=null;tableClose()}};$('bigend').onclick=bigClose;
+$('bigpk').onclick=()=>{const x=bigX,o=$('bigring');if(!x)return;if(x.pick)delete x.pick;else x.pick=true;$('bigpk').setAttribute('aria-pressed',String(!!x.pick));o.innerHTML='';if(x.pick){const r=bigi.getBoundingClientRect();Object.assign(o.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});o.innerHTML=ring(x,500/r.width,'pathLength="1"')}};
+$('bigdel').onclick=()=>{const x=bigX;if(!x||busy)return;const L=bigList(),i=L.indexOf(x),next=L[i+1]||L[i-1];delFrames([x]);if(F.includes(x))return;next?bigTo(next):bigClose()};
+$('bigadj').onclick=()=>{if(!bigX)return;bigClose();if(tb.open){tbBack=null;tableClose()}};$('bigend').onclick=bigClose;
 $('bigx').onclick=bigClose;big.addEventListener('close',bigClose);
 big.addEventListener('keydown',e=>{if(e.key==='ArrowLeft')bigGo(-1);else if(e.key==='ArrowRight')bigGo(1)});
 big.addEventListener('wheel',e=>{e.preventDefault();bzoom(bz*Math.exp(-e.deltaY/300),e.clientX,e.clientY,false)},{passive:false});
@@ -3479,9 +3484,16 @@ function filmSize(it){if(it.x&&it.x.ref)return[E.aspect(it.x,false),1];const a=i
 const at2=it=>{const[w,h]=filmSize(it);return h/w};
 // The spread roll: places for its pictures and the length of the sheet. Sideways pictures lie in cut strips side by side as on the film;
 // upright ones in standing strips, read downwards; a roll with both lies picture by picture.
-function tbSheet(L,W){const up=L.filter(it=>at2(it)>1.05).length,few=L.length<=12,G=5;let y=0;const strips=[];
-  if(up===L.length){const len=few?3:6,k=few?4:6,w=(W-G*(k-1))/k;for(let i=0;i<L.length;i+=len){const x=(i/len)*(w+G);let t=0;for(const it of L.slice(i,i+len)){const h=w*at2(it);Object.assign(it,{sx:x,sy:t,bw:w,bh:h});t+=h}strips.push([x,0,w,t]);y=Math.max(y,t)}return{h:y,strips}}
+function tbSheet(L,W){const few=L.length<=12,G=5,strips=[],up=L.filter(it=>at2(it)>1.05).length;let y=0;
+  // All upright: the strips stand side by side, and go on below when the width is used up
+  if(up===L.length){const len=few?3:6,k=few?4:6,w=(W-G*(k-1))/k;
+    for(let b=0;b<L.length;b+=len*k){let low=y;
+      for(let c=0;c<k&&b+c*len<L.length;c++){const x=c*(w+G);let t=y;for(const it of L.slice(b+c*len,b+(c+1)*len)){const h=w*at2(it);Object.assign(it,{sx:x,sy:t,bw:w,bh:h});t+=h}strips.push([x,y,w,t-y]);low=Math.max(low,t)}
+      y=low+G}
+    return{h:y-G,strips}}
+  // Upright and sideways mixed: picture by picture, each in the middle of its square
   if(up){const c=W/5;L.forEach((it,i)=>{const q=at2(it),w=(c-6)/Math.max(1,q),h=w*q;Object.assign(it,{bw:w,bh:h,sx:(i%5)*c+(c-w)/2,sy:Math.floor(i/5)*c+(c-h)/2});strips.push([it.sx,it.sy,w,h])});return{h:Math.ceil(L.length/5)*c,strips}}
+  // All sideways or square: lying strips of one height, the widest as wide as the sheet
   const per=at2(L[0])>.95?3:few?4:6,rows=[];for(let i=0;i<L.length;i+=per)rows.push(L.slice(i,i+per));
   const H=Math.min(W/per*Math.max(...L.map(at2)),...rows.map(R=>W/R.reduce((n,it)=>n+1/at2(it),0)));
   for(const R of rows){let x=0;for(const it of R){const w=H/at2(it);Object.assign(it,{sx:x,sy:y,bw:w,bh:H});x+=w}strips.push([0,y,x,H]);y+=H+G}return{h:y-G,strips}}
@@ -3500,7 +3512,7 @@ function tbTape(r,x,y,end){const h=mk('p','tb-day');if(end)h.style.maxWidth=end-
   if(r.at&&(r.note||'').length<(end<TB.X0+290?4:7)){const t=new Date(r.at);put('span',(t.getMonth()+1)+'.'+String(t.getDate()).padStart(2,'0'))}if(r.film)h.style.setProperty('--tbc',SLEEVE(r.film));if(r.id%2)h.classList.add('odd');return tbPut(h,r.id+'tape',x,y)}
 function tbMeta(g,right,y){const n=g.L.filter(it=>it.x&&it.x.pick).length,e=mk('span','tb-meta',n&&tbMode==='rolls'?'<span class="p">'+WAXI+n+'</span>':'');const t=mk('span');
   t.textContent=g.bins?'还有 '+Math.max(1,Math.ceil(BIN_DAYS-(Date.now()-g.bins.at(-1).at)/864e5))+' 天':g.r.state!=='done'?'待冲扫':g.L.length+' 张';e.append(t);tbPut(e,g.r.id+'meta',TB.X0+400-right,y);return e}
-function tbKey(cls,act,r,label,x,y,w,h){const b=mk('button',cls);b.type='button';b.dataset.act=act;b._r=r;b.setAttribute('aria-label',label);if(w)b.style.width=w+'px';if(h)b.style.height=h+'px';return tbPut(b,r.id+act,x,y)}
+function tbKey(cls,act,r,label,x,y,w,h){const b=mk('button',cls);b.type='button';b.dataset.act=act;b._r=r;b.setAttribute('aria-label',label);if(w)b.style.width=w+'px';if(h)b.style.height=h+'px';return tbPut(b,r.id+(cls==='tb-row'?'row':act),x,y)}
 const tbName=g=>g.r.name+(g.r.note?' '+g.r.note:'');
 const tbSay=g=>{const n=g.L.filter(it=>it.x&&it.x.pick).length;return tbName(g)+'，'+g.L.length+' 张'+(g.r.state!=='done'?'，待冲扫':'')+(n?'，圈了 '+n+' 张':'')};
 function tbShadow(key,x,y,w,h){const e=mk('i','tb-under');e.style.width=w+'px';e.style.height=h+'px';tbPut(e,key,x,y)}
@@ -3519,7 +3531,7 @@ function tbFace(it,g){const e=it.el,x=it.x,on=!!(tbSel&&tbSel.has(x));e.tabIndex
 function tbPicksOf(g,y){tbTape(g.r,TB.X0+12,y+15);g.L.forEach((it,k)=>{it.bw=it.bh=TB.CELL;it.dy=y;it.hx=TB.X0+TB.GAP+(k%2)*(TB.CELL+TB.GAP);it.hy=y+TB.HEAD+Math.floor(k/2)*(TB.CELL+TB.GAP);tbCard(it,0,0);tbFace(it,g);tbPlace(it);tbI.push(it)});
   return y+TB.HEAD+Math.ceil(g.L.length/2)*(TB.CELL+TB.GAP)}
 function tbLine(act,icon,text,n,y){const b=mk('button','tb-line','<svg class="icon"><use href="#'+icon+'"/></svg>');b.type='button';b.dataset.act=act;const t=mk('b'),c=mk('span');t.textContent=text;c.textContent=n;b.append(t,c);tbPut(b,act,TB.X0+16,y);return y+56}
-function tbBuild(){const old=new Map([...tbw.children].map(e=>[e._k,[e._x,e._y,e.offsetWidth]]));tbI=[];tbw.replaceChildren();const G=tbGroups();
+function tbBuild(){const at=tbw.contains(document.activeElement)&&document.activeElement._k,old=new Map([...tbw.children].map(e=>[e._k,[e._x,e._y,e.offsetWidth]]));tbI=[];tbw.replaceChildren();const G=tbGroups();
   if(tbMode==='rolls'&&!G.some(g=>g.r.id===tbRoll))tbRoll=G.length===1?G[0].r.id:null;
   if(tbSel){for(const x of tbSel)if(!F.includes(x)||x.roll!==tbRoll)tbSel.delete(x);if(!tbRoll||tbMode!=='rolls')tbSel=null}
   let y=0,mon='';const now=new Date();
@@ -3531,14 +3543,15 @@ function tbBuild(){const old=new Map([...tbw.children].map(e=>[e._k,[e._x,e._y,e
   tbH=y+TB.GAP;for(const it of tbI)if(it.x&&it.x.spot&&tbMode==='picks')tbH=Math.max(tbH,it.py+TB.CELL+TB.GAP);tbw.style.height=tbH+'px';
   const any=F.some(x=>x.pick)||tbMode==='picks';$('tbn').hidden=!!G.length||(tbMode==='rolls'&&BIN.length>0);$('tbn').textContent=tbMode==='picks'?'还没有圈出来的':tbMode==='bin'?'没有删除的照片':'还没有照片';
   tb.dataset.view=tbSel?'choose':tbMode;$('tbpk').hidden=tbMode==='bin'||!F.length;$('tbpk').setAttribute('aria-pressed',String(tbMode==='picks'));$('tbre').hidden=tbMode!=='picks'||!tbI.some(it=>it.x.spot);
-  if(tbSel)$('tbseln').textContent='选了 '+tbSel.size+' 张';for(const id of['tbspk','tbssv','tbsdel'])$(id).disabled=!tbSel||!tbSel.size;tbPaint();return old}
+  if(tbSel)$('tbseln').textContent='选了 '+tbSel.size+' 张';for(const id of['tbspk','tbssv','tbsdel'])$(id).disabled=!tbSel||!tbSel.size;
+  if(at)([...tbw.children].find(e=>e._k===at&&!e.inert)||tb).focus({preventScroll:true});tbPaint();return old}
 // Builds the table again after something changed, at the same height
 function tbSync(){if(!tb.open||big.open)return;tbBuild();tbView()}
-// Goes to another arrangement: what is on both tables moves to its new place. The roll r, if given, keeps its height on the screen
-// and is scrolled into view as far as it fits.
-function tbGo(change,r){tbMenuOff();const S=tbS,Y=tbY,head=()=>[...tbw.children].find(e=>r&&e._k===r.id+'tape')?._y,h0=head();change();const old=tbBuild();
-  if(!r)tbY=0;else{const top=head()-24,i=tbI.filter(it=>(it.x?it.x.roll:it.r.id)===r.id),end=Math.max(...i.map(it=>it.py+it.bh))+70/S,vh=tbv.clientHeight/S;
-    tbY=Y+(h0===undefined?0:(h0-24-top)*S);if(end*S+tbY>tbv.clientHeight)tbY=tbv.clientHeight-end*S;if(top*S+tbY<0||end-top>vh)tbY=Math.max(tbY,-top*S),tbY=Math.min(tbY,-top*S+(end-top>vh?0:tbv.clientHeight))}
+// Goes to another arrangement: what is on both tables moves to its new place.
+function tbGo(change,r){tbMenuOff();const Y=tbY,label=()=>[...tbw.children].find(e=>r&&e._k===r.id+'tape')?._y,was=label();change();const old=tbBuild();
+  if(!r)tbY=0;else{   // the label of the roll r stays where it was on the screen, if the roll then fits; otherwise it goes as far up as needed
+    const H=tbv.clientHeight,now=label(),top=(now-24)*tbS,end=Math.max(...tbI.filter(it=>(it.x?it.x.roll:it.r.id)===r.id).map(it=>it.py+it.bh))*tbS+70;
+    tbY=Math.max(Math.min(Y+((was??now)-now)*tbS,H-end),-top)}
   tbView();if(calm())return;const d=(Y-tbY)/tbS;
   for(const e of tbw.children){const o=old.get(e._k),w=e.offsetWidth||1;e.animate(o?[{translate:o[0]+'px '+(o[1]+d)+'px',scale:e._it?o[2]/w:1},{}]:[{opacity:0},{opacity:0,offset:.4},{}],{duration:300,easing:'cubic-bezier(.2,.7,.2,1)'})}}
 const tbClampX=x=>{const lo=Math.max(0,-tbX/tbS),hi=Math.min(TB.W,(tbv.clientWidth-tbX)/tbS)-TB.CELL;return Math.max(lo,Math.min(Math.max(lo,hi),x))};
@@ -3546,7 +3559,7 @@ const tbClampX=x=>{const lo=Math.max(0,-tbX/tbS),hi=Math.min(TB.W,(tbv.clientWid
 function tbPlace(it){const p=it.x.spot;it.px=p?tbClampX(p.x):it.hx;it.py=p?it.dy+p.y:it.hy;it.el._x=it.px;it.el._y=it.py;it.el.style.translate=it.px+'px '+it.py+'px';if(p){it.el.style.zIndex=String(p.z||1);tbTop=Math.max(tbTop,p.z||1)}}
 // Drawn pictures are kept between visits, the least recently used go first. `look` tells whether the picture still looks like that.
 const tbC=new Map();let tbCpx=0;
-const tbLookOf=it=>{const x=it.x;if(!x)return it.r.film+it.r.paper+it.r.name+it.i+B.fmt+B.font+B.w.full;const{tex,c,blob,_b,stat,image,ref,sim,spot,pick,saved,...o}=x;return JSON.stringify([o,sim&&{...sim,lp:0,ln:0},ref&&ref.on,B.fmt,B.font,B.w.full,dlabel(x)])};
+const tbLookOf=it=>{const x=it.x;if(!x)return it.r.film+it.r.paper+it.r.name+it.i+B.fmt+B.font+B.w.full;const{tex,c,blob,_b,stat,image,ref,sim,spot,pick,saved,...o}=x;return JSON.stringify([o,sim&&{...sim,lp:0,ln:0},ref&&[ref.on,ref.url],B.fmt,B.font,B.w.full,dlabel(x)])};
 function tbCached(it){const k=it.x||it.s,o=tbC.get(k);if(!o||o.look!==tbLookOf(it))return null;tbC.delete(k);tbC.set(k,o);it.size=o.size;return o.c}
 function tbKeepPic(it,c,look,size){it.size=size;const k=it.x||it.s,o=tbC.get(k);if(o){tbCpx-=o.c.width*o.c.height;o.c.remove();o.c.width=0}tbC.set(k,{c,look,size});tbCpx+=c.width*c.height;
   for(const[q,v]of tbC){if(tbCpx<12e6)break;if(v.c.isConnected||v.c===c)continue;tbCpx-=v.c.width*v.c.height;v.c.width=0;tbC.delete(q)}}
@@ -3598,7 +3611,8 @@ let noteR=null;function noteAsk(r){noteR=r;$('notei').value=r.note||'';$('noteq'
 $('notex').onclick=()=>$('noteq').close();$('notef').onsubmit=e=>{e.preventDefault();const t=$('notei').value.trim();$('noteq').close();if(!noteR)return;if(t)noteR.note=t;else delete noteR.note;noteR=null;rollMenu();tbSync()};
 // The spread roll as one picture, on the white of the lamp
 async function saveSheet(r){if(busy)return;if(!dl){toast('这个环境不能保存，请在 Claude 里打开本页');return}const L=F.filter(x=>x.roll===r.id).map(x=>({x})).sort(byNo);if(!L.length)return;stop();tbSeq++;lock(true);toast('正在做印样','',null,true);
-  try{const k=6,S=tbSheet(L,TB.SHEET),c=mk('canvas'),g=c.getContext('2d'),M=14;c.width=400*k;c.height=Math.round((S.h+M*2+34)*k);g.scale(k,k);g.fillStyle='#F8F6F0';g.fillRect(0,0,400,c.height/k);g.fillStyle='#1B1A17';g.textBaseline='middle';
+  try{const S=tbSheet(L,TB.SHEET),c=mk('canvas'),g=c.getContext('2d'),M=14,H=S.h+M*2+34,k=Math.min(6,Math.sqrt(16e6/(400*H)));c.width=Math.floor(400*k);c.height=Math.floor(H*k);   // iPhones draw at most 16.7 million pixels
+    g.scale(k,k);g.fillStyle='#F8F6F0';g.fillRect(0,0,400,c.height/k);g.fillStyle='#1B1A17';g.textBaseline='middle';
     const fam=getComputedStyle(tbw).fontFamily,d=r.at?new Date(r.at):null;g.font='800 13px '+fam;g.fillText(r.name+(r.note?'  '+r.note:''),M,24);if(d){g.font='600 11px '+fam;g.textAlign='right';g.fillText(d.getFullYear()+'.'+(d.getMonth()+1)+'.'+d.getDate(),400-M,24)}
     for(const it of L){const p=await tablePic(it.x,Math.ceil(Math.max(it.bw,it.bh)*k));g.drawImage(p,M+it.sx,M+34+it.sy,it.bw,it.bh);p.width=0}
     const b=await new Promise(q=>c.toBlob(q,'image/jpeg',.92));c.width=0;if(!b)throw new Error('no picture');await dl.save({filename:(nm({name:r.name+(r.note||'')}))+'_sheet.jpg',data:b});toast('印样已保存')}
@@ -3703,10 +3717,10 @@ const EN={'删除这张':'Delete this one','撤销':'Undo','停':'Stop','圈出�
 '点一下应该是灰色的地方':'Tap something that should be grey','点一下片基':'Tap the film base','示例卷':'Sample roll','示例载入失败，可以直接添加自己的图片':'The samples did not load. Add your own pictures','胶片数据没有载入':'The film data did not load','胶片数据没有载入，暂时不能添加照片':'The film data did not load, so photos cannot be added yet','新卷':'New roll',
 '这个浏览器不支持 WebGL，无法显影':'This browser has no WebGL, so nothing can be developed','这个浏览器不能录制视频':'This browser cannot record video','这个环境不能保存，请在 Claude 里打开本页':'Saving does not work here. Open this page in Claude','这款相纸的数据没有载入，请再选一次':'This paper\u2019s data did not load. Choose it again','这款胶卷的数据没有载入，请再选一次':'This film\u2019s data did not load. Choose it again','这里是黑边，请点橙色的地方':'That is the black edge. Tap the orange part'};
 const tr1=k=>{if(k in EN)return EN[k];for(const[re,fn]of ENR){const m=k.match(re);if(m)return fn(m)}return null},trs=k=>{const v=tr1(k);return v===null?k:v};
-const ENR=[[/^冲扫 (\d+)\/(\d+)$/,m=>'Developing '+m[1]+'/'+m[2]],[/^继续拍 (.+)$/,m=>'Continue '+m[1]],[/^(.+)，第 (\d+) 张(，还没冲扫)?(，圈了)?$/,m=>(tr1(m[1])??m[1])+', frame '+m[2]+(m[3]?', not developed':'')+(m[4]?', circled':'')],[/^增感 (\d) 档$/,m=>'Push '+m[1]+(m[1]==='1'?' stop':' stops')],[/^已保存 (.+?)(?:（(.+)）)?$/,m=>'Saved '+m[1]+(m[2]?' ('+(trText(m[2])??m[2])+')':'')],[/^这台设备录不了所选尺寸，已改用长边 (.+)$/,m=>'this device cannot record that size, long edge '+m[1]+' used'],[/^正在分析 (.+)$/,m=>'Reading '+m[1]],[/^正在载入示例 (.+)$/,m=>'Loading samples '+m[1]],[/^正在载入 (.+)$/,m=>'Loading '+m[1]],[/^打不开 (.+)$/,m=>'Cannot open '+m[1]],
+const ENR=[[/^已保存 (\d+) 张$/,m=>m[1]+' saved'],[/^冲扫 (\d+)\/(\d+)$/,m=>'Developing '+m[1]+'/'+m[2]],[/^继续拍 (.+)$/,m=>'Continue '+m[1]],[/^(.+)，第 (\d+) 张(，还没冲扫)?(，圈了)?$/,m=>(tr1(m[1])??m[1])+', frame '+m[2]+(m[3]?', not developed':'')+(m[4]?', circled':'')],[/^增感 (\d) 档$/,m=>'Push '+m[1]+(m[1]==='1'?' stop':' stops')],[/^已保存 (.+?)(?:（(.+)）)?$/,m=>'Saved '+m[1]+(m[2]?' ('+(trText(m[2])??m[2])+')':'')],[/^这台设备录不了所选尺寸，已改用长边 (.+)$/,m=>'this device cannot record that size, long edge '+m[1]+' used'],[/^正在分析 (.+)$/,m=>'Reading '+m[1]],[/^正在载入示例 (.+)$/,m=>'Loading samples '+m[1]],[/^正在载入 (.+)$/,m=>'Loading '+m[1]],[/^打不开 (.+)$/,m=>'Cannot open '+m[1]],
   [/^这台设备录不了所选尺寸，已改用长边 (\d+)$/,m=>'This device cannot record the chosen size. Using '+m[1]+' on the long side'],[/^删除「(.+)」和里面的 (\d+) 张？(?:圈了 (\d+) 张。)?(?:(\d+) 张还没保存过。)?(\d+) 天内可以找回。$/,m=>'Delete \u201c'+trs(m[1])+'\u201d and its '+m[2]+(m[2]==='1'?' picture? ':' pictures? ')+(m[3]?m[3]+' circled. ':'')+(m[4]?m[4]+' never saved. ':'')+'You can put it back for '+m[5]+' days.'],
   [/^删了第 (\d+) 张$/,m=>'Frame '+m[1]+' deleted'],[/^删了 (\d+) 张$/,m=>m[1]+' deleted'],[/^删了「(.+)」$/,m=>'\u201c'+trs(m[1])+'\u201d deleted'],[/^选了 (\d+) 张$/,m=>m[1]+' chosen'],[/^还有 (\d+) 天$/,m=>m[1]+(m[1]==='1'?' day left':' days left')],
-  [/^正在冲印 (\d+)\/(\d+)$/,m=>'Printing '+m[1]+'/'+m[2]],[/^已保存 (\d+) 张$/,m=>m[1]+' saved'],[/^(\d+) 张没有保存成功$/,m=>m[1]+' could not be saved'],[/^清空最近删除（(\d+) 张）$/,m=>'Delete '+m[1]+' for good'],[/^清空最近删除的 (\d+) 张？删掉后找不回来。$/,m=>'Delete '+m[1]+' for good? They cannot be brought back.'],
+  [/^正在冲印 (\d+)\/(\d+)$/,m=>'Printing '+m[1]+'/'+m[2]],[/^(\d+) 张没有保存成功$/,m=>m[1]+' could not be saved'],[/^清空最近删除（(\d+) 张）$/,m=>'Delete '+m[1]+' for good'],[/^清空最近删除的 (\d+) 张？删掉后找不回来。$/,m=>'Delete '+m[1]+' for good? They cannot be brought back.'],
   [/^彻底删除「(.+)」的 (\d+) 张？删掉后找不回来。$/,m=>'Delete '+m[2]+' of \u201c'+trs(m[1])+'\u201d for good? They cannot be brought back.'],[/^(?:(\d+) 年 )?(\d+) 月$/,m=>new Date(+(m[1]||2000),m[2]-1).toLocaleString('en',m[1]?{month:'long',year:'numeric'}:{month:'long'})],
   [/^(.+)，更多$/,m=>trs(m[1])+', more'],[/^(\d+) 张$/,m=>m[1]],[/^画幅 (\d+)，(\d+) 张$/,m=>'Format '+m[1]+', '+m[2]+' frames'],
   [/^放大 ([\d.]+) 倍$/,m=>'Magnify '+m[1]+' times'],[/^导入 (\d+)$/,m=>'Import '+m[1]],[/^底片 (\d+)$/,m=>'Scans '+m[1]],[/^数码照片 (.+)$/,m=>'Photo '+m[1]],[/^负片 (.+)$/,m=>'Negative '+m[1]],[/^旋转 90°?$/,()=>'Rotate 90°'],[/^(\d+) 秒$/,m=>m[1]+' s'],[/^(.+)（电影拷贝片）$/,m=>m[1]+' (cinema print film)'],[/^(.+) 相纸$/,m=>m[1]+' paper'],[/^(.+) 拷贝片$/,m=>m[1]+' print film'],[/^复原(.+)$/,m=>'Reset '+trs(m[1]).toLowerCase()],
@@ -3720,7 +3734,7 @@ function trTree(root){if(root.nodeType===3){trNode(root);return}if(root.nodeType
 new MutationObserver(L=>{if(lang!=='en')return;for(const r of L){if(r.type==='characterData')trNode(r.target);else if(r.type==='attributes')trAttr(r.target,r.attributeName);else for(const n of r.addedNodes)trTree(n)}}).observe(document.body,{subtree:true,childList:true,characterData:true,attributes:true,attributeFilter:I18N});
 function setLang(l,keep){lang=l==='en'?'en':'zh';document.documentElement.lang=lang==='en'?'en':'zh-CN';setSeg('setlang',lang);trTree(document.body);if(keep)try{localStorage.setItem('lang',lang)}catch(_){}}
 {let l=null;try{l=localStorage.getItem('lang')}catch(_){}if(l!=='en'&&l!=='zh')l=/^zh\b/i.test(navigator.language||'zh')?'zh':'en';seg('setlang',v=>setLang(v,true));setLang(l,false)}
-self.__E=E;self.__app={carton,SLEEVE,get LM(){return LM},setLang,get lang(){return lang},tableOpen,tableClose,get tbI(){return tbI},bigOpen,bigGo,bigClose,video,jpg,B,vt,addFiles,setTab,rolls,takeShot,develop,openNew,delRoll,delFrames,BIN,noOf,filmSize,get tbMode(){return tbMode},get F(){return F},go:(i,t)=>{cur=i;T=t;ui();draw()}};
+self.__E=E;self.__app={carton,SLEEVE,get LM(){return LM},setLang,get lang(){return lang},tableOpen,tableClose,get tbI(){return tbI},bigOpen,bigGo,bigClose,video,jpg,B,vt,addFiles,setTab,rolls,takeShot,develop,openNew,delRoll,delFrames,BIN,noOf,filmSize,toast,get tbMode(){return tbMode},get F(){return F},go:(i,t)=>{cur=i;T=t;ui();draw()}};
 async function boot(keep){if(keep?.b){B.fmt=keep.b.fmt||'auto';B.label=keep.b.label||'';B.on=keep.b.on||(keep.b.fmt==='none'?'none':'full');if(B.fmt==='none')B.fmt='auto';B.font=keep.b.font==='wide'?'wide':'pix';if(keep.b.w)Object.assign(B.w,keep.b.w);B.inv=keep.b.inv?1:0;$('bl').value=B.label;setSeg('iv',B.inv);E.setInv(B.inv)}
   if(keep?.tab)setTab(keep.tab);
   fetch('luts/luts.json').then(r=>r.json()).then(m=>{LM=m;doorCarton();   // empty table: the door shows the carton of the film used last

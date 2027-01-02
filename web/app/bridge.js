@@ -13,7 +13,13 @@ const bridge = {
   addFrame: push,
   // What was deleted lately: one { at, roll, frames } per deletion.
   bin: BIN,
-  addToBin(entry) { BIN.push(entry); rid = Math.max(rid, entry.roll.id); },
+  get purged() { return purged; },
+  addToBin(entry) {
+    const { id } = entry.roll;
+    const known = rolls.find(roll => roll.id === id) || BIN.find(({ roll }) => roll.id === id)?.roll;
+    BIN.push({ ...entry, roll: known || entry.roll });      // a roll is one object, wherever its pictures are
+    rid = Math.max(rid, id);
+  },
   emptyOldBin: binSweep,
   addRoll(roll) { rolls.push(roll); rid = Math.max(rid, roll.id); },
   // With no frame selected, so that a refresh while the first one loads can't switch rolls.
