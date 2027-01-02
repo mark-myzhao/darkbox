@@ -4,10 +4,13 @@ import SwiftUI
 /// Tapping one opens its tray in place of the films.
 struct FilmLook: View {
     @Environment(Darkroom.self) private var room
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @State private var openTray: Tray?
     private let catalog = FilmCatalog.shared
 
     private enum Tray { case paper, exposure }
+    /// Out from under the keys, and back.
+    private static let drawer = AnyTransition.offset(y: -26).combined(with: .opacity)
 
     var body: some View {
         if let sim = room.frame?.simulation {
@@ -26,22 +29,27 @@ struct FilmLook: View {
                     }
                 }
                 .padding(.horizontal, 16)
-                switch tray {
-                case .paper:
-                    PaperSheets(selection: sim.paper) { room.setPaper($0) }
-                        .padding(10).sunken(RoundedRectangle(cornerRadius: 10)).padding(.horizontal, 16)
-                case .exposure:
-                    ScaleSlider(title: tr("曝光"), isBare: true, value: exposure, range: Simulation.exposures, step: 0.1,
-                                neutral: sim.neutralExposure, format: exposureText) { room.finishEdit() }
-                        .padding(16).sunken(RoundedRectangle(cornerRadius: 10)).padding(.horizontal, 16)
-                case nil:
-                    if room.isLocked {
-                        FilmTray(film: film, format: room.roll?.format ?? .f135).padding(.horizontal, 16)
-                    } else {
-                        wall(sim)
+                ZStack(alignment: .top) {       // while one tray goes back, the next comes out
+                    switch tray {
+                    case .paper:
+                        PaperSheets(selection: sim.paper) { room.setPaper($0) }
+                            .padding(10).sunken(RoundedRectangle(cornerRadius: 10)).padding(.horizontal, 16)
+                            .transition(Self.drawer)
+                    case .exposure:
+                        ScaleSlider(title: tr("曝光"), isBare: true, value: exposure, range: Simulation.exposures, step: 0.1,
+                                    neutral: sim.neutralExposure, format: exposureText) { room.finishEdit() }
+                            .padding(16).sunken(RoundedRectangle(cornerRadius: 10)).padding(.horizontal, 16)
+                            .transition(Self.drawer)
+                    case nil:
+                        if room.isLocked {
+                            FilmTray(film: film, format: room.roll?.format ?? .f135).padding(.horizontal, 16)
+                        } else {
+                            wall(sim)
+                        }
                     }
                 }
             }
+            .animation(reducesMotion ? nil : .smooth(duration: 0.34), value: tray)
         }
     }
 

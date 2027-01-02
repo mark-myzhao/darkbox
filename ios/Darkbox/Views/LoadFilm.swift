@@ -4,6 +4,7 @@ import SwiftUI
 struct LoadFilmSheet: View {
     @Environment(Darkroom.self) private var room
     @Environment(\.dismiss) private var dismiss
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
     /// Photos that are put on the chosen film, or scans of it.
     var importPictures: (_ kind: Roll.Kind, _ choice: FilmChoice) -> Void
     @State private var isImportMenuOpen = false
@@ -66,8 +67,11 @@ struct LoadFilmSheet: View {
                     .buttonStyle(PrimaryStyle(isFilled: false, isOpen: isImportMenuOpen))
                     .accessibilityValue(isImportMenuOpen ? tr("已展开") : tr("已收起"))
                     .overlay(alignment: .bottom) {
-                        if isImportMenuOpen { importMenu.padding(.bottom, PrimaryStyle.height + 8) }
+                        if isImportMenuOpen {
+                            importMenu.padding(.bottom, PrimaryStyle.height + 8).transition(.scale(scale: 0.9, anchor: .bottom).combined(with: .opacity))
+                        }
                     }
+                    .animation(reducesMotion ? nil : .snappy(duration: 0.2), value: isImportMenuOpen)
                 Button(tr("去拍")) {
                     room.loadCamera(film: film.id, format: format(of: film))
                     dismiss()

@@ -663,15 +663,33 @@ final class DarkroomTests: XCTestCase {
         room.loadCamera(film: "kodak_ektar_100", format: .f135)
         room.addShot(try picture("photo"), to: try XCTUnwrap(room.roll?.id))
         var isRewound = false
-        await room.develop(during: Task {
-            try? await Task.sleep(for: .seconds(2))
+        await room.develop {
+            XCTAssertEqual(room.finishedNegatives.count, 1)
+            try? await Task.sleep(for: .seconds(1))
             XCTAssertTrue(room.isDeveloping)
             XCTAssertEqual(self.disk.files(in: self.disk.shots).count, 1)      // kept, should the app be stopped now
             isRewound = true
-        })
+        }
         room.playback.stop()
         XCTAssertTrue(isRewound)
+        XCTAssertTrue(room.finishedNegatives.isEmpty)
         XCTAssertEqual(room.roll?.isDeveloped, true)
+    }
+
+    func testTheFilmMovesTheWayOfTheNextPicture() async throws {
+        let room = openDarkroom(), photo = try picture("photo")
+        room.loadCamera(film: "kodak_ektar_100", format: .f135)
+        for _ in 0..<3 { room.addShot(photo, to: try XCTUnwrap(room.roll?.id)) }
+        await room.develop()
+        room.select(room.strip[2])
+        XCTAssertEqual(room.filmDirection, 1)
+        room.step(-1)
+        XCTAssertEqual(room.filmDirection, -1)
+        room.loadCamera(film: "kodak_ektar_100", format: .f135)
+        XCTAssertEqual(room.filmDirection, 0)
+        XCTAssertEqual(room.loadedRoll, room.roll?.id)
+        room.leaveCamera()
+        XCTAssertEqual(room.filmDirection, 0)
     }
 
     func testRewindCountsDownToZero() {

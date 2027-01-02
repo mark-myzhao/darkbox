@@ -3,6 +3,7 @@ import SwiftUI
 /// The light table: tools, the picture, and the developing line under it.
 struct TableView: View {
     @Environment(Darkroom.self) private var room
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @GestureState private var holdsCompare = false
     /// When the compare key was touched, and what it did before.
     @State private var compareTouch = (start: Date.distantPast, wasComparing: false)
@@ -89,11 +90,14 @@ struct TableView: View {
                         }
                         .accessibilityLabel(tr("当前画面，点一下看大图"))
                         .accessibilityAddTraits(.isButton)
+                        .id(job.frame.id)
+                        .transition(FilmAdvance(distance: g.size.width + 72))
                 } else if room.problem == nil {
                     ProgressView().tint(.ink)
                 }
             }
             .frame(width: g.size.width, height: g.size.height)
+            .animation(reducesMotion ? nil : .smooth(duration: 0.42), value: room.image == nil ? nil : room.frameID)
         }
         .simultaneousGesture(DragGesture(minimumDistance: 40).onEnded { v in
             guard room.pick == nil, abs(v.translation.width) > abs(v.translation.height) * 1.6 else { return }
@@ -131,5 +135,24 @@ struct TableView: View {
         if !analysis.hasOrangeMask { return tr("不像彩色负片，结果可能不对") }
         if analysis.clippedRed > 0.12 { return tr("红通道过曝 \("\(Int((analysis.clippedRed * 100).rounded()))%")") }
         return nil
+    }
+}
+
+/// The pictures of a roll follow each other like frames of a film. That of another roll just appears.
+private struct FilmAdvance: Transition {
+    var distance: Double
+
+    func body(content: Content, phase: TransitionPhase) -> some View { content.modifier(Advance(distance: distance, phase: phase)) }
+
+    /// Asks for the direction only when it moves, because the picture that leaves came from another one.
+    private struct Advance: ViewModifier {
+        @Environment(Darkroom.self) private var room
+        var distance: Double
+        var phase: TransitionPhase
+
+        func body(content: Content) -> some View {
+            content.offset(x: -phase.value * Double(room.filmDirection) * distance)
+                .opacity(phase.isIdentity || room.filmDirection != 0 ? 1 : 0)
+        }
     }
 }

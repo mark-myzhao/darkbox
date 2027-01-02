@@ -10,11 +10,14 @@ struct ShootView: View {
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @Binding var sheet: Sheet?
     @State private var camera = Camera()
-    @State private var blink = false
+    /// How often the shutter was pressed.
+    @State private var presses = 0
     @State private var confirming = false
     @State private var rewind: Rewind?
-    /// Ends with the rewind. Cancelled, it ends at once.
-    @State private var rewinding: Task<Void, Never>?
+    /// The roll that is shown being loaded.
+    @State private var loading: UUID?
+    /// Ends with what the finder shows while a roll is loaded or developed. Cancelled, it ends at once.
+    @State private var scene: Task<Void, Never>?
     @State private var sound = CameraSound()
     @State private var picks: [PhotosPickerItem] = []
 
@@ -39,7 +42,8 @@ struct ShootView: View {
                 if needsCamera(roll) { await camera.start() } else { camera.stop() }
             }
             .onDisappear { camera.stop() }
-            .onChange(of: phase) { if phase == .background { rewinding?.cancel() } }        // developing waits for nothing unseen
+            .onChange(of: room.loadedRoll, initial: true) { if room.loadedRoll == roll.id { showLoading(of: roll) } }
+            .onChange(of: phase) { if phase == .background { scene?.cancel() } }        // developing waits for nothing unseen
             .onReceive(NotificationCenter.default.publisher(for: AVCaptureSession.runtimeErrorNotification)) { _ in
                 Task { await camera.restartIfStopped() }
             }
@@ -112,9 +116,9 @@ struct ShootView: View {
             if room.isBusy {
                 RadialGradient(colors: [Color.warn.opacity(0.42), .clear], center: .center, startRadius: 0, endRadius: 220)
                 if room.isDeveloping {
-                    DevelopingRoll(roll: roll, rewind: rewind, progress: room.progress ?? "")
+                    DevelopingRoll(roll: roll, rewind: rewind, negatives: reducesMotion ? [] : room.finishedNegatives, progress: room.progress ?? "")
                         .contentShape(Rectangle())
-                        .onTapGesture { rewinding?.cancel() }
+                        .onTapGesture { scene?.cancel() }
                 } else {
                     Text(room.progress ?? "").font(.system(size: 20, weight: .bold)).foregroundStyle(Color.cream).monospacedDigit()
                 }
@@ -145,7 +149,10 @@ struct ShootView: View {
                 case .idle: EmptyView()
                 }
             }
-            Color.filmBlack.opacity(blink ? 1 : 0).allowsHitTesting(false)
+            if loading == roll.id {
+                LoadingRoll(roll: roll).transition(.move(edge: .bottom)).onTapGesture { scene?.cancel() }
+            }
+            ShutterCurtain(presses: presses)
         }
         .aspectRatio(a, contentMode: .fit)
         .machined(RoundedRectangle(cornerRadius: 7))
@@ -219,7 +226,8 @@ struct ShootView: View {
         guard let roll = room.roll else { return }
         let scale = camera.scale(focalLength: roll.lens, format: roll.format)
         UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
-        blink = true
+        presses += 1
+        if loading != nil { scene?.cancel() }
         camera.take { data in
             guard let data else {
                 room.problem = tr("这一张没拍成，再按一次快门")
@@ -234,7 +242,6 @@ struct ShootView: View {
                 AccessibilityNotification.Announcement(tr("已拍 \(count) 张")).post()
             }
         }
-        Task { try? await Task.sleep(for: .milliseconds(110)); withAnimation(.easeOut(duration: 0.12)) { blink = false } }
     }
 
     private func develop() {
@@ -242,8 +249,26 @@ struct ShootView: View {
         UIImpactFeedbackGenerator(style: .heavy).impactOccurred()
         if !reducesMotion, let count = room.roll?.shots.count { startRewind(frames: count) }
         Task {
-            await room.develop(during: rewinding)
+            await room.develop {
+                await scene?.value
+                guard !reducesMotion, UIApplication.shared.applicationState != .background else { return }
+                scene = Task { try? await Task.sleep(for: .seconds(0.8)) }      // time to see the last negatives
+                await scene?.value
+            }
             UIApplication.shared.isIdleTimerDisabled = false
+        }
+    }
+
+    /// The camera works all the while, and using it ends the scene.
+    private func showLoading(of roll: Roll) {
+        room.loadedRoll = nil
+        guard !reducesMotion else { return }
+        loading = roll.id
+        scene = Task {
+            try? await Task.sleep(for: .seconds(LoadingRoll.duration))
+            guard loading == roll.id else { return }        // another roll was loaded meanwhile
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
+            withAnimation(.easeIn(duration: 0.26)) { loading = nil }        // the curtain opens
         }
     }
 
@@ -251,7 +276,7 @@ struct ShootView: View {
         let duration = Rewind.duration(frames: frames)
         sound.rewind(duration: duration)        // first, because it takes a moment to make
         rewind = Rewind(frames: frames)
-        rewinding = Task {
+        scene = Task {
             do { try await Task.sleep(for: .seconds(duration + 0.16)) } catch { sound.stop() }      // it was skipped
             rewind = nil
         }
@@ -272,7 +297,7 @@ struct ShutterStyle: ButtonStyle {
     @Environment(\.isEnabled) private var enabled
     func makeBody(configuration: Configuration) -> some View {
         configuration.label.scaleEffect(configuration.isPressed ? 0.94 : 1).opacity(enabled ? 1 : 0.45)
-            .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
+            .animation(.key(isPressed: configuration.isPressed), value: configuration.isPressed)
     }
 }
 
@@ -307,11 +332,11 @@ private struct ExposureWheel: View {
                 }
                 .gesture(DragGesture(minimumDistance: 6)        // a tap may slip a little
                     .onChanged { drag in
-                        let most = Self.turn(for: 1)
-                        turn = min(most, max(-most, start + drag.translation.width))
-                        let new = Self.settings[Int((turn / Self.spacing).rounded()) + 3]
-                        if new != stops { stops = new }
+                        let place = Self.place(start + drag.translation.width)
+                        turn = Self.caught(place)
+                        set(to: place)
                     }
+                    .onEnded { set(to: Self.place(start + $0.predictedEndTranslation.width)) }        // thrown, it runs on
                     .updating($isDragging) { _, dragging, _ in dragging = true })
         }
         .onChange(of: stops, initial: true) { if !isDragging { settle() } }
@@ -330,7 +355,21 @@ private struct ExposureWheel: View {
 
     private func settle() {
         start = Self.turn(for: stops)
-        withAnimation(.snappy(duration: 0.15)) { turn = start }
+        withAnimation(.snappy(duration: 0.3)) { turn = start }
+    }
+
+    private func set(to place: Double) {
+        let new = Self.settings[Int((place / Self.spacing).rounded()) + 3]
+        if new != stops { stops = new }
+    }
+
+    /// Not beyond the last settings.
+    private static func place(_ turn: Double) -> Double { min(3 * spacing, max(-3 * spacing, turn)) }
+
+    /// Where the wheel stands while the finger is at `place`: every setting holds it a little, and then it jumps on.
+    private static func caught(_ place: Double) -> Double {
+        let steps = place / spacing, nearest = steps.rounded(), off = steps - nearest
+        return (nearest + 4 * off * off * off) * spacing
     }
 
     private var text: String { stops == 0 ? "±0" : (stops > 0 ? "+" : "−") + abs(stops).formatted(.number.locale(Locale(identifier: "en_US"))) }

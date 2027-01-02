@@ -6,6 +6,9 @@ struct StripView: View {
     @Environment(Darkroom.self) private var room
     @Binding var sheet: Sheet?
     var importMore: () -> Void
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    /// The roll whose film is out of its pack.
+    @State private var pulledRoll: UUID?
 
     var body: some View {
         HStack(spacing: 0) {
@@ -25,6 +28,11 @@ struct StripView: View {
                 if room.roll?.format != .f120 {         // 120 film has no perforations
                     VStack { Sprockets(); Spacer(); Sprockets() }.padding(.vertical, 3)
                 }
+            }
+            .visualEffect { [isOut = pulledRoll == room.roll?.id] film, place in film.offset(x: isOut ? 0 : -place.size.width) }
+            .clipped()
+            .onChange(of: room.roll?.id, initial: true) {
+                withAnimation(reducesMotion ? nil : .smooth(duration: 0.6)) { pulledRoll = room.roll?.id }
             }
         }
         .frame(height: Self.height)

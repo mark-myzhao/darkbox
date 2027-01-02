@@ -18,7 +18,7 @@ struct KeyStyle: ButtonStyle {
             .offset(y: configuration.isPressed ? 1 : 0)
             .opacity(enabled ? 1 : 0.4)
             .contentShape(Rectangle())
-            .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
+            .animation(.key(isPressed: configuration.isPressed), value: configuration.isPressed)
     }
 }
 
@@ -48,7 +48,7 @@ struct PrimaryStyle: ButtonStyle {
             .contentShape(Rectangle())
             .offset(y: configuration.isPressed ? 1 : 0)
             .opacity(enabled ? 1 : 0.4)
-            .animation(.easeOut(duration: 0.08), value: configuration.isPressed)
+            .animation(.key(isPressed: configuration.isPressed), value: configuration.isPressed)
     }
 }
 
@@ -79,7 +79,12 @@ extension View {
     }
 }
 
-/// Picks one of a few values: a shallow well with one raised key.
+extension Animation {
+    /// Down at once under the finger, and up again like a spring.
+    static func key(isPressed: Bool) -> Animation { isPressed ? .easeOut(duration: 0.08) : .spring(duration: 0.3, bounce: 0.4) }
+}
+
+/// Picks one of a few values: a shallow well with one raised key, which slides to the chosen one.
 struct Segments<Value: Hashable>: View {
     var options: [(value: Value, title: String)]
     @Binding var selection: Value
@@ -87,11 +92,14 @@ struct Segments<Value: Hashable>: View {
     var unavailable: Set<Value> = []
     /// Marks the chosen one with the colour of the film.
     var mark: Color?
+    @Namespace private var places
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
 
     var body: some View {
+        let shape = RoundedRectangle(cornerRadius: 6)
         HStack(spacing: 2) {
             ForEach(options, id: \.value) { option in
-                let on = option.value == selection, shape = RoundedRectangle(cornerRadius: 6)
+                let on = option.value == selection
                 Button { selection = option.value } label: {
                     Text(option.title)
                         .scaledFont(15) { .latin($0, heavy: on) }
@@ -100,7 +108,7 @@ struct Segments<Value: Hashable>: View {
                         .frame(maxWidth: .infinity, minHeight: 36)
                         .overlay(alignment: .bottom) { if on, let mark { FilmMark(color: mark).padding(.bottom, 4) } }
                         .foregroundStyle(on ? Color.ink : Color.mute)
-                        .background { if on { shape.fill(LinearGradient.key).raised(shape, isPressed: true) } }
+                        .matchedGeometryEffect(id: option.value, in: places)
                         .tallerTouchArea(4)
                 }
                 .buttonStyle(.plain)
@@ -109,6 +117,10 @@ struct Segments<Value: Hashable>: View {
                 .accessibilityAddTraits(on ? .isSelected : [])
             }
         }
+        .background {
+            shape.fill(LinearGradient.key).raised(shape, isPressed: true).matchedGeometryEffect(id: selection, in: places, isSource: false)
+        }
+        .animation(reducesMotion ? nil : .smooth(duration: 0.3), value: selection)
         .padding(3)
         .sunken(RoundedRectangle(cornerRadius: 9))
         .sensoryFeedback(.selection, trigger: selection)

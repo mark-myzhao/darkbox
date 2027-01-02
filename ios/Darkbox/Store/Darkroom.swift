@@ -85,6 +85,15 @@ final class Darkroom {
         slides = Slides(disk: disk, renderer: renderer)
     }
 
+    // MARK: What only the animations need
+
+    /// The roll that was just put into the camera, until that was shown.
+    var loadedRoll: UUID?
+    /// The negatives that are finished while their roll is being developed.
+    private(set) var finishedNegatives: [Frame] = []
+    /// Which way the film moved to the picture that is shown: 1 to a later one, -1 to an earlier one, 0 if it is another film.
+    private(set) var filmDirection = 0
+
     // MARK: Looking things up
 
     var roll: Roll? { openRoll.flatMap(roll(_:)) }
@@ -294,6 +303,7 @@ final class Darkroom {
         let new = Roll(kind: .shot, name: FilmCatalog.shared.film(film).label, film: film, format: format,
                        paper: Simulation(film: film).paper, isDeveloped: false)
         rolls.append(new)
+        loadedRoll = new.id
         open(new)
         save()
     }
@@ -375,8 +385,8 @@ final class Darkroom {
 
     /// Develops the open roll. If the pictures or the library cannot be written, the roll stays as it was and can be
     /// tried again. The exposed pictures are only thrown away once the developed ones are safely stored.
-    /// It ends no sooner than `rewind`, which is shown meanwhile.
-    func develop(during rewind: Task<Void, Never>? = nil) async {
+    /// It ends no sooner than `scene`, which shows something to look at.
+    func develop(waitingFor scene: () async -> Void = {}) async {
         guard let exposed = roll, !exposed.isDeveloped, !exposed.shots.isEmpty, !isBusy else { return }
         problem = nil
         developingRoll = exposed.id
@@ -385,8 +395,9 @@ final class Darkroom {
         let background = BackgroundTime()
         defer { background.end() }
         let result = await makeFrames(from: exposed)
-        await rewind?.value
+        await scene()
         developingRoll = nil
+        finishedNegatives = []
         progress = nil
         guard let result, let i = rolls.firstIndex(where: { $0.id == exposed.id }) else {
             problem = tr("没有冲出来，手机空间可能不够。卷还在，可以再试一次")
@@ -433,6 +444,7 @@ final class Darkroom {
                     try Lab.develop(shot: shot, exposure: roll.exposure(of: shot), to: frame.file, disk: disk)
                 }.value
                 made.append(frame)
+                if let negative = exposedFrame(shot, on: roll) { finishedNegatives.append(negative) }
             } catch DarkboxError.unreadableImage {
                 damaged.append(shot)
             } catch {
@@ -673,6 +685,12 @@ final class Darkroom {
         problem = nil
         playsWhenLoaded = false
         if frameID != new?.id { previews.clearTiles() }
+        let here = strip.map(\.id)
+        if let old = here.firstIndex(where: { $0 == frameID }), let next = here.firstIndex(where: { $0 == new?.id }) {
+            filmDirection = (next - old).signum()
+        } else {
+            filmDirection = 0
+        }
         frameID = new?.id
         image = new.flatMap { textures?.cached($0) }
         guard let new else { return }
