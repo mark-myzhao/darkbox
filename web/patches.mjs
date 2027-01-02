@@ -82,14 +82,20 @@ export const patches = [
     replace: 'function sel(i){if(i<0||i>=F.length)return;{const x=F[i];if(!Darkbox.canSelect(x,()=>{sel(F.indexOf(x));if(big.open)bigShow()}))return}'
   },
   {
-    name: 'export photos at full size',
-    find: "const saveJpg=async()=>{if(!f()||busy)return;stop();lock(true);try{const ok=await save(nm(f())+'.jpg',await jpg());",
-    replace: "const atFullSize=async make=>{const release=await Darkbox.useFullSize(f());try{return await make()}finally{release()}};\nconst saveJpg=async()=>{if(!f()||busy)return;stop();lock(true);try{const data=await atFullSize(jpg).catch(e=>{console.error(e)});if(!data){done('原图读不出来');return}const ok=await save(nm(f())+'.jpg',data);"
+    name: 'render photos at full size',
+    find: 'const render=x=>jpg(x);',
+    replace: `const atFullSize=async(x,make)=>{await Darkbox.prepare(x);const release=await Darkbox.useFullSize(x);try{return await make(x)}finally{release()}};
+const render=x=>atFullSize(x,jpg);`
+  },
+  {
+    name: 'say so when a photo cannot be read',
+    find: "ok=await save(nm(x)+'.jpg',await render(x));",
+    replace: "data=await render(x).catch(e=>{console.error(e)});if(!data){done('原图读不出来');return}const ok=await save(nm(x)+'.jpg',data);"
   },
   {
     name: 'export videos at full size',
     find: 'const b=await video();if(cancelled)',
-    replace: "const b=await atFullSize(video).catch(e=>{console.error(e)});if(cancelled)"
+    replace: "const b=await atFullSize(f(),video).catch(e=>{console.error(e)});if(cancelled)"
   },
   // The large view shows the preview at once and swaps in the full picture when it is ready,
   // unless another frame has been opened by then. It closes on a frame that can't be read, which
@@ -116,8 +122,8 @@ async function bigShow(){const x=f(),q=++bseq,wanted=()=>q===bseq;
   },
   {
     name: 'wait for a frame that is not prepared yet in the large view',
-    find: 'sel(j);bigShow();return true}',
-    replace: 'sel(j);if(cur===j)bigShow();else{bx=by=0;bset(true)}return true}'
+    find: 'if(inRoll(x)){sel(F.indexOf(x));bigShow()}',
+    replace: 'if(inRoll(x)){sel(F.indexOf(x));if(f()===x)bigShow();else{bx=by=0;bset(true)}}'
   },
   {
     name: 'read stored shots',
@@ -217,11 +223,6 @@ async function bigShow(){const x=f(),q=++bseq,wanted=()=>q===bseq;
     find: "catch(_){msg('对调失败','warn')}",
     replace: "catch(e){console.error(e);if(before){Object.assign(x,before);solve();sel(cur)}msg('对调失败','warn')}"
   },
-  {
-    name: 'prepare the next frame after removing one',
-    find: 'openLast();return}}all()};',
-    replace: "openLast();return}}solve();F.forEach((_,i)=>thumb(i));if(cur<0){ui();draw()}else sel(cur)};"
-  },
   // The viewing table shows frames of every roll, so most of them are not prepared, and preparing
   // them may drop the texture of the frame behind the table.
   {
@@ -230,10 +231,10 @@ async function bigShow(){const x=f(),q=++bseq,wanted=()=>q===bseq;
     replace: 'async function tablePic(x,W){await Darkbox.prepare(x);'
   },
   {
-    // sel() alone would wait for a frame only while its own roll is open.
-    name: 'prepare a frame before opening it from the viewing table',
-    find: 'if(tbBack)tbBack.moved=true;sel(i);bigOpen()}',
-    replace: 'Darkbox.prepareToSelect(it.x).then(()=>{if(!tbBack||big.open)return;tbBack.moved=true;sel(F.indexOf(it.x));bigOpen()}).catch(console.error)}'
+    // sel() alone would wait for a frame only while its own roll is open. The latest request wins.
+    name: 'prepare a frame before going to it',
+    find: 'function goTo(x,then){sel(F.indexOf(x));then()}',
+    replace: 'let going=0;function goTo(x,then){const turn=++going;Darkbox.prepareToSelect(x).then(()=>{if(turn!==going||!F.includes(x))return;sel(F.indexOf(x));then()}).catch(console.error)}'
   },
   {
     name: 'prepare the open frame again after the viewing table',
@@ -254,10 +255,10 @@ async function bigShow(){const x=f(),q=++bseq,wanted=()=>q===bseq;
   },
   {
     name: 'finish developing',
-    find: "r.shots=[];delete r.tbs;r.state='done';loads--;$('shmsg').textContent='';if(!ids.length){",
+    find: "r.shots=[];r.state='done';tbRoll=r.id;loads--;$('shmsg').textContent='';if(!ids.length){",
     through: 'return}',
-    replace: `if(ids.length&&failed.length)rolls.push({...r,id:++rid,state:'shooting',shots:failed,tbs:failed.map(s=>r.tbs?.[r.shots.indexOf(s)])});
-  if(ids.length){r.shots=[];delete r.tbs}
+    replace: `if(ids.length&&failed.length)rolls.push({...r,id:++rid,state:'shooting',shots:failed});
+  if(ids.length){r.shots=[];tbRoll=r.id}
   r.state=ids.length?'done':'shooting';loads--;
   $('shmsg').textContent='';if(failed.length)Darkbox.showNotice(failed.length+' 张没有冲出来，留在待冲扫的卷里','dismiss');
   if(!ids.length){openRoll(r);return}`

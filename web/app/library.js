@@ -93,6 +93,7 @@
   let savedState = '';
   let saveFailed = false;      // a notice about it is showing
   let garbage = false;         // collect after the next successful save
+  let binned = 0;              // how many deletions could be taken back at the last save
 
   const without = (object, ...keys) =>
     Object.fromEntries(Object.entries(object).filter(([key]) => !keys.includes(key)));
@@ -112,24 +113,27 @@
       original: refer(i.original),
       preview: refer(i.preview)
     });
+    const describeRoll = roll => ({
+      ...without(roll, 'lastF'),
+      shots: roll.shots.map(refer),
+      compensations: roll.shots.map(shot => shot.ec || 0),
+      lastFrame: page.frames.indexOf(roll.lastF)
+    });
+    const describeFrame = frame => ({
+      ...without(frame, 'tex', 'c', 'blob', '_b'),
+      image: image(frame.image),
+      stat: refer(frame.stat),
+      sim: frame.sim && without(frame.sim, 'lp', 'ln'),
+      ref: frame.ref && { ...without(frame.ref, 'tex', 'c', 'g', 'blob', 'url'), image: image(frame.ref.image) }
+    });
     const state = {
       version: STATE_VERSION,
       mode: page.mode,
       currentRolls: { negative: page.currentRolls.negative?.id, digital: page.currentRolls.digital?.id },
       settings: page.getSettings(),
-      rolls: page.rolls.map(roll => ({
-        ...without(roll, 'lastF'),
-        shots: roll.shots.map(refer),
-        compensations: roll.shots.map(shot => shot.ec || 0),
-        lastFrame: page.frames.indexOf(roll.lastF)
-      })),
-      frames: page.frames.map(frame => ({
-        ...without(frame, 'tex', 'c', 'blob', '_b'),
-        image: image(frame.image),
-        stat: refer(frame.stat),
-        sim: frame.sim && without(frame.sim, 'lp', 'ln'),
-        ref: frame.ref && { ...without(frame.ref, 'tex', 'c', 'g', 'blob', 'url'), image: image(frame.ref.image) }
-      }))
+      rolls: page.rolls.map(describeRoll),
+      frames: page.frames.map(describeFrame),
+      bin: page.bin.map(({ at, roll, frames }) => ({ at, roll: describeRoll(roll), frames: frames.map(describeFrame) }))
     };
     return { state, values };
   }
@@ -159,6 +163,8 @@
   async function save() {
     if (!writable || page.busy) return;
     const { state, values } = describe();
+    if (state.bin.length < binned) garbage = true;      // emptied, so give the space back
+    binned = state.bin.length;
     const json = JSON.stringify(state);
     const unsaved = [...values].filter(([id, value]) => !storedIds.has(id) && !(value instanceof Stored));
     if (json === savedState && !unsaved.length) return;
@@ -212,19 +218,21 @@
   function restore(state) {
     if (state.version !== STATE_VERSION) throw new Error(`Unknown state version ${state.version}`);
     page.applySettings(state.settings);
-    for (const frame of state.frames) {
-      const image = restoreImage(frame.image);
-      page.addFrame({
-        ...frame,
-        ...Darkbox.frameFields(image),
-        stat: frame.stat && new Stored(frame.stat),
-        ref: frame.ref && { ...frame.ref, ...Darkbox.frameFields(restoreImage(frame.ref.image)) }
-      });
-    }
-    for (const { lastFrame, compensations = [], ...roll } of state.rolls) {
-      const shots = roll.shots.map((id, i) => Object.assign(new Stored(id), { ec: compensations[i] || 0 }));
-      page.addRoll({ ...roll, shots, lastF: page.frames[lastFrame] });
-    }
+    const restoreFrame = frame => ({
+      ...frame,
+      ...Darkbox.frameFields(restoreImage(frame.image)),
+      stat: frame.stat && new Stored(frame.stat),
+      ref: frame.ref && { ...frame.ref, ...Darkbox.frameFields(restoreImage(frame.ref.image)) }
+    });
+    const restoreRoll = ({ lastFrame, compensations = [], ...roll }) => ({
+      ...roll,
+      shots: roll.shots.map((id, i) => Object.assign(new Stored(id), { ec: compensations[i] || 0 })),
+      lastF: page.frames[lastFrame]
+    });
+    for (const frame of state.frames) page.addFrame(restoreFrame(frame));
+    for (const roll of state.rolls) page.addRoll(restoreRoll(roll));
+    for (const { at, roll, frames } of state.bin || []) page.addToBin({ at, roll: restoreRoll(roll), frames: frames.map(restoreFrame) });
+    page.emptyOldBin();
     for (const mode of ['negative', 'digital']) {
       page.currentRolls[mode] = page.rolls.find(roll => roll.id === state.currentRolls[mode]) || null;
     }

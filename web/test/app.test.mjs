@@ -98,18 +98,39 @@ async function onEveryScreen(page, check) {
   await click(page, '#rollbtn');
   await check(page, 'roll menu');
   await click(page, '#rollbtn');
-  await page.evaluate(() => __app.tableOpen());
-  await page.waitForFunction(() => __app.tbI.every(item => item.cv));
+  await openTable(page);
   await page.locator('#tblp').press('Enter');
   await check(page, 'viewing table');
+  await page.locator('#tblp').press('Enter');      // out of the way of the taps below
+  await page.locator('.tb-row').last().click();
+  await page.locator('.tb-more').click();
+  await check(page, 'menu of a spread roll');
+  await page.locator('#tbmenu button').first().click();
+  await check(page, 'words on the label');
+  await page.locator('#notex').click();
+  await page.locator('.tb-more').click();
+  await page.locator('#tbmenu .del').click();
+  await check(page, 'question before a roll is deleted');
+  await page.locator('#delgo').click();
+  await page.locator('.tb-line').click();
+  await check(page, 'recently deleted');
+  await page.locator('#toastk').click();
   await page.evaluate(() => { __app.tableClose(); Darkbox.showNotice('3 张没有冲出来，留在待冲扫的卷里', 'reload', 'dismiss'); });
   await check(page, 'notice');
 }
 
-async function removeOpenPhoto(page) {
-  await click(page, '#rm');
-  await click(page, '#delgo');
-}
+const removeOpenPhoto = page => click(page, '#rm');
+
+const openTable = async page => {
+  await page.locator('#tbb').tap();
+  await page.waitForFunction(() => __app.tbI.every(item => item.cv));
+};
+const rollRow = (page, name) => page.locator(`.tb-row[aria-label^="${name}"]`);
+// The pictures of the roll that is spread out, or of the circled ones
+const pictures = page => page.locator('#tbw .tb-card[role=button]');
+const deletedCount = page => page.evaluate(() => __app.BIN.reduce((n, entry) => n + entry.frames.length + entry.roll.shots.length, 0));
+// Deletes for good what was deleted longer ago than it can be taken back
+const passThirtyDays = page => page.evaluate(() => { for (const entry of __app.BIN) entry.at -= 31 * 864e5; });
 
 // Opens the loading sheet with the box of the given film in the middle.
 async function chooseFilm(page, film) {
@@ -335,60 +356,147 @@ test('an undeveloped roll survives and can be developed later', async t => {
   assert.deepEqual(page.errors, []);
 });
 
-test('the viewing table shows every roll, and pictures stay where they were laid', async t => {
+test('the viewing table has one row per roll, and a tap spreads a roll', async t => {
   const page = await openApp(await newContext(t));
-  await addPhotos(page, 6);
+  await addPhotos(page, 8, { width: 600, height: 400 });
   await startRoll(page, 1);
-  await page.evaluate(() => { __app.rolls.at(-1).cap = 2; });   // the next shot fills the roll, only then its negatives show
+  await openTable(page);
+  assert.equal(await page.locator('.tb-row').count(), 1);       // a roll that is not full stays out of sight
+  await page.locator('#tbx').tap();
+  await page.evaluate(() => { __app.rolls.at(-1).cap = 2; });   // the next shot fills the roll
   await click(page, '#shut');
-  await page.waitForFunction(() => document.querySelector('#shtb canvas'));
-  const isPainted = () => page.waitForFunction(() => __app.tbI.length === 8 && __app.tbI.every(item => item.cv));
-  const isAt = (actual, expected) => assert.ok(Math.hypot(actual.x - expected.x, actual.y - expected.y) < 2, JSON.stringify([actual, expected]));
-  const card = n => page.evaluate(n => { const { x, y, width } = __app.tbI[n].el.getBoundingClientRect(); return { x: x + width / 2, y: y + width / 2 }; }, n);
-  const lay = async (n, dx, dy) => {
-    const { x, y } = await card(n);
-    await page.mouse.move(x, y);
-    await page.mouse.down();
-    await page.waitForFunction(n => __app.tbI[n].el.classList.contains('up'), n);
-    await page.mouse.move(x + dx, y + dy);
-    const target = { x: x + dx, y: y + dy };
-    isAt(await card(n), target);                  // it follows the pointer and stays there when let go
-    await page.mouse.up();
-    isAt(await card(n), target);
-    return target;
-  };
+  await page.waitForFunction(() => __app.rolls.at(-1).shots.length === 2);
 
-  await page.locator('#tbb').tap();
-  await isPainted();
-  const shot = await lay(0, 40, 90), photo = await lay(3, -50, 60);
-  await relaunch(page);
-
-  // The photos belong to a roll that is not open, so none of them is loaded yet.
-  await page.locator('#tbb').tap();
-  const { x, y } = await card(2);
-  await page.touchscreen.tap(x, y);
-  await page.waitForFunction(() => document.getElementById('big').open && document.getElementById('bigi').naturalWidth > 0);
-  const close = await page.locator('#tbx').boundingBox();
-  await page.touchscreen.tap(close.x + close.width / 2, close.y + close.height / 2);   // a tap goes back, and presses nothing under it
-  await page.waitForFunction(() => !document.getElementById('big').open);
-  await page.waitForTimeout(300);
-  assert.deepEqual(await page.evaluate(() => ['big', 'tb'].map(id => document.getElementById(id).open)), [false, true]);
-  await isPainted();
-  isAt(await card(0), shot);
-  isAt(await card(3), photo);
-
-  const isNegativeOpen = () => page.locator('#tbbig').isVisible();
-  await page.touchscreen.tap(shot.x, shot.y);
+  await openTable(page);
+  const [negatives, photos] = [page.locator('.tb-row').first(), page.locator('.tb-row').last()];
+  assert.match(await negatives.getAttribute('aria-label'), /2 张，待冲扫$/);
+  await negatives.tap();
+  assert.equal(await pictures(page).count(), 2);
+  await pictures(page).first().tap();
   await page.waitForFunction(() => document.getElementById('tbbigc').width > 500);   // the sharp one
-  assert.ok(await isNegativeOpen());
   await page.locator('#tbbig').tap();
-  assert.equal(await isNegativeOpen(), false);
+  assert.equal(await page.locator('#tbbig').isVisible(), false);
+
+  await photos.tap();                                           // only one roll is spread at a time
+  assert.equal(await pictures(page).count(), 8);
+  const tops = await pictures(page).evaluateAll(cards => cards.map(card => Math.round(card.getBoundingClientRect().y)));
+  assert.deepEqual([new Set(tops).size, new Set(tops.slice(0, 4)).size], [2, 1]);      // strips of four, as the roll is short
+  await pictures(page).nth(2).tap();
+  await page.waitForFunction(() => document.getElementById('bigi').naturalWidth > 0);
+  await page.locator('#bigend').tap();
+  await page.waitForFunction(() => !document.getElementById('big').open);
+  assert.equal(await page.evaluate(() => document.getElementById('tb').open), true);
+  await photos.tap();
+  assert.equal(await pictures(page).count(), 0);
   await page.locator('#tbx').tap();
   await page.waitForFunction(() => document.body.dataset.state === 'shoot');
 
   await develop(page);
-  assert.equal(await page.evaluate(() => __app.F.at(-2).tb !== undefined), true, 'the developed picture keeps its place');
+  await openTable(page);
+  assert.equal(await pictures(page).count(), 2, 'the roll just developed is spread');
   assert.deepEqual(page.errors, []);
+});
+
+test('circled pictures are collected, can be laid elsewhere, and come back after a relaunch', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 6);
+  await openTable(page);
+  await page.locator('.tb-row').tap();
+  await pictures(page).nth(1).tap();
+  await page.locator('#bigpk').tap();
+  assert.equal(await page.locator('#bigpk').getAttribute('aria-pressed'), 'true');
+  await page.evaluate(() => __app.bigGo(1));
+  await page.waitForFunction(() => document.getElementById('bigpk').getAttribute('aria-pressed') === 'false');
+  await page.locator('#bigpk').tap();
+  await page.locator('#bigend').tap();
+  assert.match(await page.locator('.tb-row').getAttribute('aria-label'), /圈了 2 张$/);
+
+  await page.locator('#tbpk').tap();
+  await page.waitForFunction(() => __app.tbI.length === 2 && __app.tbI.every(item => item.cv));
+  const middle = async () => { const { x, y, width, height } = await pictures(page).first().boundingBox(); return { x: x + width / 2, y: y + height / 2 }; };
+  const { x, y } = await middle(), target = { x: x + 40, y: y + 190 };
+  await page.mouse.move(x, y);
+  await page.mouse.down();
+  await page.waitForFunction(() => __app.tbI[0].el.classList.contains('up'));
+  await page.mouse.move(target.x, target.y);
+  await page.mouse.up();
+  const isAtTarget = async () => { const at = await middle(); assert.ok(Math.hypot(at.x - target.x, at.y - target.y) < 3, JSON.stringify([at, target])); };
+  await isAtTarget();
+  await relaunch(page);
+  await openTable(page);
+  await page.locator('#tbpk').tap();
+  await isAtTarget();
+  assert.equal(await pictures(page).count(), 2);
+  assert.deepEqual(page.errors, []);
+});
+
+test('several pictures can be chosen, deleted at once, and taken back', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 6);
+  await openTable(page);
+  await page.locator('.tb-row').tap();
+  await page.locator('.tb-more').tap();
+  await page.getByRole('menuitem', { name: '选几张' }).tap();
+  for (const n of [0, 2, 5, 2]) await pictures(page).nth(n).tap();   // the third is chosen and left again
+  assert.equal(await page.locator('#tbseln').textContent(), '选了 2 张');
+  await page.locator('#tbsdel').tap();
+  assert.deepEqual(await page.evaluate(() => __app.F.map(__app.noOf)), [2, 3, 4, 5]);
+  await page.locator('#toastk').tap();
+  assert.deepEqual(await page.evaluate(() => __app.F.map(__app.noOf)), [1, 2, 3, 4, 5, 6]);
+  assert.deepEqual(page.errors, []);
+});
+
+test('words written on a label stay as written, in any language', async t => {
+  const page = await openApp(await newContext(t, { locale: 'en-US' }));
+  await addPhotos(page, 1);
+  await openTable(page);
+  await page.locator('.tb-row').tap();
+  await page.locator('.tb-more').tap();
+  await page.locator('#tbmenu button').first().tap();
+  await page.locator('#notei').fill('保存');                  // also a text of the app, which has an English form
+  await page.locator('#noteq .btn').tap();
+  await relaunch(page);
+  await openTable(page);
+  assert.match(await page.locator('.tb-day').textContent(), /保存/);
+});
+
+test('a roll is saved picture by picture, or as one contact sheet', async t => {
+  const page = await openApp(await newContext(t)), files = [];
+  page.on('download', download => files.push(download));
+  await addPhotos(page, 8, { width: 600, height: 400 });
+  await openTable(page);
+  await page.locator('.tb-row').tap();
+  const choose = async (name, message) => {
+    await page.locator('.tb-more').tap();
+    await page.getByRole('menuitem', { name }).tap();
+    await page.waitForFunction(message => document.getElementById('toastt').textContent === message, message);
+  };
+  await choose('保存整卷', '已保存 8 张');
+  await choose('印样存成一张图', '印样已保存');
+  while (files.length < 9) await page.waitForEvent('download');
+  assert.equal(new Set(files.map(file => file.suggestedFilename())).size, 9);
+  const sheet = readFileSync(await files.at(-1).path(), 'base64');
+  const [width, height] = await page.evaluate(async sheet => {
+    const picture = await createImageBitmap(await (await fetch(`data:image/jpeg;base64,${sheet}`)).blob());
+    return [picture.width, picture.height];
+  }, sheet);
+  assert.ok(width === 2400 && height < width, `${width} x ${height}`);
+  assert.deepEqual(page.errors, []);
+});
+
+test('a picture takes the same room on a strip as the picture that is drawn into it', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 1);
+  await addPhotos(page, 1, { width: 400, height: 600 });
+  const shapes = await page.evaluate(async () => {
+    const shapes = [];
+    for (const x of __app.F) {
+      const { width, height } = await createImageBitmap(await __app.jpg(x)), size = __app.filmSize({ x });
+      shapes.push([width / height, size[0] / size[1]]);
+    }
+    return shapes;
+  });
+  for (const [drawn, planned] of shapes) assert.ok(Math.abs(drawn - planned) < .01, JSON.stringify(shapes));
 });
 
 for (const reducedMotion of ['no-preference', 'reduce']) test(`a tapped film box comes to rest in the middle, larger than the others (reduced motion: ${reducedMotion})`, async t => {
@@ -448,9 +556,11 @@ test('the loupe comes out by a tap, moves by its glass, turns by its ring, and g
 
 test('a touch that stops the gliding viewing table opens nothing', async t => {
   const page = await openApp(await newContext(t));
-  await addPhotos(page, 16, { width: 600, height: 400 });
-  await page.locator('#tbb').tap();
-  await page.waitForFunction(() => __app.tbI.every(item => item.cv));
+  await addPhotos(page, 10, { width: 600, height: 400 });
+  await page.evaluate(() => { for (const x of __app.F) x.pick = true; });   // two columns, more than a screen
+  await openTable(page);
+  await page.locator('#tbpk').tap();
+  await page.waitForFunction(() => __app.tbI.length === 10 && __app.tbI.every(item => item.cv));
   const touch = await page.context().newCDPSession(page);
   const send = (type, ...touchPoints) => touch.send('Input.dispatchTouchEvent', { type, touchPoints });
   const position = () => page.evaluate(() => document.getElementById('tbw').style.transform);
@@ -872,21 +982,39 @@ test('removed photos are cleaned up', async t => {
   const stored = await storedCount(page);
   await removeOpenPhoto(page);
   await relaunch(page);
+  assert.equal(await storedCount(page), stored);  // it can still be taken back
+  await passThirtyDays(page);
+  await relaunch(page);
   await click(page, '#rot');
   await flush(page);
+  assert.equal(await deletedCount(page), 0);
   assert.ok(await storedCount(page) < stored);
 });
 
-test('removal takes the photo that was asked about', async t => {
+test('a deleted photo can be taken back, and the others keep their numbers', async t => {
   const page = await openApp(await newContext(t));
-  await addPhotos(page, 1);
-  await page.evaluate(() => { window.asked = __app.F[0]; });
-  await click(page, '#rm');
-  await addPhotos(page, 2);
-  await page.evaluate(() => { asked.image.texture = null; });   // as if dropped to save memory
-  await click(page, '#delgo');
+  await addPhotos(page, 4);
+  const numbers = () => page.evaluate(() => __app.F.map(__app.noOf));
+  await page.evaluate(() => __app.go(1, 3));
+  await removeOpenPhoto(page);
+  assert.deepEqual(await numbers(), [1, 3, 4]);
+  await page.locator('#toastk').tap();
+  assert.deepEqual(await numbers(), [1, 2, 3, 4]);
+
+  await page.evaluate(() => __app.go(1, 3));
+  await removeOpenPhoto(page);
+  await relaunch(page);
+  assert.deepEqual(await numbers(), [1, 3, 4]);
+  await openTable(page);
+  await page.getByRole('button', { name: /^最近删除/ }).tap();
+  await page.locator('.tb-row').tap();
+  await page.getByRole('menuitem', { name: '放回去' }).tap();
   await ready(page);
-  assert.deepEqual(await page.evaluate(() => [__app.F.length, __app.F.includes(asked)]), [2, false]);
+  assert.deepEqual(await numbers(), [1, 2, 3, 4]);
+  await relaunch(page);
+  assert.deepEqual(await summary(page), { frames: 4, readable: 4, shots: [0], state: 'work', notice: '' });
+  assert.equal(await deletedCount(page), 0);
+  assert.deepEqual(page.errors, []);
 });
 
 test('deleting a roll removes its photos and shots from storage', async t => {
@@ -898,6 +1026,8 @@ test('deleting a roll removes its photos and shots from storage', async t => {
     await click(page, '#rollbtn');
     await click(page, '#rollmenu .del');
     await click(page, '#delgo');
+    await relaunch(page);
+    await passThirtyDays(page);
     await relaunch(page);
   };
   await deleteOpenRoll();
@@ -1171,15 +1301,12 @@ test('shots that fail to develop can always be developed later', async t => {
   await relaunch(page);
   assert.deepEqual((await summary(page)).shots, [3]);
 
-  const place = { x: 320, y: 70, s: 1, r: 0, z: 2 };          // on the viewing table
-  await page.evaluate(place => { __app.rolls[0].tbs = [null, place]; }, place);
   await failOn(2);
   await page.evaluate(() => __app.develop());
   await flush(page);
   assert.match((await summary(page)).notice, /1 张没有冲出来/);
   await relaunch(page);
   assert.deepEqual({ ...await summary(page) }, { frames: 2, readable: 2, shots: [0, 1], state: 'work', notice: '' });
-  assert.deepEqual(await page.evaluate(() => __app.rolls[1].tbs), [place]);
 
   await click(page, '#rollmenu .live');
   await develop(page);

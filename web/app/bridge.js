@@ -11,6 +11,10 @@ const bridge = {
   exportDone: async () => { while (busy) await new Promise(resolve => setTimeout(resolve, 200)); },
 
   addFrame: push,
+  // What was deleted lately: one { at, roll, frames } per deletion.
+  bin: BIN,
+  addToBin(entry) { BIN.push(entry); rid = Math.max(rid, entry.roll.id); },
+  emptyOldBin: binSweep,
   addRoll(roll) { rolls.push(roll); rid = Math.max(rid, roll.id); },
   // With no frame selected, so that a refresh while the first one loads can't switch rolls.
   // No open roll but an unfinished one means the camera was left: show the door to it again.

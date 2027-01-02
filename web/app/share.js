@@ -1,9 +1,9 @@
-// Provides the one capability upstream asks its host for: saving a file.
+// Provides what upstream asks its host for: saving files, and how much space the library takes.
 // iPhones get the share sheet (which can save to Photos), everything else a download.
 {
   // The share sheet must open from a tap. Rendering can take long enough that the tap no
   // longer counts, so ask for another one.
-  const shareAfterTap = file => {
+  const shareAfterTap = files => {
     const dialog = document.createElement('dialog');
     dialog.className = 'dlg';
     dialog.setAttribute('aria-label', '存到手机');
@@ -16,7 +16,7 @@
     dialog.showModal();
     return new Promise((resolve, reject) => {
       cancel.onclick = dialog.oncancel = () => reject(new DOMException('Cancelled', 'AbortError'));
-      confirm.onclick = () => navigator.share({ files: [file] }).then(resolve, reject);
+      confirm.onclick = () => navigator.share({ files }).then(resolve, reject);
     }).finally(() => dialog.remove());
   };
 
@@ -30,16 +30,19 @@
     setTimeout(() => URL.revokeObjectURL(link.href), 60000);
   }
 
-  async function save({ filename, data }) {
-    const file = new File([data], filename, { type: data.type });
-    if (!Darkbox.IOS || !navigator.canShare?.({ files: [file] })) return download(file);
+  async function saveAll(items) {
+    const files = items.map(({ filename, data }) => new File([data], filename, { type: data.type }));
+    if (!Darkbox.IOS || !navigator.canShare?.({ files })) return files.forEach(download);
     try {
-      await navigator.share({ files: [file] });
+      await navigator.share({ files });
     } catch (error) {
       if (error.name !== 'NotAllowedError') throw error;
-      await shareAfterTap(file);
+      await shareAfterTap(files);
     }
   }
+  const save = item => saveAll([item]);
 
-  self.claude = { use: async capability => capability === 'downloads' ? { save } : null };
+  const bytes = async () => (await navigator.storage.estimate()).usage;
+  const capabilities = { downloads: { save, saveAll }, usage: { bytes } };
+  self.claude = { use: async name => capabilities[name] || null };
 }
