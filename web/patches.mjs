@@ -140,8 +140,8 @@ async function bigShow(){const x=f(),q=++bseq,wanted=()=>q===bseq;
   },
   {
     name: 'leave the screen alone when another roll is open by then',
-    find: 'r.shots.push(b);const fd=',
-    replace: 'r.shots.push(b);if(roll()!==r){rollMenu();if(!roll())ui();return}const fd='
+    find: 'r.shots.push(b);const c=',
+    replace: 'r.shots.push(b);if(roll()!==r){rollMenu();if(!roll())ui();return}const c='
   },
   {
     name: 'encode a shot',
@@ -157,7 +157,7 @@ async function bigShow(){const x=f(),q=++bseq,wanted=()=>q===bseq;
   let seen;do await(seen=encoding);while(seen!==encoding);   // more shots may be taken meanwhile
   if(roll()!==r)return;`
   },
-  // The finder shows exactly what a shot keeps, so only the camera picture limits the frame.
+  // The finder shows what a shot keeps, so only the camera picture limits the frame.
   {
     name: 'limit the frame by the camera picture only',
     find: "const fd=$('finder'),Av=!camOff",
@@ -246,8 +246,8 @@ async function bigShow(){const x=f(),q=++bseq,wanted=()=>q===bseq;
   },
   {
     name: 'keep shots that fail to develop',
-    find: 'await simLoad(x);ids.push(push(x))}catch(_){}}',
-    replace: 'await simLoad(x);await Darkbox.store(b);ids.push(push(x))}catch(e){console.error(e);failed.push(s)}}'
+    find: 'await simLoad(x);ids.push(push(x));filmOut(x,r,wound)}catch(_){}}',
+    replace: 'await simLoad(x);await Darkbox.store(b);ids.push(push(x));filmOut(x,r,wound)}catch(e){console.error(e);failed.push(s)}}'
   },
   {
     name: 'finish developing',
@@ -255,7 +255,7 @@ async function bigShow(){const x=f(),q=++bseq,wanted=()=>q===bseq;
     through: 'return}',
     replace: `if(ids.length&&failed.length)rolls.push({...r,id:++rid,state:'shooting',shots:failed});
   if(ids.length){r.shots=[];tbRoll=r.id}
-  r.state=ids.length?'done':'shooting';loads--;
+  r.state=ids.length?'done':'shooting';loads--;Darkbox.flush();   // nothing was saved while loads > 0
   $('shmsg').textContent='';if(failed.length)Darkbox.showNotice(failed.length+' 张没有冲出来，留在待冲扫的卷里','dismiss');
   if(!ids.length){openRoll(r);return}`
   }

@@ -891,8 +891,7 @@ body[data-fmt="120"] .finder { aspect-ratio: 1; width: min(100%, calc(100dvh - 3
 .finder .nocam { display: none; position: absolute; inset: 0; place-items: center; color: #5C5C56; }
 body[data-cam="off"] .finder video { display: none; }
 body[data-cam="off"] .finder .nocam { display: grid; }
-.finder.snap::after { content: ""; position: absolute; inset: 0; background: #000; animation: snap .3s forwards; }
-@keyframes snap { from { opacity: 1; } to { opacity: 0; } }
+.finder.snap::after { content: ""; position: absolute; inset: 0; }
 .counter { position: absolute; right: 12px; bottom: 10px; color: #FFC800; font: 700 22px/1 var(--f-text); font-variant-numeric: tabular-nums; }
 .shoot-bar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 16px; width: min(100%, 560px); font-weight: 700; }
 .shoot-bar .btn { justify-self: end; }
@@ -1425,8 +1424,6 @@ body[data-vert="1"]:not([data-fmt="120"]) .finder { aspect-ratio: 2 / 3; width: 
 }
 :root[data-theme="dark"] #nr.sheet { --sheet-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 -24px 60px -18px #000; }
 #nr.sheet::backdrop { background: rgba(14, 13, 10, .46); }
-#nr.sheet[open] { animation: sheet-up .28s cubic-bezier(.2, .8, .25, 1); }
-@keyframes sheet-up { from { transform: translateY(28px); opacity: 0; } }
 #nr .dlg-t { margin: 0; padding: 18px 20px 0; font: 700 17px/28px var(--f-text); letter-spacing: .02em; }
 #nr .dlg-x { position: absolute; right: 8px; top: 10px; width: 44px; height: 44px; border-radius: 50%; background: none; color: var(--sheet-mute); }
 #nr .dlg-x::before, #nr .dlg-x::after { left: 15px; right: 15px; top: 21.25px; height: 1.5px; border-radius: 1px; }
@@ -1927,9 +1924,7 @@ html:has(#big[open]) { overflow: hidden; }
 .key:focus-visible { outline: 2px solid var(--ink); outline-offset: 2px; }
 body[data-reversal="1"] #kpaper { display: none; }
 .dtray { display: none; margin: -4px 0 12px; padding: 8px; border-radius: 9px; background: var(--well); box-shadow: inset 0 1px 2px rgba(0, 0, 0, .12), inset 0 0 0 1px var(--edge); }
-body[data-dtray] .dtray { display: block; animation: dtray .18s ease; }
-@keyframes dtray { from { opacity: 0; transform: translateY(-4px); } }
-@media (prefers-reduced-motion: reduce) { body[data-dtray] .dtray { animation: none; } }
+body[data-dtray] .dtray { display: block; }
 body:not([data-dtray="paper"]) .dtray #spaper, body:not([data-dtray="ev"]) .dtray .slider { display: none; }
 .dtray #spaper { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; max-height: none; overflow: visible; padding: 0; margin: 0; }
 .dtray #spaper button { height: 38px; padding: 0 4px; min-width: 0; }
@@ -2006,7 +2001,6 @@ body:not([data-dtray="paper"]) .dtray #spaper, body:not([data-dtray="ev"]) .dtra
   box-shadow: inset 0 1px 0 rgba(255, 255, 255, .5), 0 -24px 60px -18px rgba(0, 0, 0, .45); }
 :root[data-theme="dark"] #about { box-shadow: inset 0 1px 0 rgba(255, 255, 255, .08), 0 -24px 60px -18px #000; }
 #about::backdrop { background: rgba(14, 13, 10, .46); }
-#about[open] { animation: sheet-up .28s cubic-bezier(.2, .8, .25, 1); }
 #about:focus { outline: none; }
 #about .dlg-x { position: absolute; right: 8px; top: 10px; width: 44px; height: 44px; border-radius: 50%; background: none; color: var(--sheet-mute); cursor: pointer; }
 #about .dlg-x::before, #about .dlg-x::after { content: ""; position: absolute; left: 15px; right: 15px; top: 21.25px; height: 1.5px; border-radius: 1px; background: currentColor; transform: rotate(45deg); }
@@ -2471,8 +2465,8 @@ body[data-state="work"] .tool::before { inset: -3px -5px; }
    The cassette is the roll key's picture, a square of 720 units; --lx and --my are its film slot and --fh the film's height, as shares of that square.
    The square follows the finder's width, so nothing is cut on narrow phones. The progress text sits under it. */
 .rw { display: none; }
-body[data-shot="dev"] .rw { --lx: 73.47%; --my: 52.92%; --fh: 45.5%; --ft: 30.17%; display: block; position: absolute; left: 46%; top: 44%; width: min(288px, 77%); aspect-ratio: 1; transform: translate(calc(0px - var(--lx)), calc(0px - var(--my))); pointer-events: none; }
-body[data-shot="dev"][data-fmt="120"] .rw { --lx: 82.26%; --my: 54.44%; --fh: 62.78%; --ft: 23.06%; width: min(216px, 58%); }
+:is(body[data-shot="dev"], body[data-ld]) .rw { --lx: 73.47%; --my: 52.92%; --fh: 45.5%; --ft: 30.17%; display: block; position: absolute; left: 46%; top: 44%; width: min(288px, 77%); aspect-ratio: 1; transform: translate(calc(0px - var(--lx)), calc(0px - var(--my))); pointer-events: none; }
+:is(body[data-shot="dev"], body[data-ld])[data-fmt="120"] .rw { --lx: 82.26%; --my: 54.44%; --fh: 62.78%; --ft: 23.06%; width: min(216px, 58%); }
 .rw > i { position: absolute; inset: 0; background: center / 100% 100% no-repeat; }
 .rw-t { background-color: color-mix(in oklab, var(--sleeve) 94%, #8A7F68); -webkit-mask: var(--s3-duo135m) center / 100% 100% no-repeat; mask: var(--s3-duo135m) center / 100% 100% no-repeat; }
 .rw > .rw-s { z-index: 2; background-image: var(--s3-duo135); filter: drop-shadow(0 6px 8px rgba(0, 0, 0, .5)); }
@@ -2498,6 +2492,82 @@ body[data-rw] .tank { color: transparent; }
 @keyframes drum { from { transform: translateY(-100%); } }
 @keyframes drum-out { 0%, 90% { opacity: 1; } 100% { opacity: 0; } }
 /*MOTION-END*/
+/*MOTION2-START*/
+/* Parts move as the things they stand for. Rules: a tap is answered at once; no motion delays a tap, a save or developing; what comes out of
+   somewhere goes back there; springs settle without bouncing unless a finger threw the part; with Reduce Motion nothing here moves. */
+:root { --settle: cubic-bezier(.2, .8, .2, 1); --spring-back: cubic-bezier(.3, 1.5, .6, 1); }
+@supports (transition-timing-function: linear(0, 1)) {
+  :root { --settle: linear(0, 0.051, 0.164, 0.295, 0.424, 0.54, 0.639, 0.721, 0.787, 0.839, 0.88, 0.911, 0.935, 0.953, 0.967, 0.977, 0.985, 0.99, 0.995, 0.998, 1); --spring-back: linear(0, 0.086, 0.279, 0.502, 0.706, 0.868, 0.981, 1.048, 1.078, 1.083, 1.073, 1.055, 1.037, 1.021, 1.008, 1, 0.995, 0.993, 0.993, 0.994, 0.996, 0.997, 0.999, 1, 1); }
+}
+/* Loading: the chosen roll stands in the open camera, its film is drawn across, the back closes and the shutter curtain opens on the live view.
+   Same picture and place as the rewind, run the other way; a tap or the shutter ends it. */
+.ldc { display: none; position: absolute; inset: 0; background: radial-gradient(120% 80% at 46% 44%, #24211D, #0B0A09 75%); }
+body[data-ld] .ldc { display: block; }
+body[data-ld] .rw { transition: opacity .12s linear; }
+body[data-ld="shut"] .rw { opacity: 0; }
+body[data-ld="shut"] .ldc { animation: curtain-open .26s cubic-bezier(.5, 0, .9, .6) .12s both; }
+body[data-ld] .rw-film { display: block; }
+body[data-ld] .rw-film i { animation: film-out .62s cubic-bezier(.5, 0, .2, 1) .16s backwards;
+  background: linear-gradient(90deg, #1B0B08 52%, transparent 0) 0 6% / calc(var(--h) * .136) 8.5% repeat-x, linear-gradient(90deg, #1B0B08 52%, transparent 0) 0 94% / calc(var(--h) * .136) 8.5% repeat-x, linear-gradient(#5A4A44, #42352F 50%, #54443E); }
+body[data-ld][data-fmt="120"] .rw-film i { background: linear-gradient(90deg, rgba(255, 255, 255, .05), transparent 30%), linear-gradient(#2A2825, #191715 50%, #262421); }
+@keyframes film-out { from { transform: translateX(-101%); } }
+@keyframes curtain-open { from { background: #0B0A09 linear-gradient(transparent 31%, #201E1C 31% 31.6%, transparent 31.6% 64%, #201E1C 64% 64.6%, transparent 64.6%); } to { background: #0B0A09 linear-gradient(transparent 31%, #201E1C 31% 31.6%, transparent 31.6% 64%, #201E1C 64% 64.6%, transparent 64.6%); transform: translateY(101%); } }
+.ld-box { position: fixed; z-index: 60; inset: auto; margin: 0; padding: 0; border: 0; overflow: visible; background: none; color: inherit; pointer-events: none; transform-origin: 0 0; }
+/* The shutter: three metal blades drop over the view and run on out of it */
+.finder.snap::after { background: #0B0A09 linear-gradient(transparent 32.6%, #34312D 32.6% 33.1%, #000 33.1% 34.4%, transparent 34.4% 65.8%, #34312D 65.8% 66.3%, #000 66.3% 67.6%, transparent 67.6%); animation: blades .24s linear forwards; }
+@keyframes blades { 0% { transform: translateY(-100%); } 26%, 46% { transform: none; } 100% { transform: translateY(101%); } }
+/* Developing: once the film is in the tank, each finished negative comes out of the cassette */
+.rw-out { position: absolute; left: 0; top: 0; height: 100%; display: none; background:
+    linear-gradient(90deg, #F2E6D2 0 52%, transparent 0) 0 6% / calc(100cqh * .136) 8.5% repeat-x,
+    linear-gradient(90deg, #F2E6D2 0 52%, transparent 0) 0 94% / calc(100cqh * .136) 8.5% repeat-x, #2A150C; }
+body[data-shot="dev"][data-out]:not([data-rw]) :is(.rw-film, .rw-out) { display: flex; }
+body[data-shot="dev"][data-out]:not([data-rw]) .rw-film i { display: none; }
+.rw-out canvas { flex: none; display: block; width: calc(100cqh * 1.03); height: calc(100cqh * .686); margin: calc(100cqh * .157) calc(100cqh * .028); object-fit: cover; }
+body[data-fmt="120"] .rw-out { background: #2A150C; }
+body[data-fmt="120"] .rw-out canvas { width: calc(100cqh * .91); height: calc(100cqh * .91); margin: calc(100cqh * .045) calc(100cqh * .04); }
+/* One raised key per row: it slides under the printed words to the new place */
+.seg button, .tab { position: relative; z-index: 1; }
+.seg button.slid, .tab.slid { z-index: 0; isolation: isolate; background: none !important; box-shadow: none !important; }
+.slid::before { content: ""; position: absolute; z-index: -1; inset: 0; border-radius: 6px; transform-origin: 0 50%; background: linear-gradient(var(--key2), var(--key2-lo)); box-shadow: inset 0 1px 0 var(--edge-hi), 0 0 0 1px var(--edge), 0 1px 2px rgba(0, 0, 0, .18); }
+/* Another roll: pullFilm() slides the strip out from behind the cassette */
+.bed { position: absolute; background: var(--table); pointer-events: none; }
+/* Paper and exposure: the tray is drawn out from under its keys */
+body[data-dtray] .dtray { animation: drawer .34s var(--settle); }
+@keyframes drawer { from { transform: translateY(-26px); clip-path: inset(26px -4px 74px round 9px); } to { clip-path: inset(0 -4px -4px round 9px); } }
+body[data-dtray] #spaper button { animation: dealt .36s var(--settle) backwards; }
+body[data-dtray] #spaper button:nth-child(4n + 2) { animation-delay: .02s; }
+body[data-dtray] #spaper button:nth-child(4n + 3) { animation-delay: .04s; }
+body[data-dtray] #spaper button:nth-child(4n) { animation-delay: .06s; }
+@keyframes dealt { from { translate: -14px -10px; opacity: 0; } }
+/* Keys go down with the finger and spring back when let go */
+.btn, .btn-line, .key, .tool, .theme, .play, .shutter, .fl, .door, .shback, .memo { transition: transform .26s var(--spring-back), box-shadow .12s, filter .12s; }
+:is(.btn, .btn-line, .key, .tool, .theme, .play, .shutter, .fl, .door, .shback, .memo):active:not(:disabled) { transition-duration: .05s; }
+.btn:active:not(:disabled), #nr .pair > .btn:active, #nr .pair > .btn-line:active, .btn-line:active, .key:active { transform: translateY(1.5px) scale(.985); }
+.tool:active, .theme:active, .play:active, .shback:active, .fl:active, .memo:active { transform: translateY(1px) scale(.95); }
+.shutter:active:not(:disabled) { transform: translateY(2px) scale(.95); }
+.door:active { transform: translateY(2px) scale(.985); }
+/* Sheets come up from the edge and go back down the same way */
+#nr.sheet[open], #about[open] { animation: sheet-in .46s var(--settle); }
+@keyframes sheet-in { from { transform: translateY(100%); } }
+@supports (transition-behavior: allow-discrete) {
+  #nr.sheet, #about { transition: transform .22s cubic-bezier(.4, 0, 1, .7), opacity .22s, display .22s allow-discrete, overlay .22s allow-discrete; }
+  #nr.sheet:not([open]), #about:not([open]) { transform: translateY(100%); pointer-events: none; }
+  #nr.sheet::backdrop, #about::backdrop { transition: opacity .22s, display .22s allow-discrete, overlay .22s allow-discrete; }
+  #nr.sheet:not([open])::backdrop, #about:not([open])::backdrop { opacity: 0; }
+}
+@media (min-width: 1000px) {
+  #nr.sheet:not([open]), #about:not([open]) { transform: translateY(24px); opacity: 0; }
+  @keyframes sheet-in { from { transform: translateY(40px); opacity: 0; } }
+}
+/* Menus unfold from the key that opens them */
+#rollmenu:not([hidden]), #more[open] .menu, #nrim:not([hidden]) { animation: unfold .24s var(--settle); transform-origin: 24px 0; }
+#more[open] .menu { transform-origin: calc(100% - 20px) 0; }
+#nrim:not([hidden]) { transform-origin: 50% 100%; }
+@keyframes unfold { from { transform: scale(.9); opacity: 0; } }
+.finder video { transition: transform .32s var(--settle); }
+/* The page's general rule stops everything else; it does not reach backdrops */
+@media (prefers-reduced-motion: reduce) { #nr.sheet::backdrop, #about::backdrop { transition: none; } }
+/*MOTION2-END*/
 /* Viewing table by roll (TABLE2): one strip per roll, one roll spread as a contact sheet, favourites circled in red wax pencil.
    Lengths inside #tbw are the table's own, scaled with it. Everything there is placed with translate by tbPut(). */
 #tbw > * { position: absolute; left: 0; top: 0; }
@@ -2676,7 +2746,7 @@ body[data-rw] .tank { color: transparent; }
           <i class="brite" aria-hidden="true"></i>
           <button class="fl" type="button" id="fl" aria-label="焦距"></button>
           <p class="tank" id="shmsg" role="status"></p>
-          <div class="rw" id="rw" aria-hidden="true"><i class="rw-t"></i><i class="rw-s"></i><span class="rw-film"><i></i></span></div>
+          <i class="ldc" aria-hidden="true"></i><div class="rw" id="rw" aria-hidden="true"><i class="rw-t"></i><i class="rw-s"></i><span class="rw-film"><i></i><b class="rw-out" id="rwout"></b></span></div>
         </div>
         <div class="cam-bot">
           <div class="ec" id="ec" role="slider" tabindex="0" aria-label="曝光补偿" aria-valuemin="-1" aria-valuemax="1" aria-valuenow="0"><output id="ecv">±0</output><i class="wheel" aria-hidden="true"></i></div>
@@ -2960,7 +3030,7 @@ async function simLoad(x){const m=filmOf(x),neg=m.type==='neg',key=x.sim.film+'|
 // ---------- Widgets ----------
 const msg=(t,tone)=>{$('status').dataset.tone=tone||'info';$('msg').textContent=t||''};
 // Segmented control: click or arrow keys select; the callback receives data-v
-function seg(id,on){const g=$(id);g.addEventListener('click',e=>{const b=e.target.closest('[role=radio]');if(b&&!b.disabled&&g.contains(b))on(b.dataset.v)});
+function seg(id,on){const g=$(id);g.addEventListener('click',e=>{const b=e.target.closest('[role=radio]');if(b&&!b.disabled&&g.contains(b)){const on0=g.classList.contains('seg')&&g.querySelector('[aria-checked=true]');on(b.dataset.v);if(on0)slideKey(on0,g.querySelector('[aria-checked=true]'))}});
   g.addEventListener('keydown',e=>{const d={ArrowRight:1,ArrowDown:1,ArrowLeft:-1,ArrowUp:-1}[e.key];if(!d)return;e.preventDefault();const r=$$('[role=radio]',g),n=r[(r.indexOf(document.activeElement)+d+r.length)%r.length];n.focus();n.click()})}
 const setSeg=(id,v)=>{for(const b of $$('[role=radio]',$(id)))b.setAttribute('aria-checked',String(b.dataset.v===String(v)))};
 let tbFlick=false;   // viewing table: the lamp flickers like a tube when it starts (a setting, off by default)
@@ -2972,6 +3042,9 @@ try{tbFlick=localStorage.getItem('darkbox-flicker')==='1'}catch(_){}
 let sndOn=false,actx=null;try{sndOn=localStorage.getItem('darkbox-sound')==='1'}catch(_){}
 function snd(){if(!sndOn)return null;try{actx=actx||new(self.AudioContext||self.webkitAudioContext)();if(actx.state!=='running')actx.resume().catch(()=>{});return actx}catch(_){return null}}
 function tick(a,out,t,f,g,d){const n=Math.ceil(a.sampleRate*d),b=a.createBuffer(1,n,a.sampleRate),c=b.getChannelData(0);for(let i=0;i<n;i++)c[i]=(Math.random()*2-1)*Math.pow(1-i/n,3);const s=a.createBufferSource(),q=a.createBiquadFilter(),v=a.createGain();s.buffer=b;q.type='bandpass';q.frequency.value=f;q.Q.value=1.2;v.gain.value=g;s.connect(q).connect(v).connect(out);s.start(t)}
+// One click of a part: the wheel's stops, the focal length, the shutter's two curtains
+function sndClick(f,g,at){const a=snd();if(a)tick(a,a.destination,a.currentTime+(at||0),f,g,.02)}
+const sndShutter=()=>{sndClick(1900,.3);sndClick(1300,.24,.07)};
 // film advance: a run of ratchet clicks that slows down, then the lever's stop
 function sndAdvance(){const a=snd();if(!a)return;const t=a.currentTime+.16;for(let i=0;i<7;i++)tick(a,a.destination,t+i*.024+i*i*.0012,2600+i*90,.11,.018);tick(a,a.destination,t+.25,900,.3,.05)}
 // rewind: faster clicks for d seconds and the leader slipping in at the end; returns a function that silences it
@@ -2994,7 +3067,7 @@ function slider(id,on){const inp=$(id),s=inp.closest('.slider');{const l=s.query
 const setSl=(id,v)=>{$(id).value=v;paint($(id))};
 
 function setTab(t){tab=t==='color'?'look':t==='out'?'export':t;body.dataset.tab=tab;for(const b of $('tabs').children)b.setAttribute('aria-selected',String(b.dataset.tab===tab))}
-$('tabs').onclick=e=>{const b=e.target.closest('.tab');if(b)setTab(b.dataset.tab)};
+$('tabs').onclick=e=>{const b=e.target.closest('.tab');if(b){const on0=$('tabs').querySelector('[aria-selected=true]');setTab(b.dataset.tab);slideKey(on0,b)}};
 const slh=s=>`<div class="slider${s[2]}" data-default="0" data-format="int"><label for="s-${s[0]}">${s[1]}</label><output for="s-${s[0]}">0</output><button class="undo" type="button" aria-label="复原${s[1]}" hidden><svg class="icon"><use href="#i-undo"/></svg></button><div class="groove"><i class="fill"></i><i class="tick"></i><input class="range" type="range" id="s-${s[0]}" min="-100" max="100" value="0"></div></div>`;$('sl').innerHTML=SL.map(slh).join('');$('adjk').innerHTML=[...SL,['cal','校色']].map(s=>`<button class="tile" type="button" role="radio" aria-checked="false" data-v="${s[0]}"><span class="tile-pic"><canvas width="3" height="2"></canvas></span><span class="tile-name"><span>${s[1]}</span><b></b></span></button>`).join('');
 // Adjustment wall: six tiles, each rendered from the current negative showing both extremes. Tapping a tile reveals its slider below (colour calibration reveals the eyedroppers); tapping again closes it. Changed items show their value next to the name
 let adjK='';
@@ -3057,7 +3130,7 @@ function frames(){return[...$('thumbs').querySelectorAll('.frame')]}
 function thumb(i){const x=F[i];if(!x||(x.sim&&!x.sim.lp))return;E.setOrig(0);const c=frames()[i].lastChild,a=E.aspect(x,false),W=168,H=Math.round(W/a);E.draw(x,1,W,H,false);c.width=W;c.height=H;c.getContext('2d').drawImage(cv,0,0)}
 function all(){solve();F.forEach((_,i)=>thumb(i));ui();draw()}
 const stop=()=>{playing=0;$('play').setAttribute('aria-pressed','false');$('play').setAttribute('aria-label','播放显影过程')};
-function sel(i){if(i<0||i>=F.length)return;cur=i;{const r=rolls.find(q=>q.id===F[i].roll);if(r)r.lastF=F[i]}pick='';full=false;stop();T=1;ui();draw();frames()[i].scrollIntoView({block:'nearest',inline:'nearest'})}
+function sel(i){if(i<0||i>=F.length)return;const was=f(),old=was&&was!==F[i]&&was.roll===F[i].roll?oldFrame():null,on=i>cur?1:-1;cur=i;{const r=rolls.find(q=>q.id===F[i].roll);if(r)r.lastF=F[i]}pick='';full=false;stop();T=1;ui();draw();advanceFilm(old,on);frames()[i].scrollIntoView({block:'nearest',inline:'nearest',behavior:old?'smooth':'auto'})}
 function push(x){F.push(x);const b=document.createElement('button');b.className='frame';b.type='button';b.setAttribute('aria-label',(x.sim?'数码照片 ':'负片 ')+x.name);b.append(document.createElement('span'),document.createElement('canvas'));b.onclick=()=>sel(frames().indexOf(b));$('thumbs').insertBefore(b,$('addb'));return F.length-1}
 async function add(blob,name,demo,rot,im){im=im||await E.load(blob);return push({...im,at:Date.now(),blob,ref:null,name,demo,rot:rot||0,rot0:rot||0,flip:false,adj:zero(),stock:demo?'gold':rollFor('neg').stock,roll:rollFor('neg').id,base:null,gray:null})}
 // Digital photos: each one keeps its own film, paper and exposure
@@ -3188,7 +3261,7 @@ $('retype').onclick=async()=>{const x=f();if(!x||!x.blob)return;stop();const i=c
 // Every roll is on one shelf. Negatives and simulated film still have their own tools, and the page follows the kind of the roll that is open
 function setMode(v){if(v===mode)return;mode=v;openRoll(roll())}
 const openLast=()=>{const r=rolls[rolls.length-1];if(!r)mode='digital';openRoll(r)};
-function openRoll(r){prune(r);if(r){cr[modeOf(r)]=r;mode=modeOf(r)}let i=r?F.findIndex(x=>x.roll===r.id&&x===r.lastF):-1;if(i<0&&r)i=F.findIndex(x=>x.roll===r.id);if(i>=0)sel(i);else{stop();cur=-1;pick='';full=false;ui()}}
+function openRoll(r){if(r!==roll())filmGone();const was=f()?.roll;prune(r);if(r){cr[modeOf(r)]=r;mode=modeOf(r)}let i=r?F.findIndex(x=>x.roll===r.id&&x===r.lastF):-1;if(i<0&&r)i=F.findIndex(x=>x.roll===r.id);if(i>=0){sel(i);if(F[i].roll!==was)pullFilm()}else{stop();cur=-1;pick='';full=false;ui()}}
 const rcol=q=>q.kind==='neg'?NEGSLEEVE:q.kind==='shoot'?SLEEVE(q.film):'#F4F1E6';
 // Roll shelf: an import roll is a stack of prints, shot and negative rolls are a canister; the count is on the right, or a counter for an unfinished roll
 // films that have a rendered carton and cassette of their own (rollart/<id>_135.webp, and _120 where the film is sold so)
@@ -3307,7 +3380,7 @@ $('shootb').onclick=()=>{const u=unfinished();u?openRoll(u):openNew('shoot')};
 $('shback').onclick=()=>{const r=roll();if(!r||r.state!=='shooting')return;const o=[...rolls].reverse().find(q=>q!==r&&q.state==='done'&&q.name!=='示例卷'&&nOf(q));if(o)openRoll(o);else{cr[mode]=null;openRoll(null)}};
 $('nrgo').onclick=async()=>{
   await camStart();   // The page reloads the first time the camera is allowed, so ask for the camera first, then open the roll
-  const m=FM(NR.film);SIM.film=m.id;SIM.paper=paperFor(m.id)||SIM.paper;const nw=newRoll('shoot',{film:m.id,paper:paperFor(m.id),fmt:fmtFor(m.id),cap:fmtFor(m.id)==='135'?36:12,state:'shooting',name:m.label,fl:35});$('nr').close();openRoll(nw)};   // open the new roll itself: roll() may still point at a roll of scans
+  const m=FM(NR.film);SIM.film=m.id;SIM.paper=paperFor(m.id)||SIM.paper;const nw=newRoll('shoot',{film:m.id,paper:paperFor(m.id),fmt:fmtFor(m.id),cap:fmtFor(m.id)==='135'?36:12,state:'shooting',name:m.label,fl:35}),box=liftCarton();$('nr').close();openRoll(nw);loadScene(box)};   // open the new roll itself: roll() may still point at a roll of scans
 let cam=null,camOff=false;
 // Focal length: browsers do not expose the lens, so the rear camera is assumed to be LENS_EQ mm (35mm equivalent).
 // The bright frame marks exactly what a shot keeps; longer focal lengths are a centre crop of the live view.
@@ -3322,7 +3395,7 @@ function frameOf(r,w,h){if(!w||!h){const up=innerHeight>innerWidth;w=up?9:16;h=u
   let vw=w,vh=w/Av;if(vh>h){vh=h;vw=h*Av}const s=Math.min(1,vw/fw,vh/fh);fw*=s;fh*=s;return{fw:Math.round(fw),fh:Math.round(fh),kx:fw/vw,ky:fh/vh,up:up&&!sq}}
 function frameUi(){const r=roll();if(!r||r.kind!=='shoot')return;const v=$('vf'),fd=$('finder');let g=frameOf(r,v.videoWidth,v.videoHeight);body.dataset.vert=g.up&&!camOff?'1':'0';g=frameOf(r,v.videoWidth,v.videoHeight);fd.style.setProperty('--kx',camOff?1:g.kx);fd.style.setProperty('--ky',camOff?1:g.ky);fd.style.setProperty('--kz',camOff?1:Math.max(g.kx,g.ky))}
 $('vf').addEventListener('resize',frameUi);$('vf').addEventListener('loadedmetadata',frameUi);addEventListener('resize',frameUi);
-$('fl').onclick=()=>{const r=roll();if(!r||r.state!=='shooting')return;r.fl=FLS[(FLS.indexOf(r.fl||35)+1)%FLS.length];shootUi()};
+$('fl').onclick=()=>{const r=roll();if(!r||r.state!=='shooting')return;r.fl=FLS[(FLS.indexOf(r.fl||35)+1)%FLS.length];sndClick(1500,.16);shootUi()};
 // A start made inside a shooting roll is dropped when the camera was left meanwhile (camGen moved);
 // the loading sheet starts the camera before its roll exists, and that start is always kept. A second stream is never kept.
 let camGen=0;
@@ -3338,24 +3411,86 @@ function shootUi(){const r=roll(),on=r.state==='shooting';body.dataset.fmt=r.fmt
 const ECS=[-1,-.7,-.3,0,.3,.7,1],ecI=r=>Math.max(0,ECS.indexOf(r&&r.ec||0));
 function ecSet(i){const r=roll();if(!r||r.state!=='shooting')return;i=Math.max(0,Math.min(ECS.length-1,i));r.ec=ECS[i];ecUi()}
 function ecUi(){const r=roll(),v=r&&r.ec||0;$('ecv').textContent=v?(v>0?'+':'−')+Math.abs(v).toFixed(1):'±0';$('ec').setAttribute('aria-valuenow',v);$('ec').setAttribute('aria-valuetext',$('ecv').textContent);$('finder').style.setProperty('--ecb',String(2**(v/2.2)))   /* the filter multiplies gamma-encoded values, so the factor is taken through the gamma */}
-{const e=$('ec'),w=e.querySelector('.wheel'),STEP=16;let d=null,off=0;
-  e.addEventListener('pointerdown',ev=>{const r=roll();if(!r||r.state!=='shooting')return;d={x:ev.clientX,i:ecI(r),off,moved:false,out:ev.target.closest('output')};e.setPointerCapture(ev.pointerId)});
-  e.addEventListener('pointermove',ev=>{if(!d)return;const dx=ev.clientX-d.x;if(Math.abs(dx)>4)d.moved=true;if(!d.moved)return;off=d.off+dx;w.style.backgroundPositionX=off+'px';const i=Math.max(0,Math.min(ECS.length-1,d.i+Math.round(dx/STEP)));if(i!==ecI(roll()))ecSet(i)});
-  const up=ev=>{if(d&&!d.moved){if(d.out)ecSet(3);else{const r=w.getBoundingClientRect();ecSet(d.i+(ev.clientX>=r.left+r.width/2?1:-1));off+=ev.clientX>=r.left+r.width/2?STEP:-STEP;w.style.backgroundPositionX=off+'px'}}d=null};e.addEventListener('pointerup',up);e.addEventListener('pointercancel',()=>{d=null});
-  e.addEventListener('keydown',ev=>{const k=ev.key,s=k==='ArrowRight'||k==='ArrowUp'?1:k==='ArrowLeft'||k==='ArrowDown'?-1:0;if(s){ev.preventDefault();ecSet(ecI(roll())+s)}else if(k==='Home'||k==='0'){ev.preventDefault();ecSet(3)}})}
-function takeShot(b){const r=roll();if(!r||r.state!=='shooting'||r.shots.length>=r.cap||!b)return;b.ec=r.ec||0;r.shots.push(b);const fd=$('finder');fd.classList.remove('snap');void fd.offsetWidth;fd.classList.add('snap');const c=$('cam');c.classList.remove('adv');void c.offsetWidth;c.classList.add('adv');$('shn').dataset.prev=$('shn').textContent;clearTimeout(advT);advT=setTimeout(()=>{c.classList.remove('adv');delete $('shn').dataset.prev},700);sndAdvance();rollMenu();shootUi()}
-$('shut').onclick=()=>{const v=$('vf');if(cam&&v.videoWidth){const w=v.videoWidth,h=v.videoHeight,g=frameOf(roll(),w,h),cw=g.fw,ch=g.fh;   // the part of the live view inside the bright frame
+// The wheel follows the finger, keeps turning a little when let go and settles in the nearest stop. At both ends it gives way and comes back.
+// pos is how far it is turned in px, 0 at +-0; a finger can catch it at any moment.
+// Let go, the value is that of the stop it is going to, at once: a shot taken while the wheel still turns has it, and quick steps add up
+{const e=$('ec'),w=e.querySelector('.wheel'),STEP=16,END=STEP*(ECS.length-1)/2;let d=null,pos=0,raf=0;
+  const idx=p=>Math.max(0,Math.min(ECS.length-1,Math.round((p+END)/STEP))),stopAt=p=>idx(p)*STEP-END,at=()=>ecI(roll())*STEP-END,
+    put=p=>{if(idx(p)!==idx(pos))sndClick(3100,.07);pos=p;w.style.backgroundPositionX=p+'px'},stop=()=>{cancelAnimationFrame(raf);raf=0};
+  // a critically damped spring (K: its speed, 1/s) that starts with the finger's velocity v, in px/s
+  const turn=(to,v=0)=>{stop();ecSet(idx(to));if(calm()){put(to);return}const K=20,p=pos-to,c=v+K*p;let t0=0;
+    const go=t=>{t0=t0||t;const s=(t-t0)/1000,q=(p+c*s)*Math.exp(-K*s);if(s>.6||(s>.1&&Math.abs(q)<.2)){raf=0;put(to);return}put(to+q);raf=requestAnimationFrame(go)};raf=requestAnimationFrame(go)};
+  e.addEventListener('pointerdown',ev=>{const r=roll();if(!r||r.state!=='shooting')return;if(raf)stop();else put(at());d={x:ev.clientX,p:pos,moved:false,out:ev.target.closest('output'),h:[[ev.timeStamp,ev.clientX]]};e.setPointerCapture(ev.pointerId)});
+  e.addEventListener('pointermove',ev=>{if(!d)return;const dx=ev.clientX-d.x;if(Math.abs(dx)>4)d.moved=true;if(!d.moved)return;d.h.push([ev.timeStamp,ev.clientX]);if(d.h.length>5)d.h.shift();
+    const p=d.p+dx,over=Math.max(0,Math.abs(p)-END);put(Math.sign(p)*(Math.abs(p)-over+over*.25));if(idx(pos)!==ecI(roll()))ecSet(idx(pos))});
+  e.addEventListener('pointerup',ev=>{const g=d;d=null;if(!g)return;if(!g.moved){const r=w.getBoundingClientRect();turn(g.out?0:stopAt(at()+(ev.clientX>=r.left+r.width/2?STEP:-STEP)));return}
+    const[t,x]=g.h[0],ms=ev.timeStamp-t,v=ms>0&&ms<120?(ev.clientX-x)/ms*1000:0;turn(stopAt(pos+v*.09),v)});
+  e.addEventListener('pointercancel',()=>{if(d)turn(stopAt(pos));d=null});
+  e.addEventListener('keydown',ev=>{const k=ev.key,s=k==='ArrowRight'||k==='ArrowUp'?1:k==='ArrowLeft'||k==='ArrowDown'?-1:0;if(!s&&k!=='Home'&&k!=='0')return;ev.preventDefault();if(!raf)put(at());turn(s?stopAt(at()+s*STEP):0)})}
+function takeShot(b){const r=roll();if(!r||r.state!=='shooting'||r.shots.length>=r.cap||!b)return;b.ec=r.ec||0;r.shots.push(b);const c=$('cam');c.classList.remove('adv');void c.offsetWidth;c.classList.add('adv');$('shn').dataset.prev=$('shn').textContent;clearTimeout(advT);advT=setTimeout(()=>{c.classList.remove('adv');delete $('shn').dataset.prev},700);sndAdvance();rollMenu();shootUi()}
+$('shut').onclick=()=>{const v=$('vf');if(cam&&v.videoWidth){curtain();const w=v.videoWidth,h=v.videoHeight,g=frameOf(roll(),w,h),cw=g.fw,ch=g.fh;   // the part of the live view inside the bright frame
   const c=document.createElement('canvas');c.width=cw;c.height=ch;c.getContext('2d').drawImage(v,(w-cw)/2,(h-ch)/2,cw,ch,0,0,cw,ch);c.toBlob(takeShot,'image/jpeg',.95)}else $('shf').click()};
 $('shf').onchange=e=>{const fs=[...e.target.files];e.target.value='';for(const b of fs)takeShot(b)};
 // Centre crop to format: 135 is 3:2 (2:3 in portrait), 120 is 6x6
 async function cropTo(blob,fmt){const im=await createImageBitmap(blob),w=im.width,h=im.height,a=fmt==='120'?1:w>=h?1.5:1/1.5;let cw=w,ch=Math.round(w/a);if(ch>h){ch=h;cw=Math.round(h*a)}
   const s=Math.min(1,4096/Math.max(cw,ch)),c=document.createElement('canvas');c.width=Math.round(cw*s);c.height=Math.round(ch*s);c.getContext('2d').drawImage(im,(w-cw)/2,(h-ch)/2,cw,ch,0,0,c.width,c.height);im.close?.();return new Promise(r=>c.toBlob(r,'image/jpeg',.95))}
-async function develop(){const r=roll();if(!r||r.state!=='shooting'||!r.shots.length)return;stopCam();r.state='developing';rwP=rewind(r.shots.length);loads++;rollMenu();shootUi();const ids=[];let n=0;
-  for(const s of r.shots){$('shmsg').textContent='冲扫 '+(++n)+'/'+r.shots.length;try{const b=await cropTo(s,r.fmt),im=await E.loadPhoto(b),x={...im,at:r.at||Date.now(),blob:b,ref:null,name:r.name.replace(/\s+/g,'')+'_'+String(n).padStart(2,'0'),demo:false,rot:0,rot0:0,flip:false,adj:zero(),stock:'sim',saved:false,roll:r.id,base:null,gray:null,sim:{film:r.film,paper:r.paper,ev:+Math.max(-2,Math.min(1.5,EV0+(s.ec||0))).toFixed(1)}};await simLoad(x);ids.push(push(x))}catch(_){}}
-  await rwP;r.shots=[];r.state='done';tbRoll=r.id;loads--;$('shmsg').textContent='';if(!ids.length){rolls.splice(rolls.indexOf(r),1);cr.digital=null;openRoll(rolls.find(q=>q.kind!=='neg'));return}for(const i of ids)thumb(i);setTab('look');sel(ids[0]);T=START();play()}
+async function develop(){const r=roll();if(!r||r.state!=='shooting'||!r.shots.length)return;stopCam();r.state='developing';loadEnd();filmGone();const wound=rewind(r.shots.length);loads++;rollMenu();shootUi();const ids=[];let n=0;
+  for(const s of r.shots){$('shmsg').textContent='冲扫 '+(++n)+'/'+r.shots.length;try{const b=await cropTo(s,r.fmt),im=await E.loadPhoto(b),x={...im,at:r.at||Date.now(),blob:b,ref:null,name:r.name.replace(/\s+/g,'')+'_'+String(n).padStart(2,'0'),demo:false,rot:0,rot0:0,flip:false,adj:zero(),stock:'sim',saved:false,roll:r.id,base:null,gray:null,sim:{film:r.film,paper:r.paper,ev:+Math.max(-2,Math.min(1.5,EV0+(s.ec||0))).toFixed(1)}};await simLoad(x);ids.push(push(x));filmOut(x,r,wound)}catch(_){}}
+  await wound;if(!calm()&&inTank(r))await showFor(520);if(roll()===r)filmGone();r.shots=[];r.state='done';tbRoll=r.id;loads--;$('shmsg').textContent='';if(!ids.length){rolls.splice(rolls.indexOf(r),1);cr.digital=null;openRoll(rolls.find(q=>q.kind!=='neg'));return}for(const i of ids)thumb(i);setTab('look');sel(ids[0]);pullFilm();T=START();play()}
+// ── Motion ── The rules are at MOTION2 in the style sheet. Everything here starts after the real work and never holds it up.
+const CURVE=getComputedStyle(document.documentElement).getPropertyValue('--settle').trim()||'ease-out';
+// Resolves when the motion is over, also when another one cuts it short
+const move=(el,frames,ms,o)=>el.animate(frames,{duration:ms,easing:CURVE,...o}).finished.catch(()=>{});
+// The raised key of a row slides from the old choice to the new one; only the newest slide of a row is drawn
+function slideKey(a,b){if(!a||!b||a===b||!b.offsetWidth||calm())return;const w=b.offsetWidth,sliding=()=>b.getAnimations({subtree:true}).some(q=>q.id==='slide');
+  for(const q of $$('.slid',b.parentNode))q.classList.remove('slid');b.classList.add('slid');
+  move(b,[{transform:'translateX('+(a.offsetLeft-b.offsetLeft)+'px) scaleX('+a.offsetWidth/w+')'},{transform:'none'}],300,{pseudoElement:'::before',id:'slide'}).then(()=>{if(!sliding())b.classList.remove('slid')})}
+// Another frame: the film moves on by one, so the old picture leaves as the new one comes in. `on` is 1 towards later frames.
+// The old picture is a copy of the canvas taken before the new one is drawn
+function oldFrame(){if(calm()||big.open||body.dataset.state!=='work'||!cv.offsetWidth)return null;const c=document.createElement('canvas');c.className='ghost';c.inert=true;c.width=cv.width;c.height=cv.height;c.getContext('2d').drawImage(cv,0,0);
+  Object.assign(c.style,{width:cv.offsetWidth+'px',height:cv.offsetHeight+'px'});c.dataset.w=cv.offsetWidth;return c}
+function advanceFilm(old,on){if(!old)return;for(const g of $$('.ghost',$('stage')))g.remove();for(const a of cv.getAnimations())a.cancel();
+  const GAP=28,d=on*((+old.dataset.w+cv.offsetWidth)/2+GAP);$('stage').append(old);move(cv,[{transform:'translateX('+d+'px)'},{transform:'none'}],420);
+  move(old,[{transform:'none'},{transform:'translateX('+-d+'px)'}],420,{fill:'forwards'}).then(()=>old.remove())}
+// Another roll: its film is drawn out of the cassette at the head of the strip (downwards on wide screens). Two plain pieces stand in for the table:
+// one under the film, one over its end behind the cassette
+function pullFilm(){const s=$('thumbs');if(calm()||!s.offsetWidth||body.dataset.state!=='work')return;const wide=innerWidth>=1000,k=$('rollbtn'),W=s.offsetWidth,H=s.offsetHeight,lip=(wide?k.offsetHeight:k.offsetWidth)-10;
+  for(const a of s.getAnimations())a.cancel();const bits=[[W,H],wide?[W,lip]:[lip,H]].map(([w,h],top)=>{const b=document.createElement('i');b.className='bed';Object.assign(b.style,{left:s.offsetLeft+'px',top:s.offsetTop+'px',width:w+'px',height:h+'px',zIndex:top?7:0});return b});
+  s.before(bits[0]);s.after(bits[1]);move(s,[{transform:wide?'translateY('+(lip-H)+'px)':'translateX('+(lip-W)+'px)'},{transform:'none'}],620).then(()=>{for(const b of bits)b.remove()})}
+// A wait that only shows something: a timer ends it, and so does a tap on the finder or a hidden page
+const showFor=ms=>new Promise(res=>{const f=$('finder'),end=()=>{clearTimeout(t);f.removeEventListener('pointerdown',end);document.removeEventListener('visibilitychange',end);res()},t=setTimeout(end,ms);if(document.hidden){end();return}f.addEventListener('pointerdown',end);document.addEventListener('visibilitychange',end)});
+// Loading a roll: its carton goes from the sheet to the camera, then the CSS at data-ld draws the film across and opens the shutter.
+// The camera works all the while; using it ends the scene
+let ldRun=0;const loadEnd=()=>{ldRun++;delete body.dataset.ld;for(const b of $$('.ld-box'))b.remove()};
+function rollPicture(){const a=$('rollartn').parentNode,w=$('rw');w.children[1].style.backgroundImage=a.children[1].style.backgroundImage;a.dataset.art?w.dataset.art=a.dataset.art:delete w.dataset.art;return w}
+function liftCarton(){const c=$('nrc').querySelector('.slide[aria-current] .ctn');if(!c||calm())return null;const r=c.getBoundingClientRect(),b=document.createElement('div'),k=c.cloneNode(true);
+  b.className='ld-box';b.inert=true;if(b.showPopover)b.popover='manual';b.style.setProperty('--c',$('nr').style.getPropertyValue('--c'));Object.assign(b.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});
+  k.style.cssText='transform:none;opacity:1;animation:none;margin:0';b.append(k);c.style.visibility='hidden';setTimeout(()=>{c.style.visibility=''},500);return b}   // the sheet closes without the carton that was taken
+async function loadScene(box){if(calm())return;loadEnd();filmGone();const run=ldRun,w=rollPicture(),counter=$('shn'),c=$('cam');
+  body.dataset.ld='film';counter.dataset.prev='S';c.classList.remove('adv');void w.offsetWidth;c.classList.add('adv');   // the counter turns from S to 00
+  if(box){const pic=w.getBoundingClientRect(),from=box.style,to={x:pic.left+pic.width*.2,y:pic.top+pic.height*.5,k:pic.width*.34/parseFloat(from.width)};   // where the small carton stands in the roll's picture, and its size
+    document.body.append(box);box.showPopover?.();
+    move(box,[{transform:'none',opacity:1},{opacity:1,offset:.45},{transform:'translate('+(to.x-parseFloat(from.left))+'px,'+(to.y-parseFloat(from.top))+'px) scale('+to.k+')',opacity:0}],420).then(()=>box.remove());
+    move(w,[{opacity:0},{opacity:0,offset:.3},{opacity:1}],340)}
+  await showFor(740);if(run!==ldRun)return;c.classList.remove('adv');delete counter.dataset.prev;body.dataset.ld='shut';
+  await showFor(400);if(run===ldRun)loadEnd()}
+// The shutter answers the press itself; storing the shot follows
+function curtain(){loadEnd();const fd=$('finder');fd.classList.remove('snap');void fd.offsetWidth;fd.classList.add('snap');sndShutter()}
+$('finder').addEventListener('animationend',e=>{if(e.animationName==='blades')$('finder').classList.remove('snap')});
+// Developing: every finished negative comes out of the cassette, the first one in front; only as many stay as can be seen.
+// It is drawn on the page's one canvas, so only while that roll's tank is on the screen: there the canvas is hidden and nothing can be exporting it.
+// It is only for show: a fault here must not cost a photo. `wound` is the end of the rewind
+const inTank=r=>roll()===r&&body.dataset.shot==='dev';
+function filmOut(x,r,wound){if(calm()||!inTank(r))return;try{const c=negative(x);wound.then(()=>{if(inTank(r))pushOut(c)})}catch(e){console.error('film out',e)}}
+function negative(x){const a=E.aspect(x,false),W=a<1?126:190,H=Math.round(W/a),c=document.createElement('canvas'),g=c.getContext('2d');E.setOrig(0);E.draw(x,filmOf(x).type==='neg'?NEG:1,W,H,false);
+  // an upright picture lies on its side on the film
+  if(a<.98){c.width=H;c.height=W;g.translate(0,W);g.rotate(-Math.PI/2)}else{c.width=W;c.height=H}g.drawImage(cv,0,0);return c}
+function pushOut(c){const o=$('rwout'),now=o.getAnimations()[0]?new DOMMatrix(getComputedStyle(o).transform).m41:0;body.dataset.out='1';o.prepend(c);while(o.children.length>6)o.lastChild.remove();
+  const step=c.getBoundingClientRect().width+2*parseFloat(getComputedStyle(c).marginLeft);for(const q of o.getAnimations())q.cancel();move(o,[{transform:'translateX('+(now-step)+'px)'},{transform:'none'}],420)}
+const filmGone=()=>{delete body.dataset.out;$('rwout').textContent=''};
 // Rewind: the strip runs back into the roll's cassette and the counter runs down to 00, in about a second; a tap on the finder skips it
-let rwEnd=null,rwP=null,advT=0;
-function rewind(n){const a=$('rollartn').parentNode,w=$('rw');w.children[1].style.backgroundImage=a.children[1].style.backgroundImage;a.dataset.art?w.dataset.art=a.dataset.art:delete w.dataset.art;
+let rwEnd=null,advT=0;
+function rewind(n){const w=rollPicture();
   const D=matchMedia('(prefers-reduced-motion: reduce)').matches?0:Math.min(1.1,.7+n*.02);
   // The rewind must end by itself whatever happens to the page: a timer backs up the frame clock, and a hidden page ends it at once.
   // Only the newest rewind owns the finder, and only the roll it belongs to gets its numbers

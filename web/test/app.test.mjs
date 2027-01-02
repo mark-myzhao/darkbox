@@ -588,7 +588,7 @@ test('a picture takes the same room on a strip as the picture that is drawn into
 
 for (const reducedMotion of ['no-preference', 'reduce']) test(`a tapped film box comes to rest in the middle, larger than the others (reduced motion: ${reducedMotion})`, async t => {
   const page = await openApp(await newContext(t, { reducedMotion }));
-  await page.evaluate(() => __app.openNew('shoot'));
+  await page.evaluate(async () => { __app.openNew('shoot'); await Promise.all(document.getElementById('nr').getAnimations().map(animation => animation.finished)); });
   const chosen = () => page.evaluate(() => document.querySelector('#nr .slide[aria-current]').dataset.v);
   for (let n = 0; n < 3; n++) {
     const before = await chosen();
@@ -1632,4 +1632,63 @@ test('works offline, repairs its cache, and rejects a stale file during an updat
   assert.equal(outcome, 'redundant');
   await relaunch(page);
   assert.equal((await summary(page)).frames, 1);
+});
+
+test('no motion holds up the camera: shots count while the roll is still being loaded, and developing ends', async t => {
+  const page = await openApp(await newContext(t, { reducedMotion: 'no-preference' }));
+  await page.evaluate(() => __app.openNew('shoot'));
+  await page.evaluate(() => document.getElementById('nrgo').click());
+  await page.waitForFunction(() => document.body.dataset.ld && document.getElementById('vf').videoWidth > 0);
+  await click(page, '#shut');
+  assert.equal(await page.evaluate(() => document.body.dataset.ld), undefined, 'the shutter ends the loading scene');
+  await page.waitForFunction(() => __app.rolls.at(-1).shots.length === 1);
+  // A phone locked during developing stops all animation frames.
+  await page.evaluate(() => { window.requestAnimationFrame = () => 0; document.getElementById('dev').click(); });
+  await page.waitForFunction(() => __app.rolls.at(-1).state === 'done');
+  assert.equal(await page.evaluate(() => document.querySelectorAll('.ld-box, #rwout canvas').length), 0, 'nothing is left behind');
+  assert.deepEqual(page.errors, []);
+});
+
+test('opening another roll while one is being developed leaves its picture alone', async t => {
+  const page = await openApp(await newContext(t, { reducedMotion: 'no-preference' }));
+  await addPhotos(page, 1);
+  await startRoll(page, 3);
+  // the canvas is the open picture's only while the roll is still being developed, so both are read at once
+  const look = () => page.evaluate(() => {
+    const { width, height } = document.getElementById('cv');
+    return { developing: __app.rolls.at(-1).state === 'developing', size: `${width}x${height}` };
+  });
+  await click(page, '#dev');
+  await page.waitForFunction(() => document.body.dataset.shot === 'dev');
+  await page.evaluate(() => openRollNamed(__app.rolls[0].name));
+  await page.waitForFunction(() => document.body.dataset.state === 'work');
+  const first = await look();
+  for (let now = first; now.developing; now = await look()) assert.equal(now.size, first.size);
+  assert.equal(await page.evaluate(() => __app.F.length), 4);
+});
+
+test('a shot right after a step of the exposure wheel keeps the new value', async t => {
+  const page = await openApp(await newContext(t, { reducedMotion: 'no-preference' }));
+  await startRoll(page, 0);
+  await page.evaluate(() => {
+    for (let n = 0; n < 2; n++) document.getElementById('ec').dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight' }));
+    document.getElementById('shut').click();
+  });
+  await page.waitForFunction(() => __app.rolls.at(-1).shots.length === 1);
+  assert.equal(await page.evaluate(() => __app.rolls.at(-1).shots[0].ec), .7);
+});
+
+test('the exposure wheel runs on when thrown and rests in a stop within its range', async t => {
+  const page = await openApp(await newContext(t, { reducedMotion: 'no-preference' }));
+  await startRoll(page, 0);
+  const wheel = await page.locator('#ec .wheel').boundingBox(), touch = await page.context().newCDPSession(page);
+  const send = (type, x) => touch.send('Input.dispatchTouchEvent', { type, touchPoints: x === undefined ? [] : [{ x, y: wheel.y + wheel.height / 2 }] });
+  await send('touchStart', wheel.x + 4);
+  for (const moved of [15, 40, 90]) await send('touchMove', wheel.x + 4 + moved);
+  await send('touchEnd');
+  await page.waitForFunction(() => document.querySelector('#ec .wheel').style.backgroundPositionX === '48px');
+  assert.equal(await page.textContent('#ecv'), '+1.0');
+  await page.locator('#ecv').tap();
+  await page.waitForFunction(() => document.querySelector('#ec .wheel').style.backgroundPositionX === '0px');
+  assert.equal(await page.textContent('#ecv'), '±0');
 });
