@@ -496,6 +496,25 @@ test('the viewing table can be used with the keyboard', async t => {
   await page.waitForFunction(() => document.getElementById('bigi').naturalWidth > 0);
   await page.keyboard.press('Escape');
   assert.equal(await focused(), first);
+
+  await page.keyboard.press('Shift+Tab');
+  await page.keyboard.press('Enter');
+  await page.getByRole('menuitem', { name: '选几张' }).press('Enter');
+  assert.match(await focused(), /更多$/);
+});
+
+test('a picture on the viewing table that cannot be read says so, and no other opens instead', async t => {
+  const page = await openApp(await newContext(t));
+  await addPhotos(page, 2);
+  await page.evaluate(() => { __app.F[1].pick = true; });
+  await flush(page);
+  await deleteStored(page, 'original', 'preview');
+  await relaunch(page);
+  await page.locator('#tbb').tap();
+  await page.locator('#tbpk').tap();
+  await pictures(page).first().tap();
+  await page.waitForFunction(() => document.getElementById('toastt').textContent === '这张读不出来');
+  assert.equal(await page.evaluate(() => document.getElementById('big').open), false);
 });
 
 test('several pictures can be chosen, deleted at once, and taken back', async t => {

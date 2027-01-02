@@ -227,10 +227,10 @@ async function bigShow(){const x=f(),q=++bseq,wanted=()=>q===bseq;
   },
   {
     // sel() alone would wait for a frame only while its own roll is open. The latest request wins.
-    // A frame that can't be read goes to sel() all the same, which says so.
+    // A frame that can't be read stays where it is.
     name: 'prepare a frame before going to it',
     find: 'function goTo(x,then){sel(F.indexOf(x));then()}',
-    replace: 'let going=0;function goTo(x,then){const turn=++going;Darkbox.prepareToSelect(x).catch(console.error).then(()=>{if(turn!==going||!F.includes(x))return;sel(F.indexOf(x));then()})}'
+    replace: 'let going=0;function goTo(x,then){const turn=++going;Darkbox.prepareToSelect(x).then(()=>{if(turn!==going||!F.includes(x))return;sel(F.indexOf(x));then()},e=>{console.error(e);if(turn!==going)return;bigClose();toast("这张读不出来")})}'
   },
   {
     name: 'prepare the open frame again after the viewing table',
