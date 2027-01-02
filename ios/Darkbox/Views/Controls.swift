@@ -66,7 +66,7 @@ struct RoundKey: View {
     }
 }
 
-extension Image {
+extension View {
     /// The look of a `RoundKey`, for what is not a plain button. It takes touches on at least 44 points.
     func roundKeyFace(size: CGFloat, isOn: Bool = false) -> some View {
         font(.system(size: size * 0.43, weight: .semibold))

@@ -112,6 +112,13 @@ struct PackPlace {
 
     static func of(_ format: FilmFormat) -> PackPlace { format == .f120 ? paperRoll : cassette }
 
+    /// Where the pack of a roll lies on the viewing table, measured from the top left of the roll, and where its film begins.
+    static func onTable(_ format: FilmFormat, style: TableLayout.Style) -> (frame: CGRect, filmX: CGFloat) {
+        let place = of(format), isRow = style == .row
+        let scale = (isRow ? 0.158 : 0.103) * (format == .f120 ? 0.724 : 1), x = isRow ? 6.0 : 8, middle = isRow ? 70.0 : 32
+        return (CGRect(x: x, y: middle - place.middleY * scale, width: side * scale, height: side * scale), x + place.filmX * scale)
+    }
+
     private static let cassette = PackPlace(stripScale: 0.183, cartonX: 202.7, filmX: 529, middleY: 381,
                                             cartonTop: CGPoint(x: 258, y: 369.3),
                                             name: CGRect(x: 206, y: 374, width: 106, height: 104), nameSize: 44, filmHeight: 327.6)

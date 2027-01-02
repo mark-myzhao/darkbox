@@ -73,7 +73,7 @@ struct ExportPane: View {
                 if !isVideo, room.strip.count > 1 {
                     Button(tr("保存整卷 \(room.strip.count) 张")) {
                         room.playback.stop()
-                        exporter.saveRoll(room.strip, from: room)
+                        exporter.savePictures(room.strip, from: room)
                     }
                     .buttonStyle(PrimaryStyle(isFilled: false))
                     .disabled(exporter.isRunning || room.isBusy)
@@ -88,7 +88,7 @@ struct ExportPane: View {
         if isVideo {
             exporter.saveVideo(job, name: f.name, settings: room.settings.video)
         } else {
-            exporter.savePicture(job, name: f.name, longEdge: room.settings.jpegLongEdge)
+            exporter.savePicture(job, from: room)
         }
     }
 }

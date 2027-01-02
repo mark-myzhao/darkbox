@@ -2,12 +2,16 @@ import SwiftUI
 
 /// The app's own settings, and what it is made of.
 struct SettingsView: View {
+    @Environment(Darkroom.self) private var room
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reducesMotion
     @AppStorage(Appearance.key) private var appearance = Appearance.system
     @AppStorage(LampStart.key) private var lampFlickers = false
     @AppStorage(CameraSound.key) private var hasSound = false
     @State private var sound = CameraSound()
+    /// How much the app's pictures take on the phone.
+    @State private var bytes: Int?
+    @State private var purging: [Deletion]?
 
     var body: some View {
         @Bindable var localization = Localization.shared
@@ -35,6 +39,7 @@ struct SettingsView: View {
                         .onChange(of: hasSound) { if hasSound { sound.advance() } }
                 }
                 row(tr("图标")) { IconChoice() }
+                row(tr("占用空间")) { storage }
                 About().padding(.top, 16)
             }
             .padding(EdgeInsets(top: 22, leading: 22, bottom: 26, trailing: 22))
@@ -48,6 +53,19 @@ struct SettingsView: View {
         .background { SheetPaper() }
         .presentationDetents([.large])
         .presentationCornerRadius(20)
+        .asksToPurge($purging)
+        .task(id: room.bin.count) { bytes = await Task.detached { [disk = room.disk] in disk.size() }.value }
+    }
+
+    private var storage: some View {
+        RowOrColumn(spacing: 12) {
+            Text(bytes.map { Int64($0).formatted(.byteCount(style: .file)) } ?? " ").scaledFont(15) { .system(size: $0, weight: .semibold) }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            if !room.bin.isEmpty {
+                Button(tr("清空最近删除（\(room.bin.pictureCount) 张）")) { purging = room.bin }.buttonStyle(KeyStyle())
+            }
+        }
+        .frame(minHeight: 44)
     }
 
     private func row(_ title: String, @ViewBuilder content: () -> some View) -> some View {

@@ -84,6 +84,16 @@ enum ImageLoading {
         return (NegativeMath.analyse(scan: scan.bytes, width: scan.width, height: scan.height, crop: crop, frame: frame.bytes), frame)
     }
 
+    /// The size of a picture with the camera's orientation applied.
+    static func size(at url: URL) -> (width: Int, height: Int)? {
+        guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),
+              let properties = CGImageSourceCopyPropertiesAtIndex(source, 0, nil) as? [CFString: Any],
+              let width = properties[kCGImagePropertyPixelWidth] as? Int, let height = properties[kCGImagePropertyPixelHeight] as? Int
+        else { return nil }
+        let isOnItsSide = (properties[kCGImagePropertyOrientation] as? Int ?? 1) > 4
+        return isOnItsSide ? (height, width) : (width, height)
+    }
+
     /// When the camera says the picture was taken.
     static func dateTaken(at url: URL) -> Date? {
         guard let source = CGImageSourceCreateWithURL(url as CFURL, nil),

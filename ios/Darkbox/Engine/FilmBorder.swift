@@ -20,6 +20,10 @@ struct FilmBorder {
         }
     }
 
+    static func shape(_ strip: Strip, aspect: Double, width: Double) -> Geometry.BorderShape {
+        Layout(strip, aspect: aspect, width: width).shape
+    }
+
     /// `width` is 0...1: how much of the strip beside the picture is shown.
     static func make(_ strip: Strip, aspect: Double, label: String, number: Int, face: BorderSettings.Face,
                      width: Double, renderer: Renderer) throws -> FilmBorder {

@@ -21,6 +21,14 @@ struct Disk: Sendable {
     func date(of file: URL) -> Date? { try? file.resourceValues(forKeys: [.contentModificationDateKey]).contentModificationDate }
     func stat(_ id: UUID) -> URL { stats.appending(path: "\(id.uuidString).rgba") }
 
+    /// How much all of it takes, in bytes.
+    func size() -> Int {
+        let files = FileManager.default.enumerator(at: root, includingPropertiesForKeys: [.totalFileAllocatedSizeKey])
+        return (files?.allObjects as? [URL] ?? []).reduce(0) {
+            $0 + ((try? $1.resourceValues(forKeys: [.totalFileAllocatedSizeKey]))?.totalFileAllocatedSize ?? 0)
+        }
+    }
+
     func remove(_ frame: Frame) {
         try? FileManager.default.removeItem(at: self.frame(frame.file))
         try? FileManager.default.removeItem(at: stat(frame.id))

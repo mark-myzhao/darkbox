@@ -33,12 +33,23 @@ enum DebugScene {
             shoot(3, format: .f135)
             await room.develop()
             room.playback.scrub(to: 1)
-        case "viewing", "viewed":
+        case "viewing", "viewed", "circled", "choosing", "bin":
             await importPictures(["photo"], as: .imported)
-            shoot(3, format: .f135)
+            shoot(5, format: .f135)
             await room.develop()
+            if let roll = room.roll { room.setNote("海边", on: roll.id) }       // not translated
+            room.circle([room.strip[1], room.strip[2]])
             shoot(12, format: .f120)
             room.startViewing()
+            if scene == "circled" { room.showOnTable(.circled) }
+            if scene == "choosing" {
+                room.startChoosing()
+                room.choose(room.frames[2])
+            }
+            if scene == "bin" {
+                room.delete([room.frames[2]])
+                room.showOnTable(.bin)
+            }
             if scene == "viewed", let latest = room.viewedRolls.first?.frames.first { room.view(latest) }
         case "large":
             await importPictures(["photo"], as: .imported)

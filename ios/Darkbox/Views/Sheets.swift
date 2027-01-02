@@ -21,18 +21,8 @@ struct RollsSheet: View {
         .presentationDetents([.medium, .large])
         .presentationCornerRadius(20)
         .presentationDragIndicator(.visible)
-        .confirmationDialog(deleting.map { warning($0) } ?? "",
-                            isPresented: Binding { deleting != nil } set: { if !$0 { deleting = nil } }, titleVisibility: .visible,
-                            presenting: deleting) { roll in
-            Button(tr("删掉这一卷"), role: .destructive) { room.deleteRoll(roll) }
-            Button(tr("取消"), role: .cancel) {}
-        }
-    }
-
-    private func warning(_ roll: Roll) -> String {
-        guard roll.kind == .shot else { return tr("删掉「\(roll.title)」？里面的图片会从暗盒里删除，相册里的不受影响。") }
-        let count = roll.isDeveloped ? room.frames(in: roll).count : roll.shots.count
-        return tr("删掉「\(roll.title)」？这 \(count) 张照片只存在暗盒里，删掉后找不回来。")
+        .overlay(alignment: .bottom) { NoticeView().padding(.bottom, 12) }
+        .asksToDelete($deleting)
     }
 
     private var newRoll: some View {
@@ -50,7 +40,11 @@ struct RollsSheet: View {
         return HStack(spacing: 0) {
             Button { room.open(r); dismiss() } label: {
                 RowOrColumn(spacing: 12) {
-                    Text(r.title).scaledFont(16) { .system(size: $0, weight: .bold) }.lineLimit(2).layoutPriority(1)
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(r.title).scaledFont(16) { .system(size: $0, weight: .bold) }.lineLimit(2)
+                        if let note = r.note { Text(note).scaledFont(13) { .system(size: $0) }.foregroundStyle(Color.mute).lineLimit(1) }
+                    }
+                    .layoutPriority(1)
                     HStack(spacing: 12) {
                         if r.isScanned {
                             Text(tr("底片")).scaledFont(11) { .system(size: $0, weight: .bold) }.fixedSize().padding(.horizontal, 6).padding(.vertical, 2)

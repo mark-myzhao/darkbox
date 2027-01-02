@@ -1,6 +1,7 @@
 import UIKit
 
-/// A strip of paper tape stuck on the viewing table, with torn ends. It names a roll and carries the date as a stamp.
+/// A strip of paper tape stuck on the viewing table, with torn ends. It names a roll, in the words of its film and some of one's
+/// own, and carries the date as a stamp.
 /// Its head is printed in the colour of the film.
 final class TapeLabel: UIView {
     private static let height: CGFloat = 25
@@ -10,25 +11,40 @@ final class TapeLabel: UIView {
     private static let stampPadding = CGSize(width: 4, height: 2.5)
 
     private let name: NSAttributedString
+    private let note: NSAttributedString?
+    private let noteWidth: CGFloat
     private let stamp: NSAttributedString?
     private let head: UIColor
 
-    /// `tilt` is in degrees: nobody sticks it on quite straight.
-    init(name: String, date: Date?, head: UIColor, tilt: Double) {
+    /// `tilt` is in degrees: nobody sticks it on quite straight. Without room for everything, the date goes first, and then
+    /// the end of the note.
+    init(name: String, note: String?, date: Date?, head: UIColor, tilt: Double, maxWidth: CGFloat) {
         self.head = head
         self.name = NSAttributedString(string: name, attributes: [
             .font: UIFont(name: "BricolageGrotesque-CondExtraBold", size: 13.5) ?? .boldSystemFont(ofSize: 13),
             .kern: 0.9, .foregroundColor: UIColor(hex: 0x2A2620),
         ])
-        stamp = date.map {
+        let stamp = date.map {
             let day = Calendar.current.dateComponents([.month, .day], from: $0)
             return NSAttributedString(string: String(format: "%d.%02d", day.month ?? 0, day.day ?? 0), attributes: [
                 .font: UIFont.monospacedSystemFont(ofSize: 10.5, weight: .bold), .kern: 0.4, .foregroundColor: UIColor(hex: 0xB23A26),
             ])
         }
-        super.init(frame: .zero)
+        let line = NSMutableParagraphStyle()
+        line.lineBreakMode = .byTruncatingTail
+        self.note = note.map {
+            NSAttributedString(string: $0, attributes: [
+                .font: UIFont.systemFont(ofSize: 12.5, weight: .semibold), .foregroundColor: UIColor(hex: 0x2A2620), .paragraphStyle: line,
+            ])
+        }
         let stampWidth = stamp.map { Self.gaps.stamp + $0.size().width + 2 * Self.stampPadding.width } ?? 0
-        bounds.size = CGSize(width: ceil(Self.gaps.name + self.name.size().width + stampWidth + Self.gaps.end), height: Self.height)
+        let wantedNote = self.note.map { ceil($0.size().width) + 1 } ?? 0, noteGap = note == nil ? 0 : Self.gaps.stamp
+        let fixed = Self.gaps.name + self.name.size().width + noteGap + Self.gaps.end
+        self.stamp = note == nil || fixed + wantedNote + stampWidth <= maxWidth ? stamp : nil
+        let rest = fixed + (self.stamp == nil ? 0 : stampWidth)
+        noteWidth = max(0, min(wantedNote, maxWidth - rest))
+        super.init(frame: .zero)
+        bounds.size = CGSize(width: ceil(rest + noteWidth), height: Self.height)
         layer.anchorPoint = CGPoint(x: 0, y: 0.5)
         transform = CGAffineTransform(rotationAngle: tilt * .pi / 180)
         backgroundColor = .clear
@@ -38,8 +54,6 @@ final class TapeLabel: UIView {
         layer.shadowOpacity = 0.4
         layer.shadowRadius = 1.5
         layer.shadowOffset = CGSize(width: 0, height: 1.5)
-        isAccessibilityElement = true
-        accessibilityTraits = .header
     }
 
     required init?(coder: NSCoder) { fatalError("not used") }
@@ -60,7 +74,14 @@ final class TapeLabel: UIView {
         drawPaper(in: context)
         let middle = bounds.midY, size = name.size()
         name.draw(at: CGPoint(x: Self.gaps.name, y: middle - size.height / 2))
-        if let stamp { draw(stamp, at: CGPoint(x: Self.gaps.name + size.width + Self.gaps.stamp, y: middle), in: context) }
+        var x = Self.gaps.name + size.width + Self.gaps.stamp
+        if let note {
+            let height = note.size().height
+            note.draw(with: CGRect(x: x, y: middle - height / 2, width: noteWidth, height: height),
+                      options: [.usesLineFragmentOrigin, .truncatesLastVisibleLine], context: nil)
+            x += noteWidth + Self.gaps.stamp
+        }
+        if let stamp { draw(stamp, at: CGPoint(x: x, y: middle), in: context) }
     }
 
     private func drawPaper(in context: CGContext) {

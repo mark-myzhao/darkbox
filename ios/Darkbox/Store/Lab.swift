@@ -70,6 +70,22 @@ enum Lab {
         }
     }
 
+    /// The pixels of a picture's file, or of what its exposure cuts out of it. Read without decoding it.
+    static func size(of frame: Frame, disk: Disk) -> (width: Int, height: Int) {
+        let file = frame.exposure == nil ? disk.frame(frame.file) : disk.shot(frame.file)
+        let size = ImageLoading.size(at: file) ?? (width: 3, height: 2)
+        guard let exposure = frame.exposure else { return size }
+        if exposure.format == .f120 { return (1, 1) }
+        return size.width >= size.height ? (width: 3, height: 2) : (width: 2, height: 3)
+    }
+
+    /// How a `slide` lies, and with it its shape.
+    static func slideGeometry(of frame: Frame, width: Int, height: Int) -> Geometry {
+        let aspect = Geometry.cropAspect(crop: frame.crop, width: width, height: height), settings = BorderSettings()
+        return Geometry(width: width, height: height, crop: frame.crop, rotation: frame.rotation, flipped: frame.flipped, wholeScan: false,
+                        border: FilmBorder.shape(FilmBorder.strip(for: settings, aspect: aspect), aspect: aspect, width: settings.width))
+    }
+
     /// The picture as a piece of film on the lamp: with its edges, whatever border is chosen for saving.
     static func slide(_ frame: Frame, label: String, number: Int, longEdge: Int, disk: Disk,
                       renderer: Renderer) throws -> CGImage {

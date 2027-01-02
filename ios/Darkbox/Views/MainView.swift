@@ -54,6 +54,7 @@ struct MainView: View {
         .animation(.easeInOut(duration: 0.2), value: room.isViewing)
         .overlay { if room.isEnlarged { LargeView().transition(.opacity) } }
         .animation(.easeInOut(duration: 0.2), value: room.isEnlarged)
+        .overlay(alignment: .bottom) { if sheet == nil { NoticeView().padding(.bottom, 76) } }      // above the keys
         .photosPicker(isPresented: $isPicking, selection: $picks, maxSelectionCount: 36, selectionBehavior: .ordered,
                       matching: .images, preferredItemEncoding: .current)
         .onChange(of: appearance, initial: true) { appearance.apply() }

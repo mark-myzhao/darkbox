@@ -1,6 +1,17 @@
 {
   "sourceLanguage" : "zh-Hans",
   "strings" : {
+    "%@，更多" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@, more"
+          }
+        }
+      }
+    },
     "%@，第 %lld 张" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -12,6 +23,17 @@
         }
       }
     },
+    "%lld 天内可以找回。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "You can bring it back within %lld days."
+          }
+        }
+      }
+    },
     "%lld 张" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -19,6 +41,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%lld"
+          }
+        }
+      }
+    },
+    "%lld 张还没保存过。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld never saved."
           }
         }
       }
@@ -111,17 +144,6 @@
         }
       }
     },
-    "从这一卷里移除？相册里的原图不受影响。" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove it from this roll? The original in Photos stays."
-          }
-        }
-      }
-    },
     "代码" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -155,6 +177,17 @@
         }
       }
     },
+    "保存" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save"
+          }
+        }
+      }
+    },
     "保存成片" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -162,6 +195,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Save picture"
+          }
+        }
+      }
+    },
+    "保存整卷" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save the roll"
           }
         }
       }
@@ -188,6 +232,17 @@
         }
       }
     },
+    "停" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Stop"
+          }
+        }
+      }
+    },
     "全部复原" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -195,6 +250,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Reset all"
+          }
+        }
+      }
+    },
+    "全部清空" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Empty"
           }
         }
       }
@@ -243,6 +309,39 @@
         }
       }
     },
+    "写在标签上" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Words on the label"
+          }
+        }
+      }
+    },
+    "写好了" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done"
+          }
+        }
+      }
+    },
+    "写标签" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Write on the label"
+          }
+        }
+      }
+    },
     "冲扫" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -276,35 +375,46 @@
         }
       }
     },
-    "删掉「%@」？这 %lld 张照片只存在暗盒里，删掉后找不回来。" : {
+    "删了 %lld 张" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Delete “%@”? Its photos (%lld) are only in Darkbox and cannot be recovered."
+            "value" : "%lld deleted"
           }
         }
       }
     },
-    "删掉「%@」？里面的图片会从暗盒里删除，相册里的不受影响。" : {
+    "删了「%@」" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Delete “%@”? Its pictures are removed from Darkbox. Those in Photos stay."
+            "value" : "“%@” deleted"
           }
         }
       }
     },
-    "删掉这一卷" : {
+    "删了第 %lld 张" : {
       "extractionState" : "manual",
       "localizations" : {
         "en" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Delete this roll"
+            "value" : "Frame %lld deleted"
+          }
+        }
+      }
+    },
+    "删除" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete"
           }
         }
       }
@@ -320,6 +430,39 @@
         }
       }
     },
+    "删除「%@」和里面的 %lld 张？" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete “%@” and its %lld pictures?"
+          }
+        }
+      }
+    },
+    "删除这一卷" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this roll"
+          }
+        }
+      }
+    },
+    "删除这张" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete this one"
+          }
+        }
+      }
+    },
     "单独校色" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -327,6 +470,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "This one only"
+          }
+        }
+      }
+    },
+    "占用空间" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Storage"
+          }
+        }
+      }
+    },
+    "印样存成一张图" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Save a contact sheet"
+          }
+        }
+      }
+    },
+    "印样已存到相册" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Contact sheet saved to Photos"
           }
         }
       }
@@ -419,6 +595,17 @@
         }
       }
     },
+    "只看圈出来的" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Only the circled ones"
+          }
+        }
+      }
+    },
     "只看画面" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -441,6 +628,39 @@
         }
       }
     },
+    "圈了 %lld 张" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld circled"
+          }
+        }
+      }
+    },
+    "圈了 %lld 张。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld circled."
+          }
+        }
+      }
+    },
+    "圈出来" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Circle it"
+          }
+        }
+      }
+    },
     "增感" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -459,6 +679,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Push by %lld"
+          }
+        }
+      }
+    },
+    "声音" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sound"
           }
         }
       }
@@ -661,6 +892,17 @@
         }
       }
     },
+    "已铺开" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Spread out"
+          }
+        }
+      }
+    },
     "已锁定" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -723,17 +965,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Switch the lamp on"
-          }
-        }
-      }
-    },
-    "声音" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Sound"
           }
         }
       }
@@ -811,6 +1042,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Colour negative"
+          }
+        }
+      }
+    },
+    "彻底删除" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete for good"
+          }
+        }
+      }
+    },
+    "彻底删除 %lld 张？删掉后找不回来。" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete %lld for good? They cannot be brought back."
           }
         }
       }
@@ -991,6 +1244,17 @@
         }
       }
     },
+    "撤销" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Undo"
+          }
+        }
+      }
+    },
     "播放显影过程" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1009,6 +1273,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Leave the camera"
+          }
+        }
+      }
+    },
+    "放回去" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Put back"
           }
         }
       }
@@ -1178,6 +1453,17 @@
         }
       }
     },
+    "最近删除" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recently deleted"
+          }
+        }
+      }
+    },
     "有 %lld 张坏了，没有冲出来" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -1207,6 +1493,28 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Balance"
+          }
+        }
+      }
+    },
+    "正在保存 %@" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Saving %@"
+          }
+        }
+      }
+    },
+    "正在做印样" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Making the contact sheet"
           }
         }
       }
@@ -1350,6 +1658,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Add pictures"
+          }
+        }
+      }
+    },
+    "清空最近删除（%lld 张）" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Delete %lld for good"
           }
         }
       }
@@ -1636,17 +1955,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Leave the light table"
-          }
-        }
-      }
-    },
-    "移除这张" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Remove this one"
           }
         }
       }
@@ -1970,6 +2278,28 @@
         }
       }
     },
+    "还有 %lld 天" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Days left: %lld"
+          }
+        }
+      }
+    },
+    "还没有圈出来的" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nothing circled yet"
+          }
+        }
+      }
+    },
     "还没有照片" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2047,17 +2377,6 @@
         }
       }
     },
-    "这张照片只存在暗盒里，移除后找不回来。" : {
-      "extractionState" : "manual",
-      "localizations" : {
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "This photo is only in Darkbox and cannot be recovered."
-          }
-        }
-      }
-    },
     "这里是黑边，请点橙色的地方" : {
       "extractionState" : "manual",
       "localizations" : {
@@ -2065,6 +2384,39 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "That is the black edge. Tap the orange part"
+          }
+        }
+      }
+    },
+    "选了 %lld 张" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%lld chosen"
+          }
+        }
+      }
+    },
+    "选几张" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Choose some"
+          }
+        }
+      }
+    },
+    "选好了" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Done choosing"
           }
         }
       }
@@ -2120,6 +2472,17 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : ", slide film"
+          }
+        }
+      }
+    },
+    "，圈了" : {
+      "extractionState" : "manual",
+      "localizations" : {
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : ", circled"
           }
         }
       }

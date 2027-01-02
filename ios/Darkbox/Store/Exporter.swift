@@ -11,16 +11,17 @@ final class Exporter {
     var result: String?
     private var task: Task<Void, Never>?
 
-    func savePicture(_ job: RenderJob, name: String, longEdge: Int) {
+    func savePicture(_ job: RenderJob, from room: Darkroom) {
         run {
             let renderer = try Self.renderer()
-            try await Self.savePicture(job, name: name, longEdge: longEdge, renderer: renderer)
+            try await Self.savePicture(job, longEdge: room.settings.jpegLongEdge, renderer: renderer)
+            room.markSaved(job.frame.id)
             return tr("成片已存到相册")
         }
     }
 
-    /// Saves a whole roll, one picture at a time.
-    func saveRoll(_ frames: [Frame], from room: Darkroom) {
+    /// Saves several pictures, one at a time.
+    func savePictures(_ frames: [Frame], from room: Darkroom) {
         run { [weak self] in
             self?.progress = 0
             let renderer = try Self.renderer(), longEdge = room.settings.jpegLongEdge
@@ -30,7 +31,8 @@ final class Exporter {
                 do {
                     let texture = try await room.texture(for: frame)
                     guard let job = room.finishedJob(for: frame, image: texture) else { throw DarkboxError.cannotRender }
-                    try await Self.savePicture(job, name: frame.name, longEdge: longEdge, renderer: renderer)
+                    try await Self.savePicture(job, longEdge: longEdge, renderer: renderer)
+                    room.markSaved(frame.id)
                 } catch DarkboxError.unreadableImage {
                     failures += 1
                 }
@@ -40,12 +42,31 @@ final class Exporter {
         }
     }
 
-    private static func savePicture(_ job: RenderJob, name: String, longEdge: Int, renderer: Renderer) async throws {
+    /// Saves a roll as one picture, like a contact sheet. The circles are not on it.
+    func saveSheet(of roll: Roll, from room: Darkroom) {
+        run {
+            let frames = room.frames(in: roll), (sheet, longEdge) = ContactSheetPicture.layout(aspects: frames.map(room.filmAspect))
+            var pictures: [CGImage?] = []
+            for frame in frames {
+                try Task.checkCancellation()
+                pictures.append(await room.slide(of: frame, isSharp: longEdge > CGFloat(Slides.longEdge)))
+            }
+            let image = try ContactSheetPicture.draw(pictures, on: sheet, of: roll, date: frames.last?.date)
+            let url = Self.file(roll.title.replacingOccurrences(of: " ", with: "") + "_sheet.jpg")
+            try await Task.detached(priority: .userInitiated) {
+                try ImageLoading.jpeg(image, quality: 0.92).write(to: url, options: .atomic)
+            }.value
+            try await Self.addToPhotos(url, type: .photo)
+            return tr("印样已存到相册")
+        }
+    }
+
+    private static func savePicture(_ job: RenderJob, longEdge: Int, renderer: Renderer) async throws {
         let url = try await Task.detached(priority: .userInitiated) {
             try autoreleasepool {
                 let (w, h) = job.outputSize(longEdge: longEdge)
                 guard let image = try renderer.render(job, width: w, height: h).cgImage() else { throw DarkboxError.cannotRender }
-                let url = Self.file(name + ".jpg")
+                let url = Self.file(job.frame.name + ".jpg")
                 try ImageLoading.jpeg(image, quality: 0.94).write(to: url, options: .atomic)
                 return url
             }

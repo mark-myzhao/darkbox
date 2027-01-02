@@ -18,7 +18,7 @@ final class LoupeView: UIView {
     private let cover = UIImageView(image: LoupeView.plainGlass)
     private let grip = UIImageView(image: LoupeView.gripImage)
     private let numerals = UIImageView(image: LoupeView.numeralsImage)
-    private var images: [UIImageView] = []
+    private var images: [(film: UIImageView, circle: CircleMark)] = []
     private var sharp: (frame: Frame, image: UIImage)?
     private var wanted: Frame?
     private var loading: Task<Void, Never>?
@@ -209,7 +209,7 @@ final class LoupeView: UIView {
         copies.transform = CGAffineTransform(scaleX: scale, y: scale).translatedBy(x: -point.x, y: -point.y)
 
         let middle = slides.last { $0.frame.contains(point) }?.picture
-        guard let middle, middle != wanted else { return }
+        guard let middle, middle.look != wanted?.look else { return }
         wanted = middle
         loading?.cancel()
         loading = Task {
@@ -225,16 +225,22 @@ final class LoupeView: UIView {
 
     private func copy(_ slides: [SlideView]) {
         while images.count < slides.count {
-            let view = UIImageView()
+            let view = UIImageView(), circle = CircleMark()
             view.contentMode = .scaleAspectFit
-            images.append(view)
+            view.addSubview(circle)
+            images.append((view, circle))
             copies.addSubview(view)
         }
-        for (i, view) in images.enumerated() {
-            view.isHidden = i >= slides.count
+        for (i, copy) in images.enumerated() {
+            copy.film.isHidden = i >= slides.count
             guard i < slides.count else { continue }
-            view.frame = slides[i].frame
-            view.image = sharp?.frame == slides[i].picture ? sharp?.image : slides[i].image
+            let slide = slides[i]
+            copy.film.transform = slide.transform
+            copy.film.bounds.size = slide.bounds.size
+            copy.film.center = slide.center
+            copy.film.image = sharp?.frame.look == slide.picture?.look ? sharp?.image : slide.image
+            copy.circle.frame = copy.film.bounds
+            copy.circle.number = slide.circle.number
         }
     }
 }

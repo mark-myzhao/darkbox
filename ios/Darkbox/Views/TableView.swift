@@ -6,7 +6,6 @@ struct TableView: View {
     @GestureState private var holdsCompare = false
     /// When the compare key was touched, and what it did before.
     @State private var compareTouch = (start: Date.distantPast, wasComparing: false)
-    @State private var isRemoving = false
     private static let toolSize: CGFloat = 34
 
     var body: some View {
@@ -45,16 +44,11 @@ struct TableView: View {
                         Task { await room.switchKind() }
                     }
                 }
-                Button(tr("移除这张"), systemImage: "trash", role: .destructive) { isRemoving = true }
+                Button(tr("删除这张"), systemImage: "trash", role: .destructive) { if let frame = room.frame { room.delete([frame]) } }
             } label: {
                 Image(systemName: "ellipsis").roundKeyFace(size: Self.toolSize)
             }
             .accessibilityLabel(tr("更多"))
-            .confirmationDialog(room.isCameraRoll ? tr("这张照片只存在暗盒里，移除后找不回来。") : tr("从这一卷里移除？相册里的原图不受影响。"),
-                                isPresented: $isRemoving, titleVisibility: .visible) {
-                Button(tr("移除这张"), role: .destructive) { room.removeFrame() }
-                Button(tr("取消"), role: .cancel) {}
-            }
         }
         .offset(x: 11)       // the keys stand at the edge of the screen, not their wider touch areas
     }

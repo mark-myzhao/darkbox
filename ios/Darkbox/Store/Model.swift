@@ -139,6 +139,9 @@ struct Roll: Codable, Identifiable, Equatable {
     var shotCompensations: [String: Double]?
     var isDeveloped = true
     var lastFrame: UUID?
+    /// A few own words on its label. Nil if there are none.
+    var note: String?
+    static let longestNote = 12
 
     /// What the finder shows, in millimetres on 135 film.
     var lens: Int { focalLength ?? Lens.standard }
@@ -189,6 +192,12 @@ struct Frame: Codable, Identifiable, Equatable {
     var file: String
     /// When it was taken. Nil in older libraries, and filled in when they are opened.
     var date: Date?
+    /// Its number on the film, which it keeps when others are deleted. Nil in older libraries, and filled in as well.
+    var number: Int?
+    /// Marked as a favourite, with a circle of red wax pencil. Nil in older libraries.
+    var circled: Bool?
+    /// Whether the finished picture was ever saved to Photos. Nil if that is not known.
+    var isSaved: Bool?
     /// Set while the picture still waits on its roll to be developed. Such frames are made from the roll and never saved.
     var exposure: Exposure?
     var rotation = 0
@@ -204,7 +213,32 @@ struct Frame: Codable, Identifiable, Equatable {
     var crop: [Double] { simulation == nil ? analysis?.crop ?? [0, 0, 1, 1] : [0, 0, 1, 1] }
     /// Engine time at which this picture is as far as it can get. Undeveloped film shows its negative.
     var finalTime: Double { exposure == nil ? 1 : Timeline.negative }
+    var isCircled: Bool {
+        get { circled ?? false }
+        set { circled = newValue }
+    }
+    /// The same for two versions of a frame that look alike on film.
+    var look: Frame {
+        var look = self
+        (look.circled, look.isSaved) = (nil, nil)
+        return look
+    }
     var isReversal: Bool { simulation.map { !FilmCatalog.shared.film($0.film).isNegative } ?? false }
+}
+
+/// Pictures of one roll, or a whole roll, that were deleted but can still be put back.
+struct Deletion: Codable, Identifiable, Equatable {
+    static let days = 30
+    var id = UUID()
+    var date = Date.now
+    /// The roll as it was. An undeveloped one still holds its shots.
+    var roll: Roll
+    /// Where the roll was among the others.
+    var position: Int
+    var frames: [Frame]
+
+    var count: Int { frames.count + roll.shots.count }
+    var daysLeft: Int { max(0, Int((Double(Self.days) - Date.now.timeIntervalSince(date) / 86400).rounded(.up))) }
 }
 
 struct BorderSettings: Codable, Equatable {
@@ -246,15 +280,18 @@ struct Settings: Codable, Equatable {
 /// Everything that is saved, in one file. Libraries of released versions must stay readable: give new fields an
 /// optional type, and keep `testOldLibraryStillOpens` passing.
 struct Library: Codable {
-    static let currentVersion = 2
-    /// Nil in the first versions, whose default film border was too narrow.
+    static let currentVersion = 3
+    /// Nil in the first versions, whose default film border was too narrow. Before 3, `slidePlaces` belonged to a table
+    /// that showed every picture.
     var version: Int?
     var rolls: [Roll]
     var frames: [Frame]
     var settings: Settings
     var openRoll: UUID?
-    /// Pictures that were moved on the viewing table.
+    /// Circled pictures that were moved on the viewing table.
     var slidePlaces: [SlidePlace]?
+    /// What was deleted lately, the latest last.
+    var bin: [Deletion]?
 
     /// Versions that kept photos and negatives on two sides had an open roll on each.
     var workspace: String?

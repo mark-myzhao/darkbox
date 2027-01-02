@@ -6,6 +6,9 @@ struct LargeView: View {
     @Environment(Darkroom.self) private var room
     @State private var drag = CGSize.zero
     @State private var isZoomed = false
+    /// The picture that was circled here. Its circle is drawn, and fades away.
+    @State private var circled: UUID?
+    @State private var lastDeletion = Date.distantPast
 
     var body: some View {
         ZStack {
@@ -13,6 +16,7 @@ struct LargeView: View {
             if let renderer = room.renderer {
                 ZoomPicture(job: room.enlargedJob(), renderer: renderer, onSwipe: { drag = $0 }, onSwipeEnd: finish, onHold: hold,
                             onZoom: { isZoomed = $0 }, onPinchOut: close, onTap: room.isViewing ? close : nil)
+                    .overlay { drawnCircle }
                     .offset(drag)
                     .opacity(max(0.35, 1 - drag.height / 400))
                     .accessibilityElement()
@@ -36,8 +40,18 @@ struct LargeView: View {
 
     private var keys: some View {
         HStack(spacing: 10) {
-            if room.isViewing, room.frame?.exposure == nil {
-                RoundKey(icon: "slider.horizontal.3", label: tr("调整这一张"), size: 56) { room.workOnViewedFrame() }
+            if let frame = room.frame, frame.exposure == nil {
+                Group {
+                    Button { circle(frame) } label: { WaxIcon(isOn: frame.isCircled).scaleEffect(1.25).roundKeyFace(size: 56, isOn: frame.isCircled) }
+                        .buttonStyle(ShutterStyle())
+                        .accessibilityLabel(tr("圈出来"))
+                        .accessibilityAddTraits(frame.isCircled ? .isSelected : [])
+                    if room.isViewing {
+                        RoundKey(icon: "slider.horizontal.3", label: tr("调整这一张"), size: 56) { room.workOnViewedFrame() }
+                    }
+                    RoundKey(icon: "trash", label: tr("删除这张"), size: 56) { delete(frame) }
+                }
+                .disabled(room.image == nil)        // still the previous picture is on the screen
             }
             RoundKey(icon: "xmark", label: tr("返回"), size: 56, action: close)
         }
@@ -46,6 +60,25 @@ struct LargeView: View {
     }
 
     private func close() { room.isEnlarged = false }
+
+    private func circle(_ frame: Frame) {
+        room.circle([frame])
+        circled = frame.isCircled ? nil : frame.id
+    }
+
+    /// The second tap of two must not delete the next picture as well.
+    private func delete(_ frame: Frame) {
+        guard lastDeletion.timeIntervalSinceNow < -0.6 else { return }
+        lastDeletion = .now
+        room.delete([frame])
+    }
+
+    @ViewBuilder private var drawnCircle: some View {
+        if let frame = room.frame, frame.id == circled, let aspect = room.finishedJob()?.geometry.screenAspect {
+            DrawnCircle(number: room.number(of: frame)).aspectRatio(aspect, contentMode: .fit).padding(10)
+                .allowsHitTesting(false).accessibilityHidden(true)
+        }
+    }
 
     private func finish() {
         if drag.height > 90 { return close() }
@@ -56,6 +89,24 @@ struct LargeView: View {
     /// The picture develops for as long as it is held.
     private func hold(_ isHeld: Bool) {
         if isHeld, room.image != nil { room.play() } else { room.scrub(to: 1) }
+    }
+}
+
+/// The circle while it is drawn, before it fades away.
+private struct DrawnCircle: View {
+    @Environment(\.accessibilityReduceMotion) private var reducesMotion
+    var number: Int
+    @State private var isDrawn = false
+    @State private var isGone = false
+
+    var body: some View {
+        WaxCircle(number: number).trim(from: 0, to: isDrawn || reducesMotion ? 1 : 0)
+            .stroke(Color(WaxCircle.color), style: StrokeStyle(lineWidth: 6, lineCap: .round))
+            .opacity(isGone ? 0 : 1)
+            .onAppear {
+                withAnimation(.easeInOut(duration: 0.45)) { isDrawn = true }
+                withAnimation(.easeIn(duration: 0.4).delay(1)) { isGone = true }
+            }
     }
 }
 
